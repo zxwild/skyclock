@@ -143,6 +143,8 @@ pub enum ClockHandStyle {
     /// Arctic ice-crystal hands: faceted snowflake-scepter hour hand, sleek icicle-arrow
     /// minute blade, and festive ruby needle second hand with golden star tip.
     FrostCrystal,
+    /// Jade blade and quetzal feather with a gold second-hand counterweight.
+    Maya,
 }
 
 /// Optional bespoke 3D bezel/dial ornamentation style selectable per scene plugin.
@@ -168,6 +170,8 @@ pub enum ClockDialStyle {
     /// Arctic sapphire & frost-silver crystal clock: stepped glacier-sapphire bezel, frosted silver
     /// inner chamfer, 12 silver-set ice crystal studs, frost vignette, and aurora-silver 12/3/6/9 inlays.
     FrostCrystal,
+    /// Stepped jade molding, gold fretwork and raised solar medallions.
+    MayaJade,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

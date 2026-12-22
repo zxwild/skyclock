@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+mod maya;
+
 use crate::dsp::midi_to_hz;
 use crate::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
 
@@ -75,6 +77,8 @@ pub enum LoopVoiceRole {
     Pad,
     Bass,
     Percussion,
+    DayAmbience,
+    NightAmbience,
 }
 
 /// Single sample-accurately timed note in a multi-instrument [`RichMusicLoop`].
@@ -384,7 +388,12 @@ impl MusicSequencer {
                     LoopVoiceRole::Pad => 0.86 + 0.24 * (1.0 - daylight),
                     LoopVoiceRole::Bass => 0.90 + 0.10 * daylight,
                     LoopVoiceRole::Percussion => 0.36 + 0.64 * daylight,
+                    LoopVoiceRole::DayAmbience => daylight,
+                    LoopVoiceRole::NightAmbience => 1.0 - daylight,
                 };
+                if role_scale <= 0.001 {
+                    return;
+                }
                 voices.trigger(NoteTrigger {
                     timbre: n.timbre,
                     freq_hz: midi_to_hz(n.midi),
@@ -802,11 +811,11 @@ pub fn castle_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// Mayan Jungle scene profile (E Major bright rainforest marimba & flute melody).
+/// The Jade Temple. E major pentatonic over a syncopated eight-bar ostinato.
 pub fn maya_jungle_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "maya_jungle".to_string(),
-        bpm: 110.0,
+        bpm: maya::BPM,
         root_midi: 64, // E4
         scale: vec![0, 2, 4, 5, 7, 9, 11],
         lead_timbre: Timbre::Marimba,
@@ -886,9 +895,9 @@ pub fn maya_jungle_scene_profile() -> SceneMusicProfile {
             Some(0.10),
             None,
         ],
-        rich_loop: None,
-        victory_march: build_victory_march(64, Timbre::Marimba, Timbre::DesertFlute),
-        sad_melody: build_sad_melody(64, Timbre::DesertFlute, Timbre::Marimba),
+        rich_loop: Some(maya::arrangement()),
+        victory_march: maya::victory(),
+        sad_melody: maya::correction(),
     }
 }
 

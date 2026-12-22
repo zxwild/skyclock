@@ -191,7 +191,7 @@ fn all_thirteen_worlds_spawn_theme_hands_and_celebrate_cleanly() {
         (
             MAYA_JUNGLE_SCENE_ID,
             maya_jungle_clock_theme().bezel_color,
-            ClockHandStyle::Classic,
+            ClockHandStyle::Maya,
         ),
         (
             AQUARIUM_SCENE_ID,
@@ -382,4 +382,96 @@ fn every_new_question_closes_curtain_and_picks_a_random_different_world() {
         ALL_SCENE_IDS.contains(&next_world.as_str()),
         "picked world '{next_world}' must be one of the 13 registered worlds"
     );
+}
+
+#[test]
+fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
+    use bevy::anti_alias::fxaa::Fxaa;
+    use clock_engine::resources::ClockDialStyle;
+    use clock_engine::viewport::{Clock3dCamera, Scene2dCamera, UiOverlayCamera};
+    use clock_scenes::maya_shaders::{
+        MayaFoliageMaterial, MayaMistMaterial, MayaTempleMaterial, MayaWaterMaterial,
+        MayaWaterfallMaterial,
+    };
+    type GameCamera = Or<(
+        With<Scene2dCamera>,
+        With<Clock3dCamera>,
+        With<UiOverlayCamera>,
+    )>;
+    let mut app = build_all_worlds_app(MAYA_JUNGLE_SCENE_ID);
+    // MinimalPlugins omits the renderer which normally installs the MSAA component.
+    app.add_systems(
+        PostStartup,
+        |mut commands: Commands, cameras: Query<Entity, GameCamera>| {
+            for camera in &cameras {
+                commands.entity(camera).insert(Msaa::Sample4);
+            }
+        },
+    );
+    let mut previous = None;
+    for id in [
+        MAYA_JUNGLE_SCENE_ID,
+        DESERT_SCENE_ID,
+        MAYA_JUNGLE_SCENE_ID,
+        FAIRY_FOREST_SCENE_ID,
+        MAYA_JUNGLE_SCENE_ID,
+    ] {
+        if app.world().resource::<ActiveScene>().current.as_str() != id {
+            app.world_mut()
+                .write_message(SwitchSceneRequest(SceneId::new(id)));
+        }
+        for _ in 0..32 {
+            app.update();
+        }
+        let world = app.world_mut();
+        assert_eq!(world.resource::<ActiveScene>().current.as_str(), id);
+        let extras = world.resource::<ClockVisualExtras>();
+        let expected = match id {
+            DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
+            FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
+            _ => ClockDialStyle::MayaJade,
+        };
+        assert_eq!(extras.dial_style, expected);
+        let jungle = id == MAYA_JUNGLE_SCENE_ID;
+        let mut cameras =
+            world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
+        assert_eq!(cameras.iter(world).count(), 3);
+        for (msaa, dial, fxaa) in cameras.iter(world) {
+            assert_eq!(*msaa, if jungle { Msaa::Off } else { Msaa::Sample4 });
+            assert_eq!(fxaa, jungle && dial);
+        }
+        let temple_count = world
+            .query::<&MeshMaterial2d<MayaTempleMaterial>>()
+            .iter(world)
+            .count();
+        if id != MAYA_JUNGLE_SCENE_ID {
+            assert_eq!(temple_count, 0, "temple survived the scene change");
+            continue;
+        }
+        assert_eq!(temple_count, 1);
+        assert_eq!(world.resource::<Assets<MayaTempleMaterial>>().len(), 1);
+        assert_eq!(world.resource::<Assets<MayaWaterMaterial>>().len(), 1);
+        assert_eq!(world.resource::<Assets<MayaWaterfallMaterial>>().len(), 1);
+        assert_eq!(world.resource::<Assets<MayaMistMaterial>>().len(), 1);
+        assert_eq!(world.resource::<Assets<MayaFoliageMaterial>>().len(), 1);
+        let ids = world
+            .query_filtered::<&Mesh2d, (With<SceneRoot>, Without<SceneParticle>)>()
+            .iter(world)
+            .map(|m| m.0.id())
+            .collect::<std::collections::HashSet<_>>();
+        assert!(ids.len() <= 48);
+        if let Some(last) = previous.replace(ids.clone()) {
+            assert_eq!(ids, last);
+        }
+        let meshes = world.resource::<Assets<Mesh>>();
+        let mut vertices = 0;
+        for id in &ids {
+            let mesh = meshes.get(*id).unwrap();
+            vertices += mesh.count_vertices();
+            for i in mesh.indices().unwrap().iter() {
+                assert!(i < mesh.count_vertices());
+            }
+        }
+        assert!(vertices < 40_000, "static jungle geometry: {vertices}");
+    }
 }

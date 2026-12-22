@@ -15,6 +15,7 @@ pub mod fairy_forest;
 pub mod forest_shaders;
 pub mod japanese_garden;
 pub mod maya_jungle;
+pub mod maya_shaders;
 pub mod mountains;
 pub mod north_pole;
 pub mod north_pole_shaders;
@@ -32,6 +33,7 @@ use crate::aquarium_shaders::AquariumShadersPlugin;
 use crate::castle_shaders::CastleShadersPlugin;
 use crate::desert_shaders::DesertShadersPlugin;
 use crate::forest_shaders::ForestShadersPlugin;
+use crate::maya_shaders::MayaShadersPlugin;
 use crate::north_pole_shaders::NorthPoleShadersPlugin;
 use crate::particles::SceneParticlesPlugin;
 use crate::sky_harbor_shaders::SkyHarborShadersPlugin;
@@ -64,6 +66,7 @@ impl Plugin for ClockScenesCommonPlugin {
             DiurnalSkyShaderPlugin,
             DesertShadersPlugin,
             ForestShadersPlugin,
+            MayaShadersPlugin,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,
