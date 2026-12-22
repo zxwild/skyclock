@@ -3,7 +3,7 @@
 //! Provides:
 //! - Procedural anti-aliased RGBA icons for Sun, Moon, and child animal avatars ([`icons`])
 //! - Pure cyclic 3D volumetric digital roller kinematics ([`roller_model`])
-//! - Right-hand 40% Answer Panel with 2/3 volumetric rollers, `+`/`−` buttons, scroll wheel,
+//! - Adjustable right-hand Answer Panel with 2/3 volumetric rollers, `+`/`−` buttons, scroll wheel,
 //!   cursor drag-and-snap, stylized 12h Day/Night switch, and 24h input ([`answer_panel`])
 //! - Top HUD bar and full Profiles / Statistics / Language / Scene selection modals ([`hud`], [`modals`])
 
@@ -11,6 +11,7 @@ pub mod answer_panel;
 pub mod hud;
 pub mod icons;
 pub mod modals;
+pub mod panel_metrics;
 pub mod roller_model;
 pub mod style;
 

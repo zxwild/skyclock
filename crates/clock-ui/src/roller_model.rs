@@ -167,6 +167,11 @@ impl RollerWheel {
         whole_steps
     }
 
+    /// Adjust the gesture distance without resetting a drag or its selected value.
+    pub fn set_pixels_per_step(&mut self, pixels: f32) {
+        self.pixels_per_step = pixels.max(1.);
+    }
+
     pub fn begin_drag(&mut self) {
         self.continuous_pos = self.selected_index as f32;
         self.is_dragging = true;

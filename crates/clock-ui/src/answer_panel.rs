@@ -1,22 +1,23 @@
+pub use crate::panel_metrics::{AnswerPanelMetrics, PanelMode};
 use bevy::input::mouse::MouseScrollUnit;
 use bevy::prelude::*;
+use bevy::text::{FontSize, LineBreak, LineHeight};
 use clock_core::{
     AudioCue, DayPeriod, DifficultyStage, DifficultyTransition, GameLoopPhase, PlayerAnswer,
     TimeFormat,
 };
+use clock_engine::game_loop::AnswerPanelRoot;
 use clock_engine::game_loop::{AnswerPanelContentSlot, GameLoopState};
 use clock_engine::resources::{
     ActiveDifficulty, AudioCueMessage, ClockTheme, GameClockState, GameConfigResource,
     LocalizationResource, SubmitAnswerRequest,
 };
+use clock_engine::viewport::{LayoutState, sync_viewports_and_clock_scale};
 
 use crate::icons::UiIcons;
 use crate::modals::{ActiveModal, UiScreenState};
 use crate::roller_model::{RollerKind, RollerWheel};
 use crate::style::{palette, ui_font, ui_font_bold};
-
-const DRUM_RADIUS_PX: f32 = 64.0;
-const DRUM_HEIGHT_PX: f32 = 166.0;
 
 /// Live state of the digital rollers and 12h Day/Night switch on the right-hand answer panel.
 #[derive(Resource, Debug, Clone)]
@@ -117,13 +118,7 @@ impl AnswerInputState {
 }
 
 #[derive(Component)]
-struct QuestionHeading;
-
-#[derive(Component)]
 struct PanelSettingsButton;
-
-#[derive(Component)]
-struct PanelSettingsButtonLabel;
 
 #[derive(Component)]
 struct RollerColumn(RollerKind);
@@ -147,12 +142,6 @@ struct RollerSlotLabel {
 }
 
 #[derive(Component)]
-struct SecondColonSeparator;
-
-#[derive(Component)]
-struct PeriodToggleContainer;
-
-#[derive(Component)]
 struct PeriodOptionButton(DayPeriod);
 
 #[derive(Component)]
@@ -167,8 +156,194 @@ struct FeedbackBannerText;
 #[derive(Component)]
 struct SubmitAnswerButton;
 
-#[derive(Component)]
-struct SubmitAnswerButtonLabel;
+/// Stable roles let the same entities, input state and pointer observers survive reflow.
+#[derive(Component, Clone, Copy, Debug)]
+enum PanelPart {
+    Root,
+    Slot,
+    Header,
+    Settings,
+    SettingsLabel,
+    Gear,
+    Rollers,
+    Column(RollerKind),
+    Colon(bool),
+    Step,
+    Drum,
+    Band,
+    Cap,
+    Periods,
+    Period,
+    PeriodIcon,
+    Banner,
+    Submit,
+}
+
+#[derive(Component, Clone, Copy, Debug)]
+enum PanelLabel {
+    Question,
+    Settings,
+    Unit(RollerKind),
+    Colon,
+    Step,
+    Digits,
+    Period(DayPeriod),
+    Feedback,
+    Submit,
+}
+
+impl PanelPart {
+    fn apply(self, node: &mut Node, m: &AnswerPanelMetrics) {
+        let visible = |show| if show { Display::Flex } else { Display::None };
+        let px = Val::Px;
+        let narrow = m.mode == PanelMode::Narrow;
+        match self {
+            Self::Root => {
+                node.padding = UiRect::all(px(m.padding));
+                node.border = UiRect::left(px(m.border));
+            }
+            Self::Slot => {
+                node.row_gap = px(m.row_gap);
+                node.max_width = px(AnswerPanelMetrics::MAX_CONTENT_WIDTH);
+            }
+            Self::Header => node.column_gap = px(m.heading_gap),
+            Self::Settings => {
+                node.min_width = px(m.settings_size);
+                node.min_height = px(m.settings_size);
+                node.padding = if m.mode == PanelMode::Regular {
+                    UiRect::axes(px(12.), px(8.))
+                } else {
+                    UiRect::ZERO
+                };
+                node.justify_content = JustifyContent::Center;
+            }
+            Self::SettingsLabel => node.display = visible(m.mode == PanelMode::Regular),
+            Self::Gear | Self::PeriodIcon => {
+                let edge = if matches!(self, Self::Gear) {
+                    m.gear
+                } else {
+                    m.period_icon
+                };
+                node.width = px(edge);
+                node.height = px(edge);
+            }
+            Self::Rollers => node.column_gap = px(m.column_gap),
+            Self::Column(kind) => {
+                node.display = visible(kind != RollerKind::Second || m.show_seconds);
+                node.flex_basis = px(0.);
+                node.min_width = px(m.column_min);
+                node.max_width = px(m.column_max);
+                node.row_gap = px(m.column_row_gap);
+            }
+            Self::Colon(second) => {
+                node.display = visible(!second || m.show_seconds);
+                node.margin.top = px(m.colon_margin);
+                node.width = px(m.colon_width);
+                node.flex_shrink = 0.;
+            }
+            Self::Step => node.height = px(m.step_height),
+            Self::Drum => node.height = px(m.drum_height),
+            Self::Band => node.height = px(m.band_height),
+            Self::Cap => node.height = px(m.cap_height),
+            Self::Periods => {
+                node.display = visible(m.twelve_hour);
+                node.flex_direction = if narrow {
+                    FlexDirection::Column
+                } else {
+                    FlexDirection::Row
+                };
+                node.column_gap = px(m.period_gap);
+                node.row_gap = px(m.period_gap);
+            }
+            Self::Period => {
+                node.flex_basis = if narrow { Val::Auto } else { px(0.) };
+                node.min_width = px(0.);
+                node.min_height = px(m.period_height);
+                node.padding =
+                    UiRect::axes(px(m.period_padding), px(if narrow { 4. } else { 12. }));
+                node.column_gap = px(m.period_icon_gap);
+            }
+            Self::Banner => {
+                node.min_height = px(m.banner_min);
+                node.padding = UiRect::axes(px(m.banner_padding), px(6.));
+            }
+            Self::Submit => {
+                node.min_height = px(m.submit_height);
+                node.padding = UiRect::axes(
+                    px(m.submit_padding),
+                    px(
+                        (m.submit_height - 5. - m.submit_font * AnswerPanelMetrics::LINE_HEIGHT)
+                            * 0.5,
+                    ),
+                );
+            }
+        }
+    }
+}
+
+fn apply_panel_metrics(
+    layout: Res<LayoutState>,
+    i18n: Res<LocalizationResource>,
+    mut input: ResMut<AnswerInputState>,
+    mut metrics: ResMut<AnswerPanelMetrics>,
+    mut parts: Query<(&PanelPart, &mut Node)>,
+    mut labels: Query<(&PanelLabel, &mut TextFont, &mut Text)>,
+) {
+    let size = layout.panel_size_ui();
+    let next = AnswerPanelMetrics::compute(
+        size.x,
+        size.y,
+        input.show_second_hand,
+        input.time_format == TimeFormat::TwelveHour,
+    );
+    let resized = metrics.is_added() || next != *metrics;
+    if !resized && !i18n.is_changed() {
+        return;
+    }
+    if resized {
+        *metrics = next;
+        for (part, mut node) in &mut parts {
+            part.apply(&mut node, &next);
+        }
+        let step = 42. * next.drum_radius / 64.;
+        for kind in [RollerKind::Hour, RollerKind::Minute, RollerKind::Second] {
+            input.wheel_mut(kind).set_pixels_per_step(step);
+        }
+    }
+    let m = &next;
+    let short = m.short_labels(i18n.0.active_locale());
+    for (label, mut font, mut text) in &mut labels {
+        let (size, translation) = match *label {
+            PanelLabel::Question => (m.heading_font, Some(i18n.0.tr("question-what-time"))),
+            PanelLabel::Settings => (m.settings_font, Some(i18n.0.tr("settings-title"))),
+            PanelLabel::Unit(kind) => {
+                let key = match (kind, short) {
+                    (RollerKind::Hour, false) => "roller-hours",
+                    (RollerKind::Minute, false) => "roller-minutes",
+                    (RollerKind::Second, false) => "roller-seconds",
+                    (RollerKind::Hour, true) => "roller-hours-short",
+                    (RollerKind::Minute, true) => "roller-minutes-short",
+                    (RollerKind::Second, true) => "roller-seconds-short",
+                };
+                (m.label_font, Some(i18n.0.tr(key)))
+            }
+            PanelLabel::Period(period) => (m.period_font, Some(i18n.0.period_label(period))),
+            PanelLabel::Submit => (m.submit_font, Some(i18n.0.tr("button-answer"))),
+            PanelLabel::Colon => (m.colon_font, None),
+            PanelLabel::Digits => (m.digits, None),
+            PanelLabel::Step => (m.step_font, None),
+            PanelLabel::Feedback => (m.banner_font, None),
+        };
+        if font.font_size != FontSize::Px(size) {
+            font.font_size = FontSize::Px(size);
+        }
+        if let Some(s) = translation
+            && text.0 != s
+        {
+            text.0 = s;
+        }
+    }
+}
 
 /// Plugin populating [`AnswerPanelContentSlot`] with volumetric 3D digital rollers,
 /// Day/Night switch, 24-hour input, feedback banners, and the primary Answer button.
@@ -180,7 +355,9 @@ impl Plugin for AnswerPanelUiPlugin {
             .add_systems(
                 Update,
                 (
-                    sync_input_state_with_round_and_difficulty,
+                    sync_input_state_with_round_and_difficulty
+                        .after(sync_viewports_and_clock_scale),
+                    apply_panel_metrics,
                     tick_roller_animations,
                     render_rollers_and_controls,
                     render_feedback_and_submit_button,
@@ -190,151 +367,167 @@ impl Plugin for AnswerPanelUiPlugin {
     }
 }
 
+fn wrapped(justify: Justify) -> impl Bundle {
+    (
+        TextLayout::new(justify, LineBreak::WordOrCharacter),
+        LineHeight::RelativeToFont(AnswerPanelMetrics::LINE_HEIGHT),
+        Node {
+            min_width: Val::Px(0.),
+            width: Val::Percent(100.),
+            ..default()
+        },
+    )
+}
+
 fn spawn_answer_panel_ui(
     mut commands: Commands,
+    layout: Res<LayoutState>,
+    root_q: Query<Entity, With<AnswerPanelRoot>>,
     slot_q: Query<Entity, With<AnswerPanelContentSlot>>,
     difficulty: Res<ActiveDifficulty>,
-    i18n: Res<LocalizationResource>,
     icons: Res<UiIcons>,
 ) {
     commands.insert_resource(AnswerInputState::from_stage(&difficulty.stage));
 
-    let Ok(slot) = slot_q.single() else {
+    let panel = layout.panel_size_ui();
+    commands.insert_resource(AnswerPanelMetrics::compute(
+        panel.x,
+        panel.y,
+        difficulty.stage.show_second_hand,
+        difficulty.stage.time_format == TimeFormat::TwelveHour,
+    ));
+    let (Ok(slot), Ok(root)) = (slot_q.single(), root_q.single()) else {
         return;
     };
-
-    let question = i18n.0.tr("question-what-time");
-    let settings_lbl = i18n.0.tr("settings-title");
-    let answer_lbl = i18n.0.tr("button-answer");
-    let day_lbl = i18n.0.period_label(DayPeriod::Day);
-    let night_lbl = i18n.0.period_label(DayPeriod::Night);
-
+    commands.entity(root).insert(PanelPart::Root);
+    commands.entity(slot).insert(PanelPart::Slot);
     commands.entity(slot).with_children(|root| {
         // 1. Top header row: friendly large question title + compact Settings button on the right.
-        root.spawn((Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
-            justify_content: JustifyContent::SpaceBetween,
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(10.0),
-            padding: UiRect::top(Val::Px(4.0)),
-            ..default()
-        },))
-            .with_children(|hdr| {
-                hdr.spawn((
-                    QuestionHeading,
-                    Text::new(question),
-                    ui_font(32.0),
-                    TextColor(palette::INK_DARK),
-                ));
+        root.spawn((
+            PanelPart::Header,
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                padding: UiRect::top(Val::Px(4.0)),
+                ..default()
+            },
+        ))
+        .with_children(|hdr| {
+            hdr.spawn((
+                PanelLabel::Question,
+                wrapped(Justify::Left),
+                Text::default(),
+                ui_font(16.),
+                TextColor(palette::INK_DARK),
+            ));
 
-                hdr.spawn((
-                    Name::new("PanelSettingsButton"),
-                    PanelSettingsButton,
-                    Node {
-                        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                        border: UiRect::all(Val::Px(2.0)),
-                        border_radius: BorderRadius::all(Val::Px(16.0)),
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(6.0),
-                        flex_shrink: 0.0,
-                        ..default()
-                    },
-                    BackgroundColor(palette::STEP_BTN_BG),
-                    BorderColor::all(palette::CARD_BORDER),
-                ))
-                .observe(on_click_panel_settings)
-                .observe(on_hover_panel_settings)
-                .observe(on_out_panel_settings)
-                .with_children(|btn| {
-                    btn.spawn((
-                        ImageNode::new(icons.gear.clone()),
-                        Node {
-                            width: Val::Px(24.0),
-                            height: Val::Px(24.0),
-                            ..default()
-                        },
-                        Pickable::IGNORE,
-                    ));
-                    btn.spawn((
-                        PanelSettingsButtonLabel,
-                        Text::new(settings_lbl),
-                        ui_font(15.0),
-                        TextColor(palette::INK_DARK),
-                        Pickable::IGNORE,
-                    ));
-                });
+            hdr.spawn((
+                Name::new("PanelSettingsButton"),
+                PanelSettingsButton,
+                PanelPart::Settings,
+                Node {
+                    border: UiRect::all(Val::Px(2.0)),
+                    border_radius: BorderRadius::all(Val::Px(16.0)),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(6.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                BackgroundColor(palette::STEP_BTN_BG),
+                BorderColor::all(palette::CARD_BORDER),
+            ))
+            .observe(on_click_panel_settings)
+            .observe(on_hover_panel_settings)
+            .observe(on_out_panel_settings)
+            .with_children(|btn| {
+                btn.spawn((
+                    PanelPart::Gear,
+                    ImageNode::new(icons.gear.clone()),
+                    Node::default(),
+                    Pickable::IGNORE,
+                ));
+                btn.spawn((
+                    PanelLabel::Settings,
+                    PanelPart::SettingsLabel,
+                    Text::default(),
+                    ui_font(16.),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
             });
+        });
 
         // 2. Volumetric digital rollers row (Hour : Minute [: Second]).
         root.spawn((
             Name::new("RollersRow"),
+            PanelPart::Rollers,
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Row,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                column_gap: Val::Px(8.0),
                 ..default()
             },
         ))
         .with_children(|row| {
-            spawn_roller_column(row, RollerKind::Hour, &i18n.0.tr("roller-hours"));
+            spawn_roller_column(row, RollerKind::Hour);
 
             row.spawn((
+                PanelPart::Colon(false),
+                PanelLabel::Colon,
+                TextLayout::no_wrap(),
                 Text::new(":"),
-                ui_font(38.0),
+                ui_font(16.),
                 TextColor(palette::INK_DARK),
-                Node {
-                    margin: UiRect::top(Val::Px(32.0)),
-                    ..default()
-                },
+                Node::default(),
             ));
 
-            spawn_roller_column(row, RollerKind::Minute, &i18n.0.tr("roller-minutes"));
+            spawn_roller_column(row, RollerKind::Minute);
 
             row.spawn((
-                SecondColonSeparator,
+                PanelPart::Colon(true),
+                PanelLabel::Colon,
+                TextLayout::no_wrap(),
                 Text::new(":"),
-                ui_font(38.0),
+                ui_font(16.),
                 TextColor(palette::INK_DARK),
                 Node {
-                    margin: UiRect::top(Val::Px(32.0)),
                     display: Display::None,
                     ..default()
                 },
             ));
 
-            spawn_roller_column(row, RollerKind::Second, &i18n.0.tr("roller-seconds"));
+            spawn_roller_column(row, RollerKind::Second);
         });
 
         // 3. Stylized Day / Night switch (12-hour format ONLY; hidden in 24-hour format).
         root.spawn((
             Name::new("PeriodToggleContainer"),
-            PeriodToggleContainer,
+            PanelPart::Periods,
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Row,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Stretch,
-                column_gap: Val::Px(12.0),
                 ..default()
             },
         ))
         .with_children(|toggle| {
-            spawn_period_button(toggle, DayPeriod::Day, &day_lbl, icons.sun.clone());
-            spawn_period_button(toggle, DayPeriod::Night, &night_lbl, icons.moon.clone());
+            spawn_period_button(toggle, DayPeriod::Day, icons.sun.clone());
+            spawn_period_button(toggle, DayPeriod::Night, icons.moon.clone());
         });
 
         // 4. Contextual feedback banner (Celebration or Clear Right-Answer Demonstration).
         root.spawn((
             Name::new("FeedbackBannerRoot"),
             FeedbackBannerRoot,
+            PanelPart::Banner,
             Node {
                 width: Val::Percent(100.0),
-                min_height: Val::Px(64.0),
-                padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)),
+
                 border: UiRect::all(Val::Px(3.0)),
                 border_radius: BorderRadius::all(Val::Px(16.0)),
                 justify_content: JustifyContent::Center,
@@ -348,8 +541,10 @@ fn spawn_answer_panel_ui(
         .with_children(|banner| {
             banner.spawn((
                 FeedbackBannerText,
+                PanelLabel::Feedback,
+                wrapped(Justify::Center),
                 Text::new(""),
-                ui_font(22.0),
+                ui_font(16.),
                 TextColor(palette::INK_DARK),
             ));
         });
@@ -358,10 +553,10 @@ fn spawn_answer_panel_ui(
         root.spawn((
             Name::new("SubmitAnswerButton"),
             SubmitAnswerButton,
+            PanelPart::Submit,
             Node {
                 width: Val::Percent(100.0),
-                min_height: Val::Px(68.0),
-                padding: UiRect::axes(Val::Px(24.0), Val::Px(16.0)),
+
                 border: UiRect::bottom(Val::Px(5.0)),
                 border_radius: BorderRadius::all(Val::Px(20.0)),
                 justify_content: JustifyContent::Center,
@@ -376,16 +571,17 @@ fn spawn_answer_panel_ui(
         .observe(on_out_submit_answer)
         .with_children(|btn| {
             btn.spawn((
-                SubmitAnswerButtonLabel,
-                Text::new(answer_lbl),
-                ui_font(28.0),
+                PanelLabel::Submit,
+                wrapped(Justify::Center),
+                Text::default(),
+                ui_font(16.),
                 TextColor(Color::WHITE),
             ));
         });
     });
 }
 
-fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, label: &str) {
+fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
     let initial_display = if kind == RollerKind::Second {
         Display::None
     } else {
@@ -396,20 +592,18 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
         .spawn((
             Name::new(format!("RollerColumn_{kind:?}")),
             RollerColumn(kind),
+            PanelPart::Column(kind),
             Node {
                 flex_grow: 1.0,
-                min_width: Val::Px(104.0),
-                max_width: Val::Px(146.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Stretch,
-                row_gap: Val::Px(6.0),
                 display: initial_display,
                 ..default()
             },
         ))
         .observe(on_scroll_roller)
         .with_children(|col| {
-            // Column unit label (Hours / Minutes / Seconds) — 1.5x larger & heavy bold.
+            // Column unit label (Hours / Minutes / Seconds) — localized to fit the available width.
             col.spawn((Node {
                 justify_content: JustifyContent::Center,
                 padding: UiRect::bottom(Val::Px(2.0)),
@@ -418,8 +612,9 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                 .with_children(|hdr| {
                     hdr.spawn((
                         RollerHeaderText(kind),
-                        Text::new(label),
-                        ui_font_bold(24.0),
+                        PanelLabel::Unit(kind),
+                        Text::default(),
+                        ui_font_bold(16.),
                         TextColor(palette::INK_DARK),
                     ));
                 });
@@ -427,8 +622,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
             // Large "+" step button above roller.
             col.spawn((
                 RollerStepButton { kind, delta: 1 },
+                PanelPart::Step,
                 Node {
-                    height: Val::Px(46.0),
                     border: UiRect::all(Val::Px(2.0)),
                     border_radius: BorderRadius::all(Val::Px(14.0)),
                     justify_content: JustifyContent::Center,
@@ -444,7 +639,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
             .with_children(|btn| {
                 btn.spawn((
                     Text::new("+"),
-                    ui_font(30.0),
+                    PanelLabel::Step,
+                    ui_font(16.),
                     TextColor(palette::INK_DARK),
                     Pickable::IGNORE,
                 ));
@@ -454,8 +650,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
             col.spawn((
                 Name::new(format!("RollerDrum_{kind:?}")),
                 RollerDrumViewport(kind),
+                PanelPart::Drum,
                 Node {
-                    height: Val::Px(DRUM_HEIGHT_PX),
                     border: UiRect::all(Val::Px(3.0)),
                     border_radius: BorderRadius::all(Val::Px(18.0)),
                     justify_content: JustifyContent::Center,
@@ -476,11 +672,12 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                         position_type: PositionType::Absolute,
                         left: Val::Px(4.0),
                         right: Val::Px(4.0),
-                        height: Val::Px(54.0),
+
                         border: UiRect::vertical(Val::Px(2.5)),
                         border_radius: BorderRadius::all(Val::Px(12.0)),
                         ..default()
                     },
+                    PanelPart::Band,
                     BackgroundColor(palette::DRUM_WINDOW),
                     BorderColor::all(palette::DRUM_WINDOW_BORDER),
                     Pickable::IGNORE,
@@ -490,6 +687,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                 for slot_idx in 0..5 {
                     drum.spawn((
                         RollerSlotLabel { kind, slot_idx },
+                        PanelLabel::Digits,
+                        TextLayout::no_wrap(),
                         Node {
                             position_type: PositionType::Absolute,
                             justify_content: JustifyContent::Center,
@@ -499,7 +698,7 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                         UiTransform::IDENTITY,
                         Pickable::IGNORE,
                         Text::new("00"),
-                        ui_font(40.0),
+                        ui_font(16.),
                         TextColor(palette::INK_DARK),
                     ));
                 }
@@ -511,9 +710,9 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                         top: Val::Px(0.0),
                         left: Val::Px(0.0),
                         right: Val::Px(0.0),
-                        height: Val::Px(26.0),
                         ..default()
                     },
+                    PanelPart::Cap,
                     BackgroundColor(Color::srgba(0.18, 0.16, 0.14, 0.14)),
                     Pickable::IGNORE,
                 ));
@@ -523,9 +722,9 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
                         bottom: Val::Px(0.0),
                         left: Val::Px(0.0),
                         right: Val::Px(0.0),
-                        height: Val::Px(26.0),
                         ..default()
                     },
+                    PanelPart::Cap,
                     BackgroundColor(Color::srgba(0.18, 0.16, 0.14, 0.14)),
                     Pickable::IGNORE,
                 ));
@@ -534,8 +733,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
             // Large "−" step button below roller.
             col.spawn((
                 RollerStepButton { kind, delta: -1 },
+                PanelPart::Step,
                 Node {
-                    height: Val::Px(46.0),
                     border: UiRect::all(Val::Px(2.0)),
                     border_radius: BorderRadius::all(Val::Px(14.0)),
                     justify_content: JustifyContent::Center,
@@ -551,7 +750,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
             .with_children(|btn| {
                 btn.spawn((
                     Text::new("−"),
-                    ui_font(30.0),
+                    PanelLabel::Step,
+                    ui_font(16.),
                     TextColor(palette::INK_DARK),
                     Pickable::IGNORE,
                 ));
@@ -559,25 +759,20 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
         });
 }
 
-fn spawn_period_button(
-    parent: &mut ChildSpawnerCommands,
-    period: DayPeriod,
-    label: &str,
-    icon: Handle<Image>,
-) {
+fn spawn_period_button(parent: &mut ChildSpawnerCommands, period: DayPeriod, icon: Handle<Image>) {
     parent
         .spawn((
             PeriodOptionButton(period),
+            PanelPart::Period,
             Node {
                 flex_grow: 1.0,
                 flex_basis: Val::Px(0.0),
-                padding: UiRect::axes(Val::Px(10.0), Val::Px(12.0)),
+
                 border: UiRect::all(Val::Px(3.0)),
                 border_radius: BorderRadius::all(Val::Px(18.0)),
                 flex_direction: FlexDirection::Row,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                column_gap: Val::Px(8.0),
                 ..default()
             },
             BackgroundColor(palette::PERIOD_INACTIVE_BG),
@@ -586,10 +781,9 @@ fn spawn_period_button(
         .observe(on_click_period_button)
         .with_children(|btn| {
             btn.spawn((
+                PanelPart::PeriodIcon,
                 ImageNode::new(icon),
                 Node {
-                    width: Val::Px(32.0),
-                    height: Val::Px(32.0),
                     flex_shrink: 0.0,
                     ..default()
                 },
@@ -597,9 +791,10 @@ fn spawn_period_button(
             ));
             btn.spawn((
                 PeriodOptionLabel(period),
-                Text::new(label),
-                ui_font(18.0),
-                TextLayout::justify(Justify::Center),
+                PanelLabel::Period(period),
+                Text::default(),
+                ui_font(16.),
+                wrapped(Justify::Center),
                 TextColor(palette::INK_DARK),
                 Pickable::IGNORE,
             ));
@@ -822,53 +1017,10 @@ fn render_rollers_and_controls(
     input: Res<AnswerInputState>,
     difficulty: Res<ActiveDifficulty>,
     theme: Res<ClockTheme>,
-    i18n: Res<LocalizationResource>,
-    mut question_q: Query<
-        &mut Text,
-        (
-            With<QuestionHeading>,
-            Without<PanelSettingsButtonLabel>,
-            Without<RollerHeaderText>,
-            Without<RollerSlotLabel>,
-            Without<PeriodOptionLabel>,
-            Without<SubmitAnswerButtonLabel>,
-        ),
-    >,
-    mut settings_lbl_q: Query<
-        &mut Text,
-        (
-            With<PanelSettingsButtonLabel>,
-            Without<QuestionHeading>,
-            Without<RollerHeaderText>,
-            Without<RollerSlotLabel>,
-            Without<PeriodOptionLabel>,
-            Without<SubmitAnswerButtonLabel>,
-        ),
-    >,
-    mut col_q: Query<
-        (&RollerColumn, &mut Node),
-        (
-            Without<SecondColonSeparator>,
-            Without<PeriodToggleContainer>,
-        ),
-    >,
-    mut sep_q: Query<
-        &mut Node,
-        (
-            With<SecondColonSeparator>,
-            Without<RollerColumn>,
-            Without<PeriodToggleContainer>,
-        ),
-    >,
+    metrics: Res<AnswerPanelMetrics>,
     mut header_q: Query<
-        (&RollerHeaderText, &mut Text, &mut TextColor),
-        (
-            Without<QuestionHeading>,
-            Without<PanelSettingsButtonLabel>,
-            Without<RollerSlotLabel>,
-            Without<PeriodOptionLabel>,
-            Without<SubmitAnswerButtonLabel>,
-        ),
+        (&RollerHeaderText, &mut TextColor),
+        (Without<RollerSlotLabel>, Without<PeriodOptionLabel>),
     >,
     mut drum_border_q: Query<(&RollerDrumViewport, &mut BorderColor)>,
     mut slot_q: Query<
@@ -878,69 +1030,14 @@ fn render_rollers_and_controls(
             &mut TextColor,
             &mut UiTransform,
         ),
-        (
-            Without<QuestionHeading>,
-            Without<PanelSettingsButtonLabel>,
-            Without<RollerHeaderText>,
-            Without<PeriodOptionLabel>,
-            Without<SubmitAnswerButtonLabel>,
-        ),
-    >,
-    mut period_container_q: Query<
-        &mut Node,
-        (
-            With<PeriodToggleContainer>,
-            Without<RollerColumn>,
-            Without<SecondColonSeparator>,
-        ),
+        Without<PeriodOptionLabel>,
     >,
     mut period_btn_q: Query<
         (&PeriodOptionButton, &mut BackgroundColor, &mut BorderColor),
         Without<RollerDrumViewport>,
     >,
-    mut period_lbl_q: Query<
-        (&PeriodOptionLabel, &mut Text, &mut TextColor),
-        (
-            Without<QuestionHeading>,
-            Without<PanelSettingsButtonLabel>,
-            Without<RollerHeaderText>,
-            Without<RollerSlotLabel>,
-            Without<SubmitAnswerButtonLabel>,
-        ),
-    >,
+    mut period_lbl_q: Query<(&PeriodOptionLabel, &mut TextColor)>,
 ) {
-    // Keep localized texts fresh whenever the user changes language.
-    if let Ok(mut q_text) = question_q.single_mut() {
-        let translated = i18n.0.tr("question-what-time");
-        if q_text.0 != translated {
-            q_text.0 = translated;
-        }
-    }
-    if let Ok(mut s_text) = settings_lbl_q.single_mut() {
-        let translated = i18n.0.tr("settings-title");
-        if s_text.0 != translated {
-            s_text.0 = translated;
-        }
-    }
-
-    let show_sec = input.show_second_hand;
-    for (col, mut node) in &mut col_q {
-        if col.0 == RollerKind::Second {
-            node.display = if show_sec {
-                Display::Flex
-            } else {
-                Display::None
-            };
-        }
-    }
-    if let Ok(mut sep_node) = sep_q.single_mut() {
-        sep_node.display = if show_sec {
-            Display::Flex
-        } else {
-            Display::None
-        };
-    }
-
     let color_coded = difficulty.stage.visual_hints.color_coded_hands;
     let accent_for = |kind: RollerKind| -> Color {
         if !color_coded {
@@ -953,16 +1050,7 @@ fn render_rollers_and_controls(
         }
     };
 
-    for (hdr, mut text, mut color) in &mut header_q {
-        let key = match hdr.0 {
-            RollerKind::Hour => "roller-hours",
-            RollerKind::Minute => "roller-minutes",
-            RollerKind::Second => "roller-seconds",
-        };
-        let label = i18n.0.tr(key);
-        if text.0 != label {
-            text.0 = label;
-        }
+    for (hdr, mut color) in &mut header_q {
         color.0 = if color_coded {
             accent_for(hdr.0)
         } else {
@@ -975,9 +1063,9 @@ fn render_rollers_and_controls(
     }
 
     // Project all 3 volumetric drums onto their 5 visible UI slots.
-    let hour_slots = input.hour.visible_slots(DRUM_RADIUS_PX);
-    let min_slots = input.minute.visible_slots(DRUM_RADIUS_PX);
-    let sec_slots = input.second.visible_slots(DRUM_RADIUS_PX);
+    let hour_slots = input.hour.visible_slots(metrics.drum_radius);
+    let min_slots = input.minute.visible_slots(metrics.drum_radius);
+    let sec_slots = input.second.visible_slots(metrics.drum_radius);
     let pad_hour = input.time_format == TimeFormat::TwentyFourHour;
 
     for (slot_meta, mut text, mut color, mut ui_tr) in &mut slot_q {
@@ -1006,14 +1094,6 @@ fn render_rollers_and_controls(
         color.0 = Color::srgba(srgba.red, srgba.green, srgba.blue, proj.alpha);
     }
 
-    // Show Day/Night toggle strictly in 12-hour format; hide in 24-hour format.
-    if let Ok(mut toggle_node) = period_container_q.single_mut() {
-        toggle_node.display = match input.time_format {
-            TimeFormat::TwelveHour => Display::Flex,
-            TimeFormat::TwentyFourHour => Display::None,
-        };
-    }
-
     for (btn, mut bg, mut border) in &mut period_btn_q {
         let selected = input.period == btn.0;
         match (btn.0, selected) {
@@ -1032,11 +1112,7 @@ fn render_rollers_and_controls(
         }
     }
 
-    for (lbl, mut text, mut color) in &mut period_lbl_q {
-        let translated = i18n.0.period_label(lbl.0);
-        if text.0 != translated {
-            text.0 = translated;
-        }
+    for (lbl, mut color) in &mut period_lbl_q {
         let selected = input.period == lbl.0;
         color.0 = match (lbl.0, selected) {
             (DayPeriod::Night, true) => Color::WHITE,
@@ -1056,26 +1132,12 @@ fn render_feedback_and_submit_button(
         (&mut Node, &mut BackgroundColor, &mut BorderColor),
         With<FeedbackBannerRoot>,
     >,
-    mut banner_text_q: Query<
-        &mut Text,
-        (With<FeedbackBannerText>, Without<SubmitAnswerButtonLabel>),
-    >,
+    mut banner_text_q: Query<&mut Text, With<FeedbackBannerText>>,
     mut submit_btn_q: Query<
         &mut BackgroundColor,
         (With<SubmitAnswerButton>, Without<FeedbackBannerRoot>),
     >,
-    mut submit_lbl_q: Query<
-        &mut Text,
-        (With<SubmitAnswerButtonLabel>, Without<FeedbackBannerText>),
-    >,
 ) {
-    if let Ok(mut lbl) = submit_lbl_q.single_mut() {
-        let translated = i18n.0.tr("button-answer");
-        if lbl.0 != translated {
-            lbl.0 = translated;
-        }
-    }
-
     if let Ok(mut bg) = submit_btn_q.single_mut() {
         if loop_state.phase != GameLoopPhase::AwaitingAnswer {
             bg.0 = palette::ANSWER_BTN_DISABLED;
@@ -1093,7 +1155,9 @@ fn render_feedback_and_submit_button(
 
     match loop_state.phase {
         GameLoopPhase::Celebrating => {
-            node.display = Display::Flex;
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
             bg.0 = palette::SUCCESS_BG;
             *border = BorderColor::all(palette::SUCCESS_BORDER);
             let mut msg = i18n.0.tr("feedback-correct");
@@ -1102,10 +1166,14 @@ fn render_feedback_and_submit_button(
                 let up = i18n.0.tr_param("feedback-level-up", "stage", &stage_num);
                 msg = format!("{msg}  {up}");
             }
-            text.0 = msg;
+            if text.0 != msg {
+                text.0 = msg;
+            }
         }
         GameLoopPhase::ShowingCorrection => {
-            node.display = Display::Flex;
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
             bg.0 = palette::CORRECTION_BG;
             *border = BorderColor::all(palette::CORRECTION_BORDER);
             let expected = loop_state
@@ -1118,10 +1186,18 @@ fn render_feedback_and_submit_button(
                 difficulty.stage.show_second_hand,
                 &config.0.day_periods,
             );
-            text.0 = i18n.0.tr_param("feedback-wrong", "time", &fmt_time);
+            let msg = i18n.0.tr_param("feedback-wrong", "time", &fmt_time);
+            if text.0 != msg {
+                text.0 = msg;
+            }
         }
         _ => {
-            node.display = Display::None;
+            if node.display != Display::None {
+                node.display = Display::None;
+            }
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -37,6 +37,8 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                 position_type: PositionType::Absolute,
                 top: Val::Px(14.0),
                 left: Val::Px(16.0),
+                // Leave room for both insets even at the widest panel setting.
+                max_width: Val::Percent(46.0),
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 ..default()
@@ -67,12 +69,18 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                     Node {
                         width: Val::Px(34.0),
                         height: Val::Px(34.0),
+                        flex_shrink: 0.,
                         ..default()
                     },
                     Pickable::IGNORE,
                 ));
                 pill.spawn((
                     HudProfileNameText,
+                    Node {
+                        max_width: Val::Px(320.),
+                        ..default()
+                    },
+                    TextLayout::linebreak(bevy::text::LineBreak::WordOrCharacter),
                     Text::new(i18n.0.tr("profile-create")),
                     ui_font(17.0),
                     TextColor(palette::INK_DARK),
@@ -80,6 +88,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                 ));
                 pill.spawn((
                     Node {
+                        flex_shrink: 0.,
                         padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)),
                         border_radius: BorderRadius::all(Val::Px(10.0)),
                         ..default()
