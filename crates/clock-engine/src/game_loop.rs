@@ -14,10 +14,10 @@ use crate::resources::{
 use crate::scene_plugin::{
     ActiveScene, SceneRegistryResource, SceneRoot, swap_active_scene_behind_curtain,
 };
-use crate::viewport::LayoutState;
+use crate::viewport::{LayoutState, sync_viewports_and_clock_scale};
 
-/// Root UI container for the right-hand 40% answer panel that slides in/out synchronously
-/// with the 60% camera viewport crop.
+/// Root UI container for the right-hand answer panel that slides in/out synchronously
+/// with the scene camera viewport crop.
 #[derive(Component, Debug)]
 pub struct AnswerPanelRoot;
 
@@ -110,7 +110,7 @@ impl GameLoopState {
     }
 }
 
-/// Plugin driving the 9-step game loop state machine and right-hand 40% sliding panel container.
+/// Plugin driving the 9-step game loop state machine and right-hand sliding panel container.
 pub struct GameLoopPlugin;
 
 impl Plugin for GameLoopPlugin {
@@ -120,15 +120,15 @@ impl Plugin for GameLoopPlugin {
                 Update,
                 (
                     handle_scene_switch_requests,
-                    advance_game_loop,
-                    sync_answer_panel_slide,
+                    advance_game_loop.before(sync_viewports_and_clock_scale),
+                    sync_answer_panel_slide.after(sync_viewports_and_clock_scale),
                 )
                     .chain(),
             );
     }
 }
 
-fn spawn_answer_panel_container(mut commands: Commands) {
+fn spawn_answer_panel_container(mut commands: Commands, config: Res<GameConfigResource>) {
     commands
         .spawn((
             Name::new("AnswerPanelRoot"),
@@ -137,7 +137,7 @@ fn spawn_answer_panel_container(mut commands: Commands) {
                 position_type: PositionType::Absolute,
                 left: Val::Percent(100.0),
                 top: Val::Percent(0.0),
-                width: Val::Percent(40.0),
+                width: Val::Percent(config.0.layout.answer_panel_width_ratio() * 100.0),
                 height: Val::Percent(100.0),
                 padding: UiRect::all(Val::Px(24.0)),
                 flex_direction: FlexDirection::Column,
@@ -389,22 +389,25 @@ fn advance_game_loop(
 }
 
 fn sync_answer_panel_slide(
-    config: Res<GameConfigResource>,
     layout: Res<LayoutState>,
     mut panel_q: Query<(&mut Node, &mut Visibility), With<AnswerPanelRoot>>,
 ) {
     let Ok((mut node, mut vis)) = panel_q.single_mut() else {
         return;
     };
-    let panel_pct = config.0.layout.answer_panel_width_ratio * 100.0;
+    let panel_pct = layout.panel_width_ratio * 100.0;
     let reveal = layout.panel_reveal.clamp(0.0, 1.0);
-    node.width = Val::Percent(panel_pct);
-    node.left = Val::Percent(100.0 - panel_pct * reveal);
-    *vis = if reveal <= 0.002 {
+    let width = Val::Percent(panel_pct);
+    let left = Val::Percent(100.0 - panel_pct * reveal);
+    if node.width != width || node.left != left {
+        node.width = width;
+        node.left = left;
+    }
+    vis.set_if_neq(if reveal <= 0.002 {
         Visibility::Hidden
     } else {
         Visibility::Visible
-    };
+    });
 }
 
 fn smoothstep(u: f32) -> f32 {

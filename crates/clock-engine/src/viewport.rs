@@ -33,22 +33,51 @@ pub struct Scene2dCamera;
 #[derive(Component, Debug)]
 pub struct Clock3dCamera;
 
-/// Marker for the full-window UI overlay camera rendering the 40% panel, HUD, and curtain.
+/// Marker for the full-window UI overlay camera rendering the answer panel, HUD, and curtain.
 #[derive(Component, Debug)]
 pub struct UiOverlayCamera;
 
 /// Live viewport & panel-reveal state driving camera `Viewport` cropping and clock sizing.
 #[derive(Resource, Debug, Clone)]
 pub struct LayoutState {
-    /// Animated panel reveal fraction in `[0.0, 1.0]` (`0.0` = closed, `1.0` = 40% panel open).
+    /// Animated panel reveal fraction in `[0.0, 1.0]` (`0.0` = closed, `1.0` = fully open).
     pub panel_reveal: f32,
+    /// Full panel fraction, independent of the slide position.
+    pub panel_width_ratio: f32,
+    width_from: f32,
+    width_target: f32,
+    width_elapsed: f32,
     /// Latest computed logical [`FrameLayout`].
     pub frame: FrameLayout,
-    /// Uniform world scale applied to [`ClockRigRoot`] so the clock fits the 60% viewport cleanly.
+    /// Uniform world scale applied to [`ClockRigRoot`] so the clock fits the final viewport cleanly.
     pub clock_world_scale: f32,
 }
 
 impl LayoutState {
+    /// Full panel box in UI units. Window dimensions are already DPI-corrected.
+    pub fn panel_size_ui(&self) -> Vec2 {
+        let (w, h) = (self.frame.window_width, self.frame.window_height);
+        vec2(w * self.panel_width_ratio, h) / compute_responsive_ui_scale(w, h)
+    }
+
+    fn animate_width(&mut self, target: f32, dt: f32) {
+        if self.width_target != target {
+            self.width_from = self.panel_width_ratio;
+            self.width_target = target;
+            self.width_elapsed = 0.;
+        }
+        if self.panel_width_ratio == target {
+            return;
+        }
+        self.width_elapsed += dt;
+        let t = (self.width_elapsed / 0.25).min(1.);
+        self.panel_width_ratio = if t >= 1. || self.panel_reveal == 0. {
+            target
+        } else {
+            self.width_from + (target - self.width_from) * t * t * (3. - 2. * t)
+        };
+    }
+
     pub fn initial(config: &LayoutConfig) -> Self {
         let initial_w = 1280.0;
         let initial_h = 720.0;
@@ -56,6 +85,10 @@ impl LayoutState {
         let clock_world_scale = compute_clock_world_scale(initial_w, initial_h, config);
         Self {
             panel_reveal: 0.0,
+            panel_width_ratio: config.answer_panel_width_ratio(),
+            width_from: config.answer_panel_width_ratio(),
+            width_target: config.answer_panel_width_ratio(),
+            width_elapsed: 0.0,
             frame,
             clock_world_scale,
         }
@@ -63,18 +96,15 @@ impl LayoutState {
 }
 
 /// Computes the baseline (100%) world-space uniform scale for the procedural clock based on the
-/// smallest side of the 60% scene area. During spinning (`panel_reveal == 0.0`) the clock uses
+/// smallest side of the final scene area. During spinning (`panel_reveal == 0.0`) the clock uses
 /// this exact 100% scale; as the answer panel slides in it interpolates smoothly to
 /// `config.answer_clock_scale_ratio()` (`50%..=120%`).
 pub fn compute_clock_world_scale(window_w: f32, window_h: f32, config: &LayoutConfig) -> f32 {
-    let w = window_w.max(1.0);
-    let h = window_h.max(1.0);
-    let aspect = w / h;
-    let final_scene_ratio = 1.0 - config.answer_panel_width_ratio.clamp(0.1, 0.5);
-    let final_scene_world_w = WORLD_HEIGHT * aspect * final_scene_ratio;
-    let limiting_world_side = final_scene_world_w.min(WORLD_HEIGHT);
-    let max_world_diameter = limiting_world_side * config.clock_diameter_margin_ratio;
-    (max_world_diameter / BASE_CLOCK_DIAMETER).max(0.2)
+    clock_scale_for_frame(&FrameLayout::compute(window_w, window_h, 1.0, config))
+}
+
+fn clock_scale_for_frame(frame: &FrameLayout) -> f32 {
+    (frame.max_clock_diameter * WORLD_HEIGHT / frame.window_height / BASE_CLOCK_DIAMETER).max(0.2)
 }
 
 /// Computes the effective clock world scale at a given `panel_reveal` (`0.0` = spinning / full
@@ -137,7 +167,7 @@ struct WindowSizePersistenceState {
     debounce_secs: f32,
 }
 
-/// Plugin managing the 3-camera composition, 4:3 minimum aspect enforcement, 60%/40% viewport split,
+/// Plugin managing the 3-camera composition, 4:3 minimum aspect enforcement, adjustable viewport split,
 /// and automatic persistence of the user's window size across launches.
 pub struct ViewportLayoutPlugin;
 
@@ -160,7 +190,7 @@ impl Plugin for ViewportLayoutPlugin {
 
 fn spawn_cameras(mut commands: Commands) {
     // 1. 2D Scene Camera (order 0): FixedVertical(720) preserves exact world vertical scale while
-    // narrowing Viewport.physical_size.x from 100% to 60%, cropping left and right symmetrically.
+    // narrowing Viewport.physical_size.x to the remaining scene area, cropping left and right symmetrically.
     commands.spawn((
         Name::new("Scene2dCamera"),
         Scene2dCamera,
@@ -203,7 +233,7 @@ fn spawn_cameras(mut commands: Commands) {
         RenderLayers::layer(CLOCK_3D_LAYER),
     ));
 
-    // 3. Full-Window UI Overlay Camera (order 2): never cropped so 40% panel and curtain span 100%.
+    // 3. Full-Window UI Overlay Camera (order 2): never cropped so the panel and curtain can use the entire window.
     commands.spawn((
         Name::new("UiOverlayCamera"),
         UiOverlayCamera,
@@ -249,9 +279,10 @@ pub fn compute_responsive_ui_scale(window_w: f32, window_h: f32) -> f32 {
 
 type SceneCameraFilter = Or<(With<Scene2dCamera>, With<Clock3dCamera>)>;
 
-/// Synchronizes both scene camera `Viewport` rectangles (100% -> 60% width),
+/// Synchronizes both scene camera `Viewport` rectangles with the panel,
 /// safe constant clock world scale, and responsive `UiScale`.
 pub fn sync_viewports_and_clock_scale(
+    time: Res<Time>,
     config: Res<GameConfigResource>,
     mut layout: ResMut<LayoutState>,
     mut ui_scale: Option<ResMut<UiScale>>,
@@ -270,8 +301,18 @@ pub fn sync_viewports_and_clock_scale(
         return;
     }
 
-    let frame = FrameLayout::compute(logical_w, logical_h, layout.panel_reveal, &config.0.layout);
-    let base_clock_scale = compute_clock_world_scale(logical_w, logical_h, &config.0.layout);
+    layout.animate_width(
+        config.0.layout.answer_panel_width_ratio(),
+        time.delta_secs(),
+    );
+    let frame = FrameLayout::compute_with_panel_ratio(
+        logical_w,
+        logical_h,
+        layout.panel_reveal,
+        layout.panel_width_ratio,
+        &config.0.layout,
+    );
+    let base_clock_scale = clock_scale_for_frame(&frame);
     let clock_scale =
         compute_effective_clock_scale(base_clock_scale, layout.panel_reveal, &config.0.layout);
     layout.frame = frame;
@@ -279,13 +320,13 @@ pub fn sync_viewports_and_clock_scale(
 
     if let Some(ref mut scale) = ui_scale {
         let target = compute_responsive_ui_scale(logical_w, logical_h);
-        if (scale.0 - target).abs() > 1e-3 {
+        if scale.0 != target {
             scale.0 = target;
         }
     }
 
-    // Physical viewport width scales smoothly from 100% (reveal=0) to 60% (reveal=1).
-    let scene_width_ratio = (frame.scene_viewport.width / frame.window_width).clamp(0.1, 1.0);
+    // Physical viewport width scales smoothly from 100% (reveal=0) to the final scene width (reveal=1).
+    let scene_width_ratio = (frame.scene_viewport.width / frame.window_width).clamp(0.5, 1.0);
     let scene_phys_w = ((phys_size.x as f32) * scene_width_ratio)
         .round()
         .clamp(1.0, phys_size.x as f32) as u32;
