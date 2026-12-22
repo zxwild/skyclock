@@ -3,6 +3,7 @@ name = "clock-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 authors.workspace = true
 description = "Executable entry point for the children's analog clock learning game"
 

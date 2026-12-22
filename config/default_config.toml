@@ -23,7 +23,7 @@ min_aspect_ratio = 1.3333334
 optimal_aspect_ratio = 1.7777778
 min_window_width = 800.0
 min_window_height = 600.0
-answer_panel_width_ratio = 0.4
+answer_panel_width_percent = 40
 clock_diameter_margin_ratio = 0.82
 answer_clock_scale_percent = 100
 

@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::config::{
-    AdaptiveConfig, DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_CLOCK_SCALE_PERCENT,
-    MIN_ANSWER_CLOCK_SCALE_PERCENT, default_answer_clock_scale_percent,
+    AdaptiveConfig, DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
+    MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
+    default_answer_clock_scale_percent, default_answer_panel_width_percent,
+    snap_answer_panel_width_percent,
 };
 use crate::difficulty::{DifficultyProgress, DifficultyTransition};
 use crate::error::{CoreError, CoreResult};
@@ -135,6 +137,9 @@ pub struct SaveData {
     /// Saved answer-mode clock scale percentage (`50..=120`, default `100`).
     #[serde(default = "default_answer_clock_scale_percent")]
     pub answer_clock_scale_percent: u16,
+    /// Global answer panel width shared by all profiles.
+    #[serde(default = "default_answer_panel_width_percent")]
+    pub answer_panel_width_percent: u16,
     /// Last saved logical window dimensions (width x height), restored automatically on next launch.
     #[serde(default)]
     pub window_size: Option<SavedWindowSize>,
@@ -148,6 +153,7 @@ impl SaveData {
             active_profile_id: None,
             global_language: default_language.into(),
             answer_clock_scale_percent: DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
+            answer_panel_width_percent: DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
             window_size: None,
             profiles: Vec::new(),
         }
@@ -320,6 +326,17 @@ impl<S: ProfileStorage> ProfileManager<S> {
         self.data.answer_clock_scale_percent = clamped;
         self.save()?;
         Ok(clamped)
+    }
+
+    pub fn answer_panel_width_percent(&self) -> u16 {
+        snap_answer_panel_width_percent(self.data.answer_panel_width_percent)
+    }
+
+    pub fn set_answer_panel_width_percent(&mut self, percent: u16) -> CoreResult<u16> {
+        let snapped = snap_answer_panel_width_percent(percent);
+        self.data.answer_panel_width_percent = snapped;
+        self.save()?;
+        Ok(snapped)
     }
 
     /// Returns the last saved logical window size if valid (`>= 400x300`), or `None`.

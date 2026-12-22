@@ -205,15 +205,34 @@ impl DiurnalConfig {
     }
 }
 
-/// Minimum configurable clock scale percentage during answer mode (after the 60%/40% panel shift).
+/// Minimum configurable clock scale percentage during answer mode.
 pub const MIN_ANSWER_CLOCK_SCALE_PERCENT: u16 = 50;
-/// Maximum configurable clock scale percentage during answer mode (after the 60%/40% panel shift).
+/// Maximum configurable clock scale percentage during answer mode.
 pub const MAX_ANSWER_CLOCK_SCALE_PERCENT: u16 = 120;
 /// Default clock scale percentage during answer mode (`100%` = same size as spinning phase).
 pub const DEFAULT_ANSWER_CLOCK_SCALE_PERCENT: u16 = 100;
 
 pub(crate) const fn default_answer_clock_scale_percent() -> u16 {
     DEFAULT_ANSWER_CLOCK_SCALE_PERCENT
+}
+
+pub const MIN_ANSWER_PANEL_WIDTH_PERCENT: u16 = 20;
+pub const MAX_ANSWER_PANEL_WIDTH_PERCENT: u16 = 50;
+pub const DEFAULT_ANSWER_PANEL_WIDTH_PERCENT: u16 = 40;
+pub const ANSWER_PANEL_WIDTH_STEP_PERCENT: u16 = 5;
+
+pub(crate) const fn default_answer_panel_width_percent() -> u16 {
+    DEFAULT_ANSWER_PANEL_WIDTH_PERCENT
+}
+
+/// Snap external values to the nearest supported panel width.
+pub fn snap_answer_panel_width_percent(percent: u16) -> u16 {
+    let step = ANSWER_PANEL_WIDTH_STEP_PERCENT;
+    let bounded = percent.clamp(
+        MIN_ANSWER_PANEL_WIDTH_PERCENT,
+        MAX_ANSWER_PANEL_WIDTH_PERCENT,
+    );
+    (bounded + step / 2) / step * step
 }
 
 /// Window, viewport split, and clock sizing parameters.
@@ -225,9 +244,10 @@ pub struct LayoutConfig {
     pub optimal_aspect_ratio: f32,
     pub min_window_width: f32,
     pub min_window_height: f32,
-    /// Width fraction occupied by the right-hand answer panel when open (`0.40`).
-    pub answer_panel_width_ratio: f32,
-    /// Maximum clock diameter relative to the smallest side of the 60% scene viewport.
+    /// Width of the open answer panel, in five-point steps.
+    #[serde(default = "default_answer_panel_width_percent")]
+    pub answer_panel_width_percent: u16,
+    /// Maximum clock diameter relative to the smallest side of the final scene viewport.
     pub clock_diameter_margin_ratio: f32,
     /// Configurable clock scale percentage in answer mode (`50..=120`, where `100` matches full-screen spin size).
     #[serde(default = "default_answer_clock_scale_percent")]
@@ -241,7 +261,7 @@ impl Default for LayoutConfig {
             optimal_aspect_ratio: 16.0 / 9.0,
             min_window_width: 800.0,
             min_window_height: 600.0,
-            answer_panel_width_ratio: 0.40,
+            answer_panel_width_percent: DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
             clock_diameter_margin_ratio: 0.82,
             answer_clock_scale_percent: DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
         }
@@ -249,6 +269,12 @@ impl Default for LayoutConfig {
 }
 
 impl LayoutConfig {
+    pub fn answer_panel_width_ratio(&self) -> f32 {
+        f32::from(snap_answer_panel_width_percent(
+            self.answer_panel_width_percent,
+        )) / 100.0
+    }
+
     /// Returns the clamped answer-mode clock scale multiplier (`0.50..=1.20`).
     pub fn answer_clock_scale_ratio(&self) -> f32 {
         self.answer_clock_scale_percent.clamp(
@@ -265,10 +291,13 @@ impl LayoutConfig {
                     .to_string(),
             ));
         }
-        if !(0.2..=0.5).contains(&self.answer_panel_width_ratio) {
-            return Err(CoreError::InvalidConfig(
-                "answer_panel_width_ratio must be in [0.2, 0.5]".to_string(),
-            ));
+        if self.answer_panel_width_percent
+            != snap_answer_panel_width_percent(self.answer_panel_width_percent)
+        {
+            return Err(CoreError::InvalidConfig(format!(
+                "answer_panel_width_percent must be in [{MIN_ANSWER_PANEL_WIDTH_PERCENT}, {MAX_ANSWER_PANEL_WIDTH_PERCENT}] in steps of {ANSWER_PANEL_WIDTH_STEP_PERCENT} (got {})",
+                self.answer_panel_width_percent
+            )));
         }
         if !(0.4..=0.98).contains(&self.clock_diameter_margin_ratio) {
             return Err(CoreError::InvalidConfig(
@@ -520,7 +549,25 @@ impl GameConfig {
 
     /// Parses and validates a [`GameConfig`] from a TOML string.
     pub fn from_toml_str(contents: &str) -> CoreResult<Self> {
-        let cfg: Self = toml::from_str(contents)?;
+        // Migrate the old TOML key at the file boundary. A new explicit percentage wins.
+        let mut table: toml::Table = toml::from_str(contents)?;
+        if let Some(layout) = table.get_mut("layout").and_then(toml::Value::as_table_mut)
+            && !layout.contains_key("answer_panel_width_percent")
+            && let Some(ratio) = layout.remove("answer_panel_width_ratio")
+        {
+            let ratio: f64 = ratio.try_into()?;
+            if !ratio.is_finite() {
+                return Err(CoreError::InvalidConfig(
+                    "answer_panel_width_ratio must be finite".into(),
+                ));
+            }
+            let percent = snap_answer_panel_width_percent((ratio * 100.0).round() as u16);
+            layout.insert(
+                "answer_panel_width_percent".into(),
+                toml::Value::Integer(percent.into()),
+            );
+        }
+        let cfg: Self = table.try_into()?;
         cfg.validate()?;
         Ok(cfg)
     }

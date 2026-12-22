@@ -17,7 +17,7 @@ pub struct FrameLayout {
     pub window_height: f32,
     /// Current normalized panel reveal fraction in `[0.0, 1.0]`.
     pub panel_reveal: f32,
-    /// Camera viewport rectangle for the scene (100% width when closed, 60% width when open).
+    /// Camera viewport rectangle for the scene (100% width when closed, the remaining width when open).
     pub scene_viewport: ViewportRect,
     /// Answer panel rectangle anchored to the right side of the window.
     pub answer_panel: ViewportRect,
@@ -25,7 +25,7 @@ pub struct FrameLayout {
     /// (left and right) so the clock remains centered and undistorted.
     pub symmetric_horizontal_crop_each_side: f32,
     /// Safe maximum clock diameter in pixels, calculated from the smallest dimension of the
-    /// final 60% scene area so the clock is never clipped at any supported aspect ratio.
+    /// final scene area so the clock is never clipped at any supported aspect ratio.
     pub max_clock_diameter: f32,
     /// Whether the current window meets the minimum aspect ratio (4:3).
     pub meets_min_aspect_ratio: bool,
@@ -39,10 +39,30 @@ impl FrameLayout {
         panel_reveal: f32,
         config: &LayoutConfig,
     ) -> Self {
+        Self::compute_with_panel_ratio(
+            window_width,
+            window_height,
+            panel_reveal,
+            config.answer_panel_width_ratio(),
+            config,
+        )
+    }
+
+    /// Intermediate animation samples must not be snapped to the settings grid.
+    pub fn compute_with_panel_ratio(
+        window_width: f32,
+        window_height: f32,
+        panel_reveal: f32,
+        panel_ratio: f32,
+        config: &LayoutConfig,
+    ) -> Self {
         let w = window_width.max(1.0);
         let h = window_height.max(1.0);
         let reveal = panel_reveal.clamp(0.0, 1.0);
-        let target_panel_ratio = config.answer_panel_width_ratio.clamp(0.1, 0.5);
+        let target_panel_ratio = panel_ratio.clamp(
+            f32::from(crate::MIN_ANSWER_PANEL_WIDTH_PERCENT) / 100.,
+            f32::from(crate::MAX_ANSWER_PANEL_WIDTH_PERCENT) / 100.,
+        );
 
         let current_panel_ratio = target_panel_ratio * reveal;
         let current_scene_ratio = 1.0 - current_panel_ratio;
@@ -54,7 +74,7 @@ impl FrameLayout {
         // the camera naturally shows a centered horizontal slice, cropping equal portions on left and right.
         let symmetric_horizontal_crop_each_side = (1.0 - current_scene_ratio) * 0.5;
 
-        // Spec requirement: max clock diameter is computed from the smallest side of the FINAL 60% scene area
+        // Spec requirement: max clock diameter is computed from the smallest side of the final scene area
         // so the clock maintains constant size and never clips when the panel slides in.
         let final_scene_width = w * (1.0 - target_panel_ratio);
         let limiting_side = final_scene_width.min(h);

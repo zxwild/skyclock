@@ -40,6 +40,7 @@ fn main() {
     if let Some(ref mgr) = profile_mgr_opt {
         let _ = localization.set_locale(mgr.effective_language());
         config.layout.answer_clock_scale_percent = mgr.answer_clock_scale_percent();
+        config.layout.answer_panel_width_percent = mgr.answer_panel_width_percent();
         saved_window_size = mgr.saved_window_size();
     }
 

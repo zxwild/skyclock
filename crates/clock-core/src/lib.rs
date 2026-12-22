@@ -20,9 +20,11 @@ pub mod time;
 pub use answer::{AnswerEvaluation, PlayerAnswer, TimeFormat, evaluate_answer};
 pub use clock_math::{HandAngles, HourSector, SpinSample, SpinTrajectory, tick_angle_cw_rad};
 pub use config::{
-    AdaptiveConfig, AdaptiveThresholds, AudioConfig, DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
-    DayPeriodConfig, DiurnalConfig, GameConfig, GameLoopConfig, LayoutConfig,
-    MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
+    ANSWER_PANEL_WIDTH_STEP_PERCENT, AdaptiveConfig, AdaptiveThresholds, AudioConfig,
+    DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, DEFAULT_ANSWER_PANEL_WIDTH_PERCENT, DayPeriodConfig,
+    DiurnalConfig, GameConfig, GameLoopConfig, LayoutConfig, MAX_ANSWER_CLOCK_SCALE_PERCENT,
+    MAX_ANSWER_PANEL_WIDTH_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_PANEL_WIDTH_PERCENT,
+    snap_answer_panel_width_percent,
 };
 pub use difficulty::{
     DifficultyProgress, DifficultyStage, DifficultyTransition, HourLabels, MinuteLabels, TickMarks,
