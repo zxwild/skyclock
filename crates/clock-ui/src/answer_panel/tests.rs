@@ -165,8 +165,6 @@ fn check_layout(app: &mut App, expected_count: usize, case: &str) {
 
 #[test]
 fn interactive_rects_fit() {
-    let mut app = layout_app();
-    app.update();
     for (width, height, dpi) in [
         (800, 600, 1),
         (1024, 768, 1),
@@ -177,6 +175,9 @@ fn interactive_rects_fit() {
         (2560, 1080, 1),
         (3440, 1440, 1),
     ] {
+        // Release the glyph atlases for the previous screen scale between cases.
+        let mut app = layout_app();
+        app.update();
         let mut resolution = WindowResolution::new(width * dpi, height * dpi);
         resolution.set_scale_factor_override(Some(dpi as f32));
         let world = app.world_mut();

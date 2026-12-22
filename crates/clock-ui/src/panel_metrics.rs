@@ -68,6 +68,9 @@ impl AnswerPanelMetrics {
         };
         let t = ((width - 210.) / 212.).clamp(0., 1.);
         let px = |small: f32, full: f32| small + t * (full - small);
+        // Bevy keys its glyph atlases by the exact float bits of each font size.
+        // Reuse a bounded set of sizes throughout the animation at a given UI scale.
+        let font = |small, full| px(small, full).round();
         let padding = px(10., 24.);
         let border = 4.;
         let content_width = (width - 2. * padding - border).min(Self::MAX_CONTENT_WIDTH);
@@ -86,7 +89,7 @@ impl AnswerPanelMetrics {
             border,
             content_width,
             row_gap: px(8., 14.),
-            heading_font: px(18., 32.),
+            heading_font: font(18., 32.),
             heading_gap: px(6., 10.),
             gear: 24.,
             settings_font: 15.,
@@ -96,19 +99,19 @@ impl AnswerPanelMetrics {
             column_max,
             column_gap,
             column_row_gap: px(4., 6.),
-            label_font: px(16., 24.),
+            label_font: font(16., 24.),
             step_height: px(42., 46.),
-            step_font: px(24., 30.),
+            step_font: font(24., 30.),
             drum_height: px(114., 166.),
             drum_radius: px(44., 64.),
-            digits: px(25., 40.),
+            digits: font(25., 40.),
             band_height: px(36., 54.),
             cap_height: px(17., 26.),
             colon_width,
-            colon_font: px(23., 38.),
+            colon_font: font(23., 38.),
             colon_margin: px(22., 32.),
             period_height: px(46., 62.),
-            period_font: px(14., 18.),
+            period_font: font(14., 18.),
             period_icon: px(24., 32.),
             period_gap: px(6., 12.),
             period_padding: px(5., 10.),
@@ -121,7 +124,7 @@ impl AnswerPanelMetrics {
                 PanelMode::Regular => 22.,
             },
             submit_height: px(54., 68.),
-            submit_font: px(20., 28.),
+            submit_font: font(20., 28.),
             submit_padding: px(10., 24.),
         };
         // Give multi-line feedback priority over decorative whitespace.

@@ -460,6 +460,7 @@ fn panel_metrics_fit_all_supported_sizes_and_formats() {
                         m.heading_font,
                         m.settings_font,
                         m.label_font,
+                        m.digits,
                         m.step_font,
                         m.colon_font,
                         m.period_font,
@@ -467,6 +468,7 @@ fn panel_metrics_fit_all_supported_sizes_and_formats() {
                         m.submit_font,
                     ] {
                         assert!(font >= 13.);
+                        assert_eq!(font.fract(), 0.);
                     }
                     let mut wheel = RollerWheel::new((0..60).collect());
                     wheel.set_pixels_per_step(42. * m.drum_radius / 64.);
