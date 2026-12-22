@@ -525,121 +525,155 @@ fn adaptivity_matrix_from_4_3_to_21_9_and_hidpi() {
         ("21:9 UWQHD", 3440, 1440, 1.0),
     ];
 
-    let cfg = fast_test_config();
-
+    let mut app = build_headless_app(fast_test_config(), "base_sky", 1280, 720);
+    app.insert_resource(UiScale(1.));
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
     for &(label, logical_w, logical_h, scale_factor) in resolutions {
         let phys_w = (logical_w as f32 * scale_factor).round() as u32;
         let phys_h = (logical_h as f32 * scale_factor).round() as u32;
-
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins)
-            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
-                50,
-            )))
-            .insert_resource(UiScale(1.0))
-            .init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<StandardMaterial>>()
-            .init_resource::<Assets<ColorMaterial>>();
-
         let mut res = WindowResolution::new(phys_w, phys_h);
         res.set_scale_factor_override(Some(scale_factor));
-        app.world_mut().spawn((
-            Window {
-                resolution: res,
-                ..default()
-            },
-            PrimaryWindow,
-        ));
-        app.add_plugins(
-            ClockEnginePlugin::new(cfg.clone(), test_localization())
-                .with_initial_scene(SceneId::new("base_sky"))
-                .with_seed(7),
-        );
+        let world = app.world_mut();
+        world
+            .query_filtered::<&mut Window, With<PrimaryWindow>>()
+            .single_mut(world)
+            .unwrap()
+            .resolution = res;
+        for percent in (20..=50).step_by(5) {
+            let ratio = f32::from(percent) / 100.;
+            let mut cfg = fast_test_config();
+            cfg.layout.answer_panel_width_percent = percent;
+            app.insert_resource(LayoutState::initial(&cfg.layout));
+            app.insert_resource(clock_engine::resources::GameConfigResource(cfg));
+            // Measure closed (0%), half-open (50%), and open (100%) panel states.
+            let mut scales = Vec::new();
+            for reveal in [0.0_f32, 0.5, 1.0] {
+                app.world_mut().resource_mut::<LayoutState>().panel_reveal = reveal;
+                app.update();
 
-        // Measure closed (0%), half-open (50%), and open (100%) panel states.
-        let mut scales = Vec::new();
-        for reveal in [0.0_f32, 0.5, 1.0] {
-            app.world_mut().resource_mut::<LayoutState>().panel_reveal = reveal;
-            app.update();
+                let clock_scale = app
+                    .world_mut()
+                    .query_filtered::<&Transform, With<ClockRigRoot>>()
+                    .single(app.world())
+                    .unwrap()
+                    .scale
+                    .x;
+                scales.push(clock_scale);
 
-            let clock_scale = app
-                .world_mut()
-                .query_filtered::<&Transform, With<ClockRigRoot>>()
-                .single(app.world())
-                .unwrap()
-                .scale
-                .x;
-            scales.push(clock_scale);
+                let vp2d = app
+                    .world_mut()
+                    .query_filtered::<&Camera, With<Scene2dCamera>>()
+                    .single(app.world())
+                    .unwrap()
+                    .viewport
+                    .as_ref()
+                    .unwrap()
+                    .clone();
+                let vp3d = app
+                    .world_mut()
+                    .query_filtered::<&Camera, With<Clock3dCamera>>()
+                    .single(app.world())
+                    .unwrap()
+                    .viewport
+                    .as_ref()
+                    .unwrap()
+                    .clone();
 
-            let vp2d = app
-                .world_mut()
-                .query_filtered::<&Camera, With<Scene2dCamera>>()
-                .single(app.world())
-                .unwrap()
-                .viewport
-                .as_ref()
-                .unwrap()
-                .clone();
-            let vp3d = app
-                .world_mut()
-                .query_filtered::<&Camera, With<Clock3dCamera>>()
-                .single(app.world())
-                .unwrap()
-                .viewport
-                .as_ref()
-                .unwrap()
-                .clone();
+                assert_eq!(
+                    vp2d.physical_size, vp3d.physical_size,
+                    "{label} camera sync"
+                );
+                assert_eq!(vp2d.physical_size.y, phys_h, "{label} height");
+                let expected_w = ((phys_w as f32) * (1.0 - ratio * reveal)).round() as u32;
+                assert!(
+                    vp2d.physical_size.x.abs_diff(expected_w) <= 1,
+                    "{label} reveal={reveal}: expected width ~{expected_w}, got {}",
+                    vp2d.physical_size.x
+                );
+            }
 
-            assert_eq!(
-                vp2d.physical_size, vp3d.physical_size,
-                "{label} camera sync"
-            );
-            assert_eq!(vp2d.physical_size.y, phys_h, "{label} height");
-            let expected_w = ((phys_w as f32) * (1.0 - 0.40 * reveal)).round() as u32;
+            // Clock scale must remain identical across panel slide (no distortion / jumping).
             assert!(
-                vp2d.physical_size.x.abs_diff(expected_w) <= 1,
-                "{label} reveal={reveal}: expected width ~{expected_w}, got {}",
-                vp2d.physical_size.x
+                (scales[0] - scales[1]).abs() < 1e-5,
+                "{label} mid-slide scale"
             );
+            assert!((scales[0] - scales[2]).abs() < 1e-5, "{label} open scale");
+
+            // Clock world diameter must fit strictly inside the final scene world area (zero clipping).
+            let aspect = logical_w as f32 / logical_h as f32;
+            let final_world_w = WORLD_HEIGHT * aspect * (1. - ratio);
+            let clock_world_diam = BASE_CLOCK_DIAMETER * scales[0];
+            assert!(
+                clock_world_diam < final_world_w * 0.90,
+                "{label}: clock diameter {clock_world_diam} too wide for final scene {final_world_w}"
+            );
+            assert!(
+                clock_world_diam < WORLD_HEIGHT * 0.90,
+                "{label}: clock diameter {clock_world_diam} too tall for {WORLD_HEIGHT}"
+            );
+
+            // Panel sizing must not change global UI scaling.
+            let ui_scale = app.world().resource::<UiScale>().0;
+            assert!(
+                (ui_scale - compute_responsive_ui_scale(logical_w as f32, logical_h as f32)).abs()
+                    < 1e-3,
+                "{label}: UiScale sync"
+            );
+            let panel = app.world().resource::<LayoutState>().panel_size_ui();
+            assert!((panel.x - logical_w as f32 * ratio / ui_scale).abs() < 0.001);
+            assert!((panel.y - logical_h as f32 / ui_scale).abs() < 0.001);
         }
+    }
+}
 
-        // Clock scale must remain identical across panel slide (no distortion / jumping).
-        assert!(
-            (scales[0] - scales[1]).abs() < 1e-5,
-            "{label} mid-slide scale"
-        );
-        assert!((scales[0] - scales[2]).abs() < 1e-5, "{label} open scale");
-
-        // Clock world diameter must fit strictly inside the 60% scene world area (zero clipping).
-        let aspect = logical_w as f32 / logical_h as f32;
-        let scene_60_world_w = WORLD_HEIGHT * aspect * 0.60;
-        let clock_world_diam = BASE_CLOCK_DIAMETER * scales[0];
-        assert!(
-            clock_world_diam < scene_60_world_w * 0.90,
-            "{label}: clock diameter {clock_world_diam} too wide for 60% scene {scene_60_world_w}"
-        );
-        assert!(
-            clock_world_diam < WORLD_HEIGHT * 0.90,
-            "{label}: clock diameter {clock_world_diam} too tall for {WORLD_HEIGHT}"
-        );
-
-        // Responsive UiScale keeps the 40% panel spacious enough for 3 rollers + feedback + button.
-        let ui_scale = app.world().resource::<UiScale>().0;
-        assert!(
-            (ui_scale - compute_responsive_ui_scale(logical_w as f32, logical_h as f32)).abs()
-                < 1e-3,
-            "{label}: UiScale sync"
-        );
-        let virtual_panel_w = (logical_w as f32 * 0.40) / ui_scale;
-        let virtual_panel_h = (logical_h as f32) / ui_scale;
-        assert!(
-            virtual_panel_w >= 400.0,
-            "{label}: virtual panel width {virtual_panel_w} too narrow"
-        );
-        assert!(
-            virtual_panel_h >= 700.0,
-            "{label}: virtual panel height {virtual_panel_h} too short"
-        );
+#[test]
+fn open_panel_animates_in_lockstep_and_can_reverse_mid_transition() {
+    let mut cfg = fast_test_config();
+    cfg.layout.answer_panel_width_percent = 20;
+    let mut app = build_headless_app(cfg, "base_sky", 800, 600);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        50,
+    )));
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    app.world_mut().resource_mut::<LayoutState>().panel_reveal = 1.;
+    app.update();
+    assert_eq!(app.world().resource::<LayoutState>().panel_width_ratio, 0.2);
+    for (target, frames) in [(50, 5), (20, 2), (45, 5)] {
+        app.world_mut()
+            .resource_mut::<clock_engine::resources::GameConfigResource>()
+            .0
+            .layout
+            .answer_panel_width_percent = target;
+        let end = f32::from(target) / 100.;
+        let mut prev = app.world().resource::<LayoutState>().panel_width_ratio;
+        for step in 1..=frames {
+            app.update();
+            let world = app.world_mut();
+            let layout = world.resource::<LayoutState>();
+            let r = layout.panel_width_ratio;
+            assert!((r - end).abs() < (prev - end).abs());
+            assert_eq!(r == end, step == 5);
+            assert!((layout.frame.answer_panel.width - 800. * r).abs() < 0.001);
+            let scale = layout.clock_world_scale;
+            let expected = (800. * (1. - r)).min(600.) * 0.82 * 720. / 600. / 560.;
+            assert!((scale - expected).abs() < 0.001);
+            let node = world
+                .query_filtered::<&Node, With<AnswerPanelRoot>>()
+                .single(world)
+                .unwrap();
+            assert_eq!(node.width, Val::Percent(r * 100.));
+            assert_eq!(node.left, Val::Percent(100. - r * 100.));
+            for cam in world
+                .query_filtered::<&Camera, Or<(With<Scene2dCamera>, With<Clock3dCamera>)>>()
+                .iter(world)
+            {
+                assert_eq!(
+                    cam.viewport.as_ref().unwrap().physical_size.x,
+                    (800. * (1. - r)).round() as u32
+                );
+            }
+            prev = r;
+        }
     }
 }
 

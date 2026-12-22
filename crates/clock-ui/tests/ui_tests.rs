@@ -390,3 +390,142 @@ fn settings_answer_clock_scale_updates_runtime_clamps_bounds_and_persists() {
     .unwrap();
     assert_eq!(reloaded.answer_clock_scale_percent(), 75);
 }
+
+#[test]
+fn settings_answer_panel_width_snaps_updates_runtime_and_persists() {
+    use clock_engine::resources::GameConfigResource;
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    for (requested, expected) in [(5, 20), (95, 50), (33, 35)] {
+        app.world_mut()
+            .write_message(UiProfileAction::SetAnswerPanelWidth(requested));
+        app.update();
+        assert_eq!(
+            app.world()
+                .resource::<GameConfigResource>()
+                .0
+                .layout
+                .answer_panel_width_percent,
+            expected
+        );
+        let saved = ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+            "en",
+        )
+        .unwrap();
+        assert_eq!(saved.answer_panel_width_percent(), expected);
+    }
+}
+
+#[test]
+fn panel_metrics_fit_all_supported_sizes_and_formats() {
+    use clock_engine::viewport::compute_responsive_ui_scale;
+    use clock_ui::panel_metrics::AnswerPanelMetrics;
+    for (w, h, dpi) in [
+        (800., 600., 1.),
+        (1024., 768., 1.),
+        (1280., 720., 1.),
+        (1280., 800., 1.),
+        (1920., 1080., 1.),
+        (1440., 810., 2.),
+        (2560., 1080., 1.),
+        (3440., 1440., 1.),
+    ] {
+        let scale = compute_responsive_ui_scale(w, h);
+        for width in (20..=50).step_by(5) {
+            let panel_w = w * dpi * width as f32 / 100. / (scale * dpi);
+            let panel_h = h * dpi / (scale * dpi);
+            for seconds in [true, false] {
+                for twelve in [true, false] {
+                    let m = AnswerPanelMetrics::compute(panel_w, panel_h, seconds, twelve);
+                    let n = if seconds { 3. } else { 2. };
+                    let used = n * m.column_width + (n - 1.) * (m.colon_width + 2. * m.column_gap);
+                    assert!(used <= m.content_width + 0.001 && m.content_width <= 540.);
+                    assert!(used + 2. * m.padding + m.border <= panel_w + 0.001);
+                    assert!(
+                        m.required_height() <= panel_h + 0.001,
+                        "{w} x {h}, {width}%: {m:?}"
+                    );
+                    assert!(m.column_width >= m.column_min && m.column_width <= m.column_max);
+                    assert!(m.column_min >= 48. && m.step_height >= 40.);
+                    assert!(m.drum_height >= 110. && m.digits >= 24.);
+                    assert!(
+                        m.period_height >= 44. && m.settings_size >= 40. && m.submit_height >= 52.
+                    );
+                    for font in [
+                        m.heading_font,
+                        m.settings_font,
+                        m.label_font,
+                        m.step_font,
+                        m.colon_font,
+                        m.period_font,
+                        m.banner_font,
+                        m.submit_font,
+                    ] {
+                        assert!(font >= 13.);
+                    }
+                    let mut wheel = RollerWheel::new((0..60).collect());
+                    wheel.set_pixels_per_step(42. * m.drum_radius / 64.);
+                    wheel.begin_drag();
+                    wheel.drag_delta_y(-42. * m.drum_radius / 64.);
+                    wheel.end_drag();
+                    assert_eq!(wheel.value(), 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn standard_panel_retains_original_geometry() {
+    use clock_ui::panel_metrics::{AnswerPanelMetrics, PanelMode};
+    let m = AnswerPanelMetrics::compute(512., 720., true, true);
+    assert_eq!(m.mode, PanelMode::Regular);
+    assert_eq!(
+        (
+            m.padding,
+            m.border,
+            m.row_gap,
+            m.heading_font,
+            m.gear,
+            m.settings_font
+        ),
+        (24., 4., 14., 32., 24., 15.)
+    );
+    assert_eq!(
+        (
+            m.column_min,
+            m.column_max,
+            m.column_gap,
+            m.label_font,
+            m.step_height
+        ),
+        (104., 146., 8., 24., 46.)
+    );
+    assert_eq!(
+        (
+            m.drum_height,
+            m.drum_radius,
+            m.band_height,
+            m.digits,
+            m.colon_font,
+            m.colon_margin
+        ),
+        (166., 64., 54., 40., 38., 32.)
+    );
+    assert_eq!(
+        (
+            m.period_icon,
+            m.period_font,
+            m.banner_min,
+            m.banner_font,
+            m.submit_height,
+            m.submit_font
+        ),
+        (32., 18., 64., 22., 68., 28.)
+    );
+}

@@ -308,11 +308,11 @@ fn spin_trajectory_is_monotonic_and_lands_on_exact_target() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Layout / 60%-40% symmetric viewport crop and 4:3 minimum aspect ratio
+// 3. Layout / configurable symmetric viewport crop and 4:3 minimum aspect ratio
 // ---------------------------------------------------------------------------
 
 #[test]
-fn layout_computes_symmetric_60_40_split_and_safe_clock_diameter() {
+fn layout_computes_symmetric_split_and_safe_clock_diameter() {
     let cfg = LayoutConfig::default();
 
     for (w, h) in [
@@ -321,39 +321,45 @@ fn layout_computes_symmetric_60_40_split_and_safe_clock_diameter() {
         (1920.0, 1080.0),       // 16:9
         (2560.0, 1080.0),       // 21:9
     ] {
-        let closed = FrameLayout::compute(w, h, 0.0, &cfg);
-        let open = FrameLayout::compute(w, h, 1.0, &cfg);
+        for percent in (20..=50).step_by(5) {
+            let cfg = LayoutConfig {
+                answer_panel_width_percent: percent,
+                ..cfg
+            };
+            let ratio = f32::from(percent) / 100.;
+            let closed = FrameLayout::compute(w, h, 0.0, &cfg);
+            let open = FrameLayout::compute(w, h, 1.0, &cfg);
 
-        assert!(open.meets_min_aspect_ratio);
-        assert_approx(f64::from(closed.scene_viewport.width), f64::from(w), 1e-3);
-        assert_approx(f64::from(closed.answer_panel.width), 0.0, 1e-3);
+            assert!(open.meets_min_aspect_ratio);
+            assert_approx(f64::from(closed.scene_viewport.width), f64::from(w), 1e-3);
+            assert_approx(f64::from(closed.answer_panel.width), 0.0, 1e-3);
 
-        assert_approx(
-            f64::from(open.scene_viewport.width),
-            f64::from(w * 0.60),
-            1e-2,
-        );
-        assert_approx(
-            f64::from(open.answer_panel.width),
-            f64::from(w * 0.40),
-            1e-2,
-        );
-        assert_approx(
-            f64::from(open.symmetric_horizontal_crop_each_side),
-            0.20,
-            1e-4,
-        );
+            assert_approx(
+                f64::from(open.scene_viewport.width),
+                f64::from(w * (1. - ratio)),
+                1e-2,
+            );
+            assert_approx(
+                f64::from(open.answer_panel.width),
+                f64::from(w * ratio),
+                1e-2,
+            );
+            assert_approx(
+                f64::from(open.symmetric_horizontal_crop_each_side),
+                f64::from(ratio / 2.),
+                1e-4,
+            );
 
-        // Clock diameter stays constant across panel reveal and fits inside 60% viewport.
-        assert_approx(
-            f64::from(closed.max_clock_diameter),
-            f64::from(open.max_clock_diameter),
-            1e-4,
-        );
-        assert!(open.max_clock_diameter < open.scene_viewport.width);
-        assert!(open.max_clock_diameter < open.scene_viewport.height);
+            // Clock diameter stays constant across panel reveal and fits inside the final viewport.
+            assert_approx(
+                f64::from(closed.max_clock_diameter),
+                f64::from(open.max_clock_diameter),
+                1e-4,
+            );
+            assert!(open.max_clock_diameter < open.scene_viewport.width);
+            assert!(open.max_clock_diameter < open.scene_viewport.height);
+        }
     }
-
     // Narrower than 4:3 is detected and clamped.
     let narrow = FrameLayout::compute(600.0, 800.0, 1.0, &cfg);
     assert!(!narrow.meets_min_aspect_ratio);
@@ -1099,6 +1105,11 @@ fn all_bundled_locales_have_complete_key_parity() {
         "roller-hours",
         "roller-minutes",
         "roller-seconds",
+        "roller-hours-short",
+        "roller-minutes-short",
+        "roller-seconds-short",
+        "settings-panel-width-title",
+        "settings-panel-width-desc",
         "feedback-correct",
         "profile-title",
         "profile-create",
@@ -1173,4 +1184,67 @@ fn all_bundled_locales_have_complete_key_parity() {
             );
         }
     }
+}
+
+#[test]
+fn panel_percent_snaps_external_values_but_rejects_invalid_config() {
+    for (raw, expected) in [
+        (0, 20),
+        (22, 20),
+        (23, 25),
+        (33, 35),
+        (50, 50),
+        (999, 50),
+        (u16::MAX, 50),
+    ] {
+        assert_eq!(clock_core::snap_answer_panel_width_percent(raw), expected);
+        let layout = LayoutConfig {
+            answer_panel_width_percent: raw,
+            ..Default::default()
+        };
+        assert_eq!(
+            layout.answer_panel_width_ratio(),
+            f32::from(expected) / 100.
+        );
+        assert_eq!(layout.validate().is_ok(), raw == expected);
+    }
+    let config = GameConfig::default().to_toml_string().unwrap();
+    for (ratio, expected) in [("0.4", 40), ("0.33", 35), ("0.2", 20)] {
+        let old = config.replace(
+            "answer_panel_width_percent = 40",
+            &format!("answer_panel_width_ratio = {ratio}"),
+        );
+        let migrated = GameConfig::from_toml_str(&old).unwrap();
+        assert_eq!(migrated.layout.answer_panel_width_percent, expected);
+        assert!(
+            !migrated
+                .to_toml_string()
+                .unwrap()
+                .contains("answer_panel_width_ratio")
+        );
+    }
+}
+
+#[test]
+fn panel_width_is_global_persistent_and_compatible_with_v1() {
+    let mut old = serde_json::to_value(clock_core::SaveData::new("en")).unwrap();
+    old.as_object_mut()
+        .unwrap()
+        .remove("answer_panel_width_percent")
+        .unwrap();
+    let restored: clock_core::SaveData = serde_json::from_value(old).unwrap();
+    assert_eq!(restored.answer_panel_width_percent, 40);
+    assert_eq!(restored.schema_version, 1);
+    let tmp = TempDir::new().unwrap();
+    let load = || {
+        ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+            "en",
+        )
+        .unwrap()
+    };
+    let mut manager = load();
+    assert_eq!(manager.set_answer_panel_width_percent(33).unwrap(), 35);
+    manager.create_profile("Alex", "fox").unwrap();
+    assert_eq!(load().answer_panel_width_percent(), 35);
 }
