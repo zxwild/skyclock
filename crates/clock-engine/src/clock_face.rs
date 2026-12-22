@@ -126,6 +126,7 @@ struct ClockHandStyleMeshes {
     spaceport: HandStylePair,
     nautical: HandStylePair,
     royal: HandStylePair,
+    maya: HandStylePair,
     frost_crystal: HandStylePair,
 }
 
@@ -142,6 +143,7 @@ impl ClockHandStyleMeshes {
             ClockHandStyle::Spaceport => &self.spaceport,
             ClockHandStyle::Nautical => &self.nautical,
             ClockHandStyle::Royal => &self.royal,
+            ClockHandStyle::Maya => &self.maya,
             ClockHandStyle::FrostCrystal => &self.frost_crystal,
         }
     }
@@ -521,6 +523,21 @@ fn spawn_procedural_clock(
         3.2,
     ));
 
+    let jade_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.045, 0.37, 0.31),
+        metallic: 0.18,
+        perceptual_roughness: 0.28,
+        ..default()
+    });
+    let (jade, gold) = build_maya_inlays();
+    let maya_jade = meshes.add(jade);
+    let maya_gold = meshes.add(gold);
+    let maya_trim = meshes.add(build_symmetric_hand_mesh(&maya_blade(hl, 2.3), 2.0));
+    let maya_shaft = meshes.add(build_symmetric_hand_mesh(
+        &[(14.0, 1.5), (ml * 0.5, 1.1), (ml * 0.91, 0.3)],
+        0.8,
+    ));
+
     // Materials & meshes for OakWoodland (Fairy Forest ancient oak cross-section clock).
     let oak_bark_step_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.28, 0.17, 0.09),
@@ -884,6 +901,34 @@ fn spawn_procedural_clock(
                     Transform::from_xyz(0.0, 0.0, -2.0),
                     layer.clone(),
                 ));
+
+                // Each solid material uses a single mesh, including all twelve stepped motifs.
+                for (name, mesh, material, z) in [
+                    ("MayaJadeMolding", maya_jade, jade_mat, 0.0),
+                    ("MayaGoldSuns", maya_gold, brushed_gold_mat.clone(), 0.0),
+                    (
+                        "MayaLimestone",
+                        alabaster_vignette_mesh.clone(),
+                        recessed_shadow_mat.clone(),
+                        0.2,
+                    ),
+                    (
+                        "MayaRimShade",
+                        recessed_shadow_mesh.clone(),
+                        recessed_shadow_mat.clone(),
+                        0.52,
+                    ),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::MayaJade),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::from_xyz(0.0, 0.0, z),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
 
                 // DesertCarved multi-stepped bezel: outer stone molding + inner brushed-gold bevel.
                 dial.spawn((
@@ -1549,6 +1594,18 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ))
                 .with_children(|hr_hand| {
+                    hr_hand.spawn((
+                        Name::new("MayaBladeTrim"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Maya,
+                            requires_second_hand: false,
+                        },
+                        Mesh3d(maya_trim),
+                        MeshMaterial3d(brushed_gold_mat.clone()),
+                        Transform::from_xyz(0.0, 0.0, -1.7),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
                     // Golden central leaf vein on ClockHandStyle::OakLeaf hour hand.
                     hr_hand.spawn((
                         Name::new("OakHourMidrib"),
@@ -1625,6 +1682,18 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ))
                 .with_children(|min_hand| {
+                    min_hand.spawn((
+                        Name::new("MayaFeatherShaft"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Maya,
+                            requires_second_hand: false,
+                        },
+                        Mesh3d(maya_shaft),
+                        MeshMaterial3d(brushed_gold_mat.clone()),
+                        Transform::from_xyz(0.0, 0.0, 2.7),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
                     // Thin brushed-gold trim behind the lapis minute hand for ClockHandStyle::Desert.
                     min_hand.spawn((
                         Name::new("DesertMinuteHandTrim"),
@@ -1633,7 +1702,7 @@ fn spawn_procedural_clock(
                             requires_second_hand: false,
                         },
                         Mesh3d(desert_minute_trim_mesh),
-                        MeshMaterial3d(brushed_gold_mat),
+                        MeshMaterial3d(brushed_gold_mat.clone()),
                         Transform::from_xyz(0.0, 0.0, -1.6),
                         Visibility::Hidden,
                         layer.clone(),
@@ -1715,6 +1784,18 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ))
                 .with_children(|sec_hand| {
+                    sec_hand.spawn((
+                        Name::new("MayaGoldCounterweight"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Maya,
+                            requires_second_hand: true,
+                        },
+                        Mesh3d(second_tip_mesh.clone()),
+                        MeshMaterial3d(brushed_gold_mat.clone()),
+                        Transform::from_xyz(0.0, -FACE_RADIUS * 0.18, 0.0),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
                     // Miniature copper/terracotta sphere tip for ClockHandStyle::Desert.
                     sec_hand.spawn((
                         Name::new("DesertSecondHandTip"),
@@ -2897,6 +2978,28 @@ fn build_all_hand_style_meshes(
         4.8,
     );
 
+    let maya = make_pair(
+        meshes,
+        &maya_blade(hl, 0.0),
+        6.0,
+        &[
+            (-30.0, 1.0),
+            (-20.0, 6.0),
+            (0.0, 4.0),
+            (ml * 0.34, 4.0),
+            (ml * 0.46, 8.5),
+            (ml * 0.48, 6.4),
+            (ml * 0.55, 9.0),
+            (ml * 0.57, 6.9),
+            (ml * 0.64, 8.3),
+            (ml * 0.66, 6.2),
+            (ml * 0.72, 7.2),
+            (ml * 0.88, 4.2),
+            (ml, 0.5),
+        ],
+        4.8,
+    );
+
     ClockHandStyleMeshes {
         classic,
         desert,
@@ -2908,8 +3011,86 @@ fn build_all_hand_style_meshes(
         spaceport,
         nautical,
         royal,
+        maya,
         frost_crystal,
     }
+}
+
+fn maya_blade(length: f32, trim: f32) -> [(f32, f32); 7] {
+    [
+        (-28.0 - trim, 2.0 + trim),
+        (-20.0, 10.0 + trim),
+        (-11.0, 6.0 + trim),
+        (0.0, 8.0 + trim),
+        (length * 0.63, 12.5 + trim),
+        (length * 0.74, 11.0 + trim),
+        (length + trim, 0.5 + trim * 0.4),
+    ]
+}
+
+/// Bake the relief into two indexed meshes once at startup. The fretwork lies halfway
+/// between the minute labels, with the four sun discs centered on the long ticks.
+fn build_maya_inlays() -> (Mesh, Mesh) {
+    let mut jade = build_bezel_ring_mesh(275.0, 289.0, 18.0, 72);
+    let mut gold = build_bezel_ring_mesh(237.0, 246.0, 17.0, 72).translated_by(Vec3::Z * 3.2);
+    let add = |mesh: &mut Mesh, part: Mesh, p: Vec3, rot: Quat| {
+        mesh.merge(&part.rotated_by(rot).translated_by(p))
+            .expect("matching indexed triangle meshes");
+    };
+    add(
+        &mut gold,
+        build_bezel_ring_mesh(277.0, 280.5, 3.0, 72),
+        Vec3::Z * 9.0,
+        Quat::IDENTITY,
+    );
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * std::f32::consts::TAU / 12.0);
+        for (dx, y, width) in [
+            (0.0, 269.0, 10.0),
+            (0.0, 265.0, 18.0),
+            (0.0, 261.0, 26.0),
+            (-10.0, 257.0, 6.0),
+            (10.0, 257.0, 6.0),
+        ] {
+            add(
+                &mut gold,
+                Mesh::from(Cuboid::new(width, 4.0, 2.8)),
+                rot * Vec3::new(dx, y, 11.6),
+                rot,
+            );
+        }
+    }
+    for i in 0..=4 {
+        let pivot = i == 4;
+        let p = if pivot {
+            Vec3::Z * 28.5
+        } else {
+            Quat::from_rotation_z(i as f32 * FRAC_PI_2) * Vec3::Y * 221.0 + Vec3::Z * 6.2
+        };
+        let r = if pivot { 14.0 } else { 7.6 };
+        add(
+            &mut gold,
+            build_bezel_ring_mesh(r * 0.52, r, 3.6, 24),
+            p,
+            Quat::IDENTITY,
+        );
+        for j in 0..12 {
+            let rot = Quat::from_rotation_z(j as f32 * std::f32::consts::TAU / 12.0);
+            let ray = build_symmetric_hand_mesh(&[(r * 0.90, r * 0.2), (r * 1.43, 0.2)], 2.2);
+            add(&mut gold, ray, p, rot);
+        }
+        let stone = Sphere::new(r * 0.57)
+            .mesh()
+            .uv(12, 8)
+            .transformed_by(Transform::from_scale(Vec3::new(1.0, 1.0, 0.52)));
+        add(
+            &mut jade,
+            stone,
+            p + Vec3::Z * if pivot { 3.5 } else { 0.7 },
+            Quat::IDENTITY,
+        );
+    }
+    (jade, gold)
 }
 
 /// Builds a vertex-colored annular gradient ring (used for recessed inner bezel shadow and alabaster vignette).

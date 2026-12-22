@@ -20,6 +20,14 @@ pub enum AudioBus {
 pub enum Timbre {
     /// Warm wooden marimba (fundamental + 4th harmonic wooden strike transient).
     Marimba,
+    /// Round, nearly sinusoidal vessel flute with a gentle breath attack.
+    Ocarina,
+    /// Two coupled wooden tongues of a slit drum.
+    SlitDrum,
+    /// Short, high-passed seed rattle.
+    Shaker,
+    /// Low, rolling noise of falling water.
+    Waterfall,
     /// Sparkling harmonic music-box bell with gentle shimmer.
     MusicBoxBell,
     /// Warm Middle-Eastern oud / plucked acoustic string for the Desert scene.
@@ -78,6 +86,30 @@ impl Timbre {
                 decay_sec: 0.22,
                 sustain_level: 0.04,
                 release_sec: 0.16,
+            },
+            Self::Ocarina => AdsrSpec {
+                attack_sec: 0.036,
+                decay_sec: 0.12,
+                sustain_level: 0.76,
+                release_sec: 0.19,
+            },
+            Self::SlitDrum => AdsrSpec {
+                attack_sec: 0.002,
+                decay_sec: 0.16,
+                sustain_level: 0.03,
+                release_sec: 0.09,
+            },
+            Self::Shaker => AdsrSpec {
+                attack_sec: 0.009,
+                decay_sec: 0.061,
+                sustain_level: 0.0,
+                release_sec: 0.032,
+            },
+            Self::Waterfall => AdsrSpec {
+                attack_sec: 0.23,
+                decay_sec: 0.12,
+                sustain_level: 0.97,
+                release_sec: 0.65,
             },
             Self::MusicBoxBell => AdsrSpec {
                 attack_sec: 0.004,
@@ -329,6 +361,33 @@ impl Voice {
                 let strike = (-self.age_sec * 42.0).exp();
                 let body = self.phase.sin() + 0.24 * strike * self.mod_phase.sin();
                 body * 0.85
+            }
+            Timbre::Ocarina => {
+                let bend = 1.0 - 0.012 * (1.0 - self.age_sec * 18.0).max(0.0);
+                let vibrato = 0.003 * (self.age_sec * 4.7 * TAU).sin();
+                self.phase = (self.phase + freq * (bend + vibrato) * dt * TAU).rem_euclid(TAU);
+                0.84 * self.phase.sin()
+                    + 0.07 * (2.0 * self.phase).sin()
+                    + 0.04 * (3.0 * self.phase).sin()
+            }
+            Timbre::SlitDrum => {
+                self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
+                self.phase2 = (self.phase2 + freq * 2.69 * dt * TAU).rem_euclid(TAU);
+                let strike = (1.0 - self.age_sec * 14.0).max(0.0);
+                0.78 * self.phase.sin()
+                    + strike * (0.38 * self.phase2.sin() + 0.085 * noise.next_sample())
+            }
+            Timbre::Shaker => {
+                let (_, band, high) =
+                    self.filter
+                        .process(noise.next_sample(), freq, 0.24, sample_rate);
+                0.52 * band + 0.36 * high
+            }
+            Timbre::Waterfall => {
+                let (low, band, _) =
+                    self.filter
+                        .process(noise.next_sample(), freq, 0.09, sample_rate);
+                0.86 * low + 0.28 * band
             }
             Timbre::MusicBoxBell => {
                 // Pure harmonic music-box chime (integer overtones so chords stay sweet & consonant).

@@ -72,7 +72,6 @@ pub fn swap_active_scene_behind_curtain(
     commands: &mut Commands,
     active_scene: &mut ActiveScene,
     scene_roots: &Query<Entity, With<SceneRoot>>,
-    spawn_writer: &mut MessageWriter<SpawnSceneMessage>,
 ) {
     for entity in scene_roots.iter() {
         commands.entity(entity).despawn();
@@ -82,5 +81,7 @@ pub fn swap_active_scene_behind_curtain(
     }
     active_scene.has_spawned_once = true;
     commands.insert_resource(ClockVisualExtras::default());
-    spawn_writer.write(SpawnSceneMessage(active_scene.current.clone()));
+    // Publish only after the queued reset. Otherwise a scene running in this same
+    // Update may set its custom dial before the deferred reset overwrites it.
+    commands.write_message(SpawnSceneMessage(active_scene.current.clone()));
 }

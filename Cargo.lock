@@ -2251,6 +2251,7 @@ dependencies = [
  "bevy",
  "clock-core",
  "clock-engine",
+ "naga",
 ]
 
 [[package]]

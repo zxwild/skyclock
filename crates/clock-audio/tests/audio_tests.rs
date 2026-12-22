@@ -33,6 +33,10 @@ fn peak(samples: &[f32]) -> f32 {
 fn all_procedural_timbres_render_finite_bounded_audio() {
     let all_timbres = [
         Timbre::Marimba,
+        Timbre::Ocarina,
+        Timbre::SlitDrum,
+        Timbre::Shaker,
+        Timbre::Waterfall,
         Timbre::MusicBoxBell,
         Timbre::OudPluck,
         Timbre::DesertFlute,
@@ -976,3 +980,74 @@ fn north_pole_rich_winter_suite_spans_15_to_30_seconds_and_loops_seamlessly() {
 
 
 
+
+#[test]
+fn maya_music_wraps_in_both_light_conditions_with_voice_headroom() {
+    let registry = MusicProfileRegistry::default();
+    let profile = registry.get("maya_jungle");
+    let score = profile.rich_loop.as_ref().expect("Jade Temple arrangement");
+    assert!((18.0..=20.0).contains(&score.duration_sec));
+    assert!(
+        score
+            .notes
+            .windows(2)
+            .all(|p| p[0].note.start_sec <= p[1].note.start_sec)
+    );
+    assert!(
+        score
+            .notes
+            .iter()
+            .all(|n| (0.0..score.duration_sec).contains(&n.note.start_sec))
+    );
+    for instrument in [
+        Timbre::Marimba,
+        Timbre::Ocarina,
+        Timbre::SlitDrum,
+        Timbre::Waterfall,
+        Timbre::Shaker,
+        Timbre::FrameDrum,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+    ] {
+        assert!(score.notes.iter().any(|n| n.note.timbre == instrument));
+    }
+    for role in [LoopVoiceRole::DayAmbience, LoopVoiceRole::NightAmbience] {
+        assert!(score.notes.iter().any(|n| n.role == role));
+    }
+
+    const SR: usize = 22050;
+    for light in [0.0, 1.0] {
+        let mut engine = AudioSynthEngine::new(SR as f32, AudioConfig::default());
+        engine.apply_command(AudioCommand::SetSceneProfile("maya_jungle".into()));
+        engine.apply_command(AudioCommand::SetDaylightFactor(light));
+        let mut block = [0.0; 512];
+        let mut high_water = 0;
+        let wrap = (score.duration_sec * SR as f32 / (0.9 + 0.1 * light)) as usize;
+        let mut seam = Vec::new();
+        for frame in (0..wrap + SR).step_by(block.len() / 2) {
+            engine.render_interleaved_f32(&mut block, 2);
+            high_water = high_water.max(engine.active_voice_count());
+            assert!(block.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+            if frame.abs_diff(wrap) < SR / 5 {
+                seam.extend_from_slice(&block);
+            }
+        }
+        // Each 50 ms window around the loop boundary must carry sound.
+        assert!(seam.chunks_exact(SR / 10).all(|s| rms(s) > 0.004));
+        assert!(high_water <= 20, "music used {high_water} voices");
+        for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
+            engine.apply_command(AudioCommand::PlayCue {
+                cue,
+                spin_intensity: 0.0,
+                is_day_period: light > 0.5,
+            });
+            assert!(engine.is_jingle_playing());
+            for _ in 0..200 {
+                engine.render_interleaved_f32(&mut block, 2);
+                assert!(engine.active_voice_count() < clock_audio::voice::MAX_POLYPHONY / 2);
+                assert!(block.iter().all(|v| v.is_finite()));
+            }
+            assert!(!engine.is_jingle_playing());
+        }
+    }
+}
