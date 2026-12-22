@@ -4,8 +4,9 @@ use bevy::input::mouse::MouseScrollUnit;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use clock_core::{
-    AudioCue, DEFAULT_AVATARS, MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
-    ProfileUpdate, SceneId,
+    ANSWER_PANEL_WIDTH_STEP_PERCENT, AudioCue, DEFAULT_AVATARS, MAX_ANSWER_CLOCK_SCALE_PERCENT,
+    MAX_ANSWER_PANEL_WIDTH_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_PANEL_WIDTH_PERCENT,
+    ProfileUpdate, SceneId, snap_answer_panel_width_percent,
 };
 use clock_engine::resources::{
     ActiveDifficulty, AudioCueMessage, GameConfigResource, LocalizationResource,
@@ -106,6 +107,7 @@ pub enum UiProfileAction {
     SetLanguage(String),
     SelectScene(SceneId),
     SetAnswerClockScale(u16),
+    SetAnswerPanelWidth(u16),
 }
 
 #[derive(Component)]
@@ -139,7 +141,10 @@ struct SceneChoiceBtn(SceneId);
 struct SettingsMenuBtn(ActiveModal);
 
 #[derive(Component)]
-struct ClockScaleTargetBtn(u16);
+enum PercentTargetBtn {
+    ClockScale(u16),
+    PanelWidth(u16),
+}
 
 #[derive(Component)]
 struct ModalBackTarget(ActiveModal);
@@ -162,7 +167,8 @@ impl Plugin for ModalScreensPlugin {
                 Update,
                 (
                     handle_editor_keyboard_input,
-                    process_ui_profile_actions,
+                    process_ui_profile_actions
+                        .before(clock_engine::viewport::sync_viewports_and_clock_scale),
                     rebuild_modal_ui_if_dirty,
                 )
                     .chain(),
@@ -438,6 +444,17 @@ fn process_ui_profile_actions(
                 screen.close();
             }
 
+            UiProfileAction::SetAnswerPanelWidth(percent) => {
+                let width = snap_answer_panel_width_percent(*percent);
+                config.0.layout.answer_panel_width_percent = width;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_answer_panel_width_percent(width)
+                {
+                    warn!("Failed to save answer panel width: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::RollerStep));
+                screen.dirty = true;
+            }
             UiProfileAction::SetAnswerClockScale(percent) => {
                 let clamped = (*percent).clamp(
                     MIN_ANSWER_CLOCK_SCALE_PERCENT,
@@ -660,6 +677,260 @@ fn spawn_modal_scroll_body(
         .with_children(populate);
 }
 
+struct PercentCard {
+    title: String,
+    description: String,
+    value: u16,
+    min: u16,
+    max: u16,
+    step: u16,
+    choices: &'static [u16],
+    target: fn(u16) -> PercentTargetBtn,
+}
+
+fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
+    let PercentCard {
+        title,
+        description,
+        value,
+        min,
+        max,
+        step,
+        choices,
+        target,
+    } = card;
+    let value = value.clamp(min, max);
+    let fill = 100. * f32::from(value - min) / f32::from(max - min);
+    let dec_target = value.saturating_sub(step).max(min);
+    let inc_target = (value + step).min(max);
+    scroll
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_shrink: 0.0,
+                padding: UiRect::all(Val::Px(16.0)),
+                border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(12.0),
+                ..default()
+            },
+            BackgroundColor(palette::CARD_BG),
+            BorderColor::all(palette::CARD_BORDER),
+        ))
+        .with_children(|box_node| {
+            // Header row: label + subtitle on left, − [100%] + controls on right.
+            box_node
+                .spawn(Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(12.0),
+                    ..default()
+                })
+                .with_children(|top| {
+                    top.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(14.0),
+                        flex_shrink: 1.0,
+                        ..default()
+                    })
+                    .with_children(|left| {
+                        left.spawn((
+                            Node {
+                                width: Val::Px(18.0),
+                                height: Val::Px(42.0),
+                                border_radius: BorderRadius::all(Val::Px(9.0)),
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgb(0.22, 0.56, 0.78)),
+                        ));
+                        left.spawn(Node {
+                            flex_direction: FlexDirection::Column,
+                            row_gap: Val::Px(3.0),
+                            flex_shrink: 1.0,
+                            ..default()
+                        })
+                        .with_children(|info| {
+                            info.spawn((
+                                Text::new(title),
+                                ui_font(21.0),
+                                TextColor(palette::INK_DARK),
+                            ));
+                            info.spawn((
+                                Text::new(description),
+                                ui_font(14.0),
+                                TextColor(palette::INK_MUTED),
+                            ));
+                        });
+                    });
+
+                    top.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(8.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    })
+                    .with_children(|ctrl| {
+                        // Minus 5% button
+                        ctrl.spawn((
+                            target(dec_target),
+                            Node {
+                                width: Val::Px(44.0),
+                                height: Val::Px(40.0),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(12.0)),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            BackgroundColor(palette::STEP_BTN_BG),
+                            BorderColor::all(palette::CARD_BORDER),
+                        ))
+                        .observe(on_click_percentage)
+                        .with_children(|b| {
+                            b.spawn((
+                                Text::new("−"),
+                                ui_font_bold(22.0),
+                                TextColor(palette::INK_DARK),
+                                Pickable::IGNORE,
+                            ));
+                        });
+
+                        // Live percentage readout pill
+                        ctrl.spawn((
+                            Node {
+                                min_width: Val::Px(78.0),
+                                height: Val::Px(40.0),
+                                padding: UiRect::horizontal(Val::Px(10.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(12.0)),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            BackgroundColor(palette::DRUM_BG),
+                            BorderColor::all(palette::DRUM_WINDOW_BORDER),
+                        ))
+                        .with_children(|pill| {
+                            pill.spawn((
+                                Text::new(format!("{value}%")),
+                                ui_font_bold(20.0),
+                                TextColor(palette::INK_DARK),
+                            ));
+                        });
+
+                        // Plus 5% button
+                        ctrl.spawn((
+                            target(inc_target),
+                            Node {
+                                width: Val::Px(44.0),
+                                height: Val::Px(40.0),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(12.0)),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            BackgroundColor(palette::STEP_BTN_BG),
+                            BorderColor::all(palette::CARD_BORDER),
+                        ))
+                        .observe(on_click_percentage)
+                        .with_children(|b| {
+                            b.spawn((
+                                Text::new("+"),
+                                ui_font_bold(22.0),
+                                TextColor(palette::INK_DARK),
+                                Pickable::IGNORE,
+                            ));
+                        });
+                    });
+                });
+
+            // Progress relative to the allowed range.
+            box_node
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Px(10.0),
+                        border_radius: BorderRadius::all(Val::Px(5.0)),
+                        overflow: Overflow::clip(),
+                        ..default()
+                    },
+                    BackgroundColor(palette::STEP_BTN_BG),
+                ))
+                .with_children(|track| {
+                    track.spawn((
+                        Node {
+                            width: Val::Percent(fill),
+                            height: Val::Percent(100.0),
+                            border_radius: BorderRadius::all(Val::Px(5.0)),
+                            ..default()
+                        },
+                        BackgroundColor(palette::PRIMARY_BTN),
+                    ));
+                });
+
+            // Quick one-tap preset percentages.
+            box_node
+                .spawn(Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: Val::Px(8.0),
+                    row_gap: Val::Px(8.0),
+                    flex_wrap: FlexWrap::Wrap,
+                    ..default()
+                })
+                .with_children(|presets| {
+                    for &preset in choices {
+                        let selected = preset == value;
+                        presets
+                            .spawn((
+                                target(preset),
+                                Node {
+                                    flex_grow: 1.0,
+                                    min_width: Val::Px(56.),
+                                    height: Val::Px(34.0),
+                                    border: UiRect::all(Val::Px(2.0)),
+                                    border_radius: BorderRadius::all(Val::Px(10.0)),
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                BackgroundColor(if selected {
+                                    palette::PRIMARY_BTN
+                                } else {
+                                    palette::DRUM_BG
+                                }),
+                                BorderColor::all(if selected {
+                                    palette::PRIMARY_BTN
+                                } else {
+                                    palette::CARD_BORDER
+                                }),
+                            ))
+                            .observe(on_click_percentage)
+                            .with_children(|b| {
+                                b.spawn((
+                                    Text::new(format!("{preset}%")),
+                                    ui_font(15.0),
+                                    TextColor(if selected {
+                                        Color::WHITE
+                                    } else {
+                                        palette::INK_DARK
+                                    }),
+                                    Pickable::IGNORE,
+                                ));
+                            });
+                    }
+                });
+        });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_settings_modal(
     commands: &mut Commands,
@@ -745,249 +1016,37 @@ fn build_settings_modal(
         },
     ];
 
-    let scale_pct = config.0.layout.answer_clock_scale_percent.clamp(
-        MIN_ANSWER_CLOCK_SCALE_PERCENT,
-        MAX_ANSWER_CLOCK_SCALE_PERCENT,
-    );
-    let scale_title = i18n.0.tr("settings-clock-scale-title");
-    let scale_desc = i18n.0.tr("settings-clock-scale-desc");
-    let scale_fill_pct = ((scale_pct - MIN_ANSWER_CLOCK_SCALE_PERCENT) as f32
-        / (MAX_ANSWER_CLOCK_SCALE_PERCENT - MIN_ANSWER_CLOCK_SCALE_PERCENT) as f32
-        * 100.0)
-        .clamp(0.0, 100.0);
-    let dec_target = scale_pct
-        .saturating_sub(5)
-        .max(MIN_ANSWER_CLOCK_SCALE_PERCENT);
-    let inc_target = (scale_pct + 5).min(MAX_ANSWER_CLOCK_SCALE_PERCENT);
-
     commands.entity(body).with_children(|card| {
         spawn_modal_header(card, &title, &back, ActiveModal::None, true);
 
         spawn_modal_scroll_body(card, |scroll| {
-            // Answer-mode clock scale card (50%..=120%; spinning phase always stays 100%).
-            scroll
-                .spawn((
-                    Node {
-                        width: Val::Percent(100.0),
-                        flex_shrink: 0.0,
-                        padding: UiRect::all(Val::Px(16.0)),
-                        border: UiRect::all(Val::Px(3.0)),
-                        border_radius: BorderRadius::all(Val::Px(16.0)),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: Val::Px(12.0),
-                        ..default()
-                    },
-                    BackgroundColor(palette::CARD_BG),
-                    BorderColor::all(palette::CARD_BORDER),
-                ))
-                .with_children(|box_node| {
-                    // Header row: label + subtitle on left, − [100%] + controls on right.
-                    box_node
-                        .spawn(Node {
-                            width: Val::Percent(100.0),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            column_gap: Val::Px(12.0),
-                            ..default()
-                        })
-                        .with_children(|top| {
-                            top.spawn(Node {
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: Val::Px(14.0),
-                                flex_shrink: 1.0,
-                                ..default()
-                            })
-                            .with_children(|left| {
-                                left.spawn((
-                                    Node {
-                                        width: Val::Px(18.0),
-                                        height: Val::Px(42.0),
-                                        border_radius: BorderRadius::all(Val::Px(9.0)),
-                                        flex_shrink: 0.0,
-                                        ..default()
-                                    },
-                                    BackgroundColor(Color::srgb(0.22, 0.56, 0.78)),
-                                ));
-                                left.spawn(Node {
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: Val::Px(3.0),
-                                    flex_shrink: 1.0,
-                                    ..default()
-                                })
-                                .with_children(|info| {
-                                    info.spawn((
-                                        Text::new(scale_title),
-                                        ui_font(21.0),
-                                        TextColor(palette::INK_DARK),
-                                    ));
-                                    info.spawn((
-                                        Text::new(scale_desc),
-                                        ui_font(14.0),
-                                        TextColor(palette::INK_MUTED),
-                                    ));
-                                });
-                            });
-
-                            top.spawn(Node {
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: Val::Px(8.0),
-                                flex_shrink: 0.0,
-                                ..default()
-                            })
-                            .with_children(|ctrl| {
-                                // Minus 5% button
-                                ctrl.spawn((
-                                    ClockScaleTargetBtn(dec_target),
-                                    Node {
-                                        width: Val::Px(44.0),
-                                        height: Val::Px(40.0),
-                                        border: UiRect::all(Val::Px(2.0)),
-                                        border_radius: BorderRadius::all(Val::Px(12.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::STEP_BTN_BG),
-                                    BorderColor::all(palette::CARD_BORDER),
-                                ))
-                                .observe(on_click_clock_scale)
-                                .with_children(|b| {
-                                    b.spawn((
-                                        Text::new("−"),
-                                        ui_font_bold(22.0),
-                                        TextColor(palette::INK_DARK),
-                                        Pickable::IGNORE,
-                                    ));
-                                });
-
-                                // Live percentage readout pill
-                                ctrl.spawn((
-                                    Node {
-                                        min_width: Val::Px(78.0),
-                                        height: Val::Px(40.0),
-                                        padding: UiRect::horizontal(Val::Px(10.0)),
-                                        border: UiRect::all(Val::Px(2.0)),
-                                        border_radius: BorderRadius::all(Val::Px(12.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::DRUM_BG),
-                                    BorderColor::all(palette::DRUM_WINDOW_BORDER),
-                                ))
-                                .with_children(|pill| {
-                                    pill.spawn((
-                                        Text::new(format!("{scale_pct}%")),
-                                        ui_font_bold(20.0),
-                                        TextColor(palette::INK_DARK),
-                                    ));
-                                });
-
-                                // Plus 5% button
-                                ctrl.spawn((
-                                    ClockScaleTargetBtn(inc_target),
-                                    Node {
-                                        width: Val::Px(44.0),
-                                        height: Val::Px(40.0),
-                                        border: UiRect::all(Val::Px(2.0)),
-                                        border_radius: BorderRadius::all(Val::Px(12.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::STEP_BTN_BG),
-                                    BorderColor::all(palette::CARD_BORDER),
-                                ))
-                                .observe(on_click_clock_scale)
-                                .with_children(|b| {
-                                    b.spawn((
-                                        Text::new("+"),
-                                        ui_font_bold(22.0),
-                                        TextColor(palette::INK_DARK),
-                                        Pickable::IGNORE,
-                                    ));
-                                });
-                            });
-                        });
-
-                    // Visual progress track from 50% to 120%.
-                    box_node
-                        .spawn((
-                            Node {
-                                width: Val::Percent(100.0),
-                                height: Val::Px(10.0),
-                                border_radius: BorderRadius::all(Val::Px(5.0)),
-                                overflow: Overflow::clip(),
-                                ..default()
-                            },
-                            BackgroundColor(palette::STEP_BTN_BG),
-                        ))
-                        .with_children(|track| {
-                            track.spawn((
-                                Node {
-                                    width: Val::Percent(scale_fill_pct),
-                                    height: Val::Percent(100.0),
-                                    border_radius: BorderRadius::all(Val::Px(5.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PRIMARY_BTN),
-                            ));
-                        });
-
-                    // Quick one-tap preset percentages.
-                    box_node
-                        .spawn(Node {
-                            width: Val::Percent(100.0),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            column_gap: Val::Px(8.0),
-                            ..default()
-                        })
-                        .with_children(|presets| {
-                            for preset in [50_u16, 65, 75, 85, 100, 120] {
-                                let selected = preset == scale_pct;
-                                presets
-                                    .spawn((
-                                        ClockScaleTargetBtn(preset),
-                                        Node {
-                                            flex_grow: 1.0,
-                                            height: Val::Px(34.0),
-                                            border: UiRect::all(Val::Px(2.0)),
-                                            border_radius: BorderRadius::all(Val::Px(10.0)),
-                                            justify_content: JustifyContent::Center,
-                                            align_items: AlignItems::Center,
-                                            ..default()
-                                        },
-                                        BackgroundColor(if selected {
-                                            palette::PRIMARY_BTN
-                                        } else {
-                                            palette::DRUM_BG
-                                        }),
-                                        BorderColor::all(if selected {
-                                            palette::PRIMARY_BTN
-                                        } else {
-                                            palette::CARD_BORDER
-                                        }),
-                                    ))
-                                    .observe(on_click_clock_scale)
-                                    .with_children(|b| {
-                                        b.spawn((
-                                            Text::new(format!("{preset}%")),
-                                            ui_font(15.0),
-                                            TextColor(if selected {
-                                                Color::WHITE
-                                            } else {
-                                                palette::INK_DARK
-                                            }),
-                                            Pickable::IGNORE,
-                                        ));
-                                    });
-                            }
-                        });
-                });
+            let layout = &config.0.layout;
+            spawn_percent_card(
+                scroll,
+                PercentCard {
+                    title: i18n.0.tr("settings-clock-scale-title"),
+                    description: i18n.0.tr("settings-clock-scale-desc"),
+                    value: layout.answer_clock_scale_percent,
+                    min: MIN_ANSWER_CLOCK_SCALE_PERCENT,
+                    max: MAX_ANSWER_CLOCK_SCALE_PERCENT,
+                    step: 5,
+                    choices: &[50, 65, 75, 85, 100, 120],
+                    target: PercentTargetBtn::ClockScale,
+                },
+            );
+            spawn_percent_card(
+                scroll,
+                PercentCard {
+                    title: i18n.0.tr("settings-panel-width-title"),
+                    description: i18n.0.tr("settings-panel-width-desc"),
+                    value: snap_answer_panel_width_percent(layout.answer_panel_width_percent),
+                    min: MIN_ANSWER_PANEL_WIDTH_PERCENT,
+                    max: MAX_ANSWER_PANEL_WIDTH_PERCENT,
+                    step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
+                    choices: &[20, 25, 30, 35, 40, 45, 50],
+                    target: PercentTargetBtn::PanelWidth,
+                },
+            );
 
             for item in items {
                 let item_title = i18n.0.tr(item.label_key);
@@ -1837,12 +1896,15 @@ fn on_click_modal_back(
     }
 }
 
-fn on_click_clock_scale(
+fn on_click_percentage(
     trigger: On<PointerClick>,
-    q: Query<&ClockScaleTargetBtn>,
+    q: Query<&PercentTargetBtn>,
     mut actions: MessageWriter<UiProfileAction>,
 ) {
     if let Ok(btn) = q.get(trigger.entity) {
-        actions.write(UiProfileAction::SetAnswerClockScale(btn.0));
+        actions.write(match *btn {
+            PercentTargetBtn::ClockScale(value) => UiProfileAction::SetAnswerClockScale(value),
+            PercentTargetBtn::PanelWidth(value) => UiProfileAction::SetAnswerPanelWidth(value),
+        });
     }
 }
