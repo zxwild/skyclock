@@ -131,22 +131,21 @@ type GameCamera = Or<(
     With<UiOverlayCamera>,
 )>;
 
+type CameraSampling<'a> = (
+    Entity,
+    &'a mut Msaa,
+    Has<Clock3dCamera>,
+    Has<Fxaa>,
+    Option<&'a JungleSampling>,
+);
+
 /// The three game cameras share the target and must agree on the sample count.
 /// Filter the composed scenery and dial once, before drawing the sharp UI.
 /// Restore the original settings under the curtain when leaving the jungle.
 fn update_jungle_sampling(
     mut commands: Commands,
     active: Res<ActiveScene>,
-    mut cameras: Query<
-        (
-            Entity,
-            &mut Msaa,
-            Has<Clock3dCamera>,
-            Has<Fxaa>,
-            Option<&JungleSampling>,
-        ),
-        GameCamera,
-    >,
+    mut cameras: Query<CameraSampling, GameCamera>,
 ) {
     let jungle = in_jungle(active);
     for (entity, mut msaa, dial, fxaa, saved) in &mut cameras {

@@ -1095,7 +1095,8 @@ fn maya_music_wraps_in_both_light_conditions_with_voice_headroom() {
             }
         }
         // Each 50 ms window around the loop boundary must carry sound.
-        assert!(seam.chunks_exact(SR / 10).all(|s| rms(s) > 0.004));
+        let (windows, _) = seam.as_chunks::<{ SR / 10 }>();
+        assert!(windows.iter().all(|s| rms(s) > 0.004));
         assert!(high_water <= 20, "music used {high_water} voices");
         for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
             engine.apply_command(AudioCommand::PlayCue {
