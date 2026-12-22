@@ -98,7 +98,7 @@ pub enum GameLoopPhase {
     Spinning,
     /// Step 4: Clock stops, game time locks, brief pause so the child observes the scene.
     PostStopPause,
-    /// Step 5: Right answer panel slides in (40% width) as scene viewport crops symmetrically to 60%.
+    /// Step 5: The right panel slides in as the scene viewport crops symmetrically to fit.
     PanelSlidingIn,
     /// Step 6: Child dials time on rollers and presses "Answer".
     AwaitingAnswer,

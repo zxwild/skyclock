@@ -2,7 +2,7 @@
 //!
 //! Provides:
 //! - Window configuration with enforced minimum 4:3 aspect ratio ([`viewport`])
-//! - 3-camera composition (2D scene, 3D clock overlay, full-window UI) with symmetric 60%/40%
+//! - 3-camera composition (2D scene, 3D clock overlay, full-window UI) with adjustable symmetric
 //!   `Viewport` cropping and constant safe clock sizing
 //! - Extensible scene plugin trait & registry ([`scene_plugin`])
 //! - Shared animated theatrical transition curtain ([`curtain`])
