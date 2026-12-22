@@ -1,0 +1,15 @@
+[package]
+name = "clock-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Executable entry point for the children's analog clock learning game"
+
+[dependencies]
+bevy.workspace = true
+clock-audio.workspace = true
+clock-core.workspace = true
+clock-engine.workspace = true
+clock-scenes.workspace = true
+clock-ui.workspace = true

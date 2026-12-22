@@ -1,0 +1,37 @@
+//! Independent Bevy UI plugin crate for the children's analog clock learning game.
+//!
+//! Provides:
+//! - Procedural anti-aliased RGBA icons for Sun, Moon, and child animal avatars ([`icons`])
+//! - Pure cyclic 3D volumetric digital roller kinematics ([`roller_model`])
+//! - Right-hand 40% Answer Panel with 2/3 volumetric rollers, `+`/`−` buttons, scroll wheel,
+//!   cursor drag-and-snap, stylized 12h Day/Night switch, and 24h input ([`answer_panel`])
+//! - Top HUD bar and full Profiles / Statistics / Language / Scene selection modals ([`hud`], [`modals`])
+
+pub mod answer_panel;
+pub mod hud;
+pub mod icons;
+pub mod modals;
+pub mod roller_model;
+pub mod style;
+
+use bevy::prelude::*;
+
+use crate::answer_panel::AnswerPanelUiPlugin;
+use crate::hud::HudPlugin;
+use crate::icons::create_ui_icons;
+use crate::modals::ModalScreensPlugin;
+
+/// Master UI plugin wiring procedural icons, volumetric answer panel, HUD, and management modals.
+pub struct ClockUiPlugin;
+
+impl Plugin for ClockUiPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, init_ui_icons)
+            .add_plugins((AnswerPanelUiPlugin, HudPlugin, ModalScreensPlugin));
+    }
+}
+
+fn init_ui_icons(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+    let icons = create_ui_icons(&mut images);
+    commands.insert_resource(icons);
+}

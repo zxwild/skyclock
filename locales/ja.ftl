@@ -1,0 +1,77 @@
+language-name = 日本語
+
+app-title = おひさまどけい
+question-what-time = いま何時？
+button-answer = こたえる
+button-play = あそぶ
+button-save = ほぞん
+button-cancel = キャンセル
+button-delete = さくじょ
+button-edit = へんしゅう
+button-back = もどる
+
+period-day = 昼と夕方
+period-night = 夜と朝
+
+phase-morning = 朝
+phase-day = 昼
+phase-evening = 夕方
+phase-night = 夜
+
+time-format-12h = { $period } { $time }
+
+roller-hours = 時
+roller-minutes = 分
+roller-seconds = 秒
+
+feedback-correct = すごい！せいかい！
+feedback-wrong = おしい！せいかいは { $time } だよ。
+feedback-level-up = レベルアップ！ステージ { $stage }！
+feedback-level-down = ステージ { $stage } をいっしょにれんしゅうしよう。
+
+profile-title = プレイヤー
+profile-create = あたらしいプレイヤー
+profile-edit = プロフィールへんしゅう
+profile-name-label = なまえ
+profile-avatar-label = アバター
+profile-language-label = ことば
+profile-stats-title = きろくとせいせき
+
+settings-title = せってい
+settings-clock-scale-title = 回答時の時計サイズ
+settings-clock-scale-desc = パネル表示後の拡大率（50%〜120%、回転中は100%）
+scene-select-title = せかいをえらぶ
+scene-desert-title = きんいろのさばく
+scene-desert-desc = あたたかいさきゅう、オアシスのヤシ、ほしぞらのよる
+scene-castle-title = ちゅうせいのおしろ
+scene-castle-desc = いしのとう、なびくはた、あかるいたいまつ
+scene-maya_jungle-title = マヤのジャングル
+scene-maya_jungle-desc = こだいのピラミッド、みどりのつる、カラフルなオウム
+scene-aquarium-title = すいぞくかん
+scene-aquarium-desc = およぐさかな、さんご、ガラスごしのたいようとつき
+scene-beach-title = みなみのビーチ
+scene-beach-desc = きらめくなみ、ヤシのき、きんいろのすなはま
+scene-mountains-title = たかいやま
+scene-mountains-desc = ゆきのやま、もみのき、あたたかいやまごや
+scene-north_pole-title = ほっきょく
+scene-north_pole-desc = オーロラ、きらめくひょうざん、あたたかいイグルー
+scene-railway-title = てつどうきょう
+scene-railway-desc = アーチばし、レトロなきかんしゃとえきのあかり
+scene-sky_harbor-title = そらのみなと
+scene-sky_harbor-desc = ききゅう、かがやくくも、ひかるひこうきどけい
+scene-japanese_garden-title = にほんていえん
+scene-japanese_garden-desc = ふじさん、こいのいけ、さくらのはなびらといしどうろう
+scene-fairy_forest-title = まほうのもり
+scene-fairy_forest-desc = オークのとけい、あさぎり、ひかるきのことようせいのひかり
+scene-cozy_farm-title = ふうしゃののうじょう
+scene-cozy_farm-desc = まわるふうしゃ、きんいろのこむぎばたけとらんたん
+scene-spaceport-title = みらいのうちゅうこう
+scene-spaceport-desc = ロケットはっしゃだい、ネオンどけい、ドローンとひかるかっそうろ
+
+unit-hours = { $count } 時間
+unit-minutes = { $count } 分
+unit-seconds = { $count } 秒
+
+stats-correct-count = せいかい { $count } 回
+stats-wrong-count = まちがい { $count } 回
+stats-streak-count = { $count } 回れんぞく

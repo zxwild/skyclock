@@ -1,0 +1,391 @@
+# Centralized configuration for the Children's Analog Clock Learning Game.
+# All parameters are validated on load by `clock_core::GameConfig`.
+
+default_language = "en"
+default_scene = "desert"
+
+[day_periods]
+# Centralized 12-hour Day / Night boundaries shared by all scenes and 12h answer checking.
+# Night: [00:00, 12:00) -> 12 o'clock Night = midnight (00:00)
+# Day:   [12:00, 00:00) -> 12 o'clock Day   = noon     (12:00)
+night_start_hour = 0
+day_start_hour = 12
+
+[diurnal]
+morning_start_hour = 5.0
+day_start_hour = 10.0
+evening_start_hour = 17.0
+night_start_hour = 21.0
+transition_hours = 1.5
+
+[layout]
+min_aspect_ratio = 1.3333334
+optimal_aspect_ratio = 1.7777778
+min_window_width = 800.0
+min_window_height = 600.0
+answer_panel_width_ratio = 0.4
+clock_diameter_margin_ratio = 0.82
+answer_clock_scale_percent = 100
+
+[game_loop]
+curtain_close_seconds = 0.65
+curtain_open_seconds = 0.7
+spin_duration_seconds = 2.8
+spin_extra_full_days = 1
+post_stop_pause_seconds = 2.0
+panel_slide_in_seconds = 0.55
+panel_slide_out_seconds = 0.45
+celebration_seconds = 2.6
+correction_display_seconds = 4.5
+
+[audio]
+master_volume = 0.85
+music_volume = 0.55
+sfx_volume = 0.9
+
+[adaptive.thresholds]
+promote_streak = 3
+demote_streak = 2
+rolling_window_size = 6
+promote_window_accuracy = 0.8
+demote_window_accuracy = 0.4
+
+[[adaptive.stages]]
+id = "stage_00_whole_hours"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 60
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 30
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = true
+
+[[adaptive.stages]]
+id = "stage_01_half_hours"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 30
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 30
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = true
+
+[[adaptive.stages]]
+id = "stage_02_quarter_hours"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 15
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 15
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = true
+
+[[adaptive.stages]]
+id = "stage_03_no_minute_arc"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 15
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 15
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_04_ten_minutes"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 10
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 10
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_05_five_minutes"
+hour_labels = "all"
+minute_labels = "every_five"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_06_quarter_minute_labels"
+hour_labels = "all"
+minute_labels = "quarters"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_07_no_minute_labels"
+hour_labels = "all"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = true
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_08_no_color_hints"
+hour_labels = "all"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_09_cardinal_hours_12h"
+hour_labels = "cardinals"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twelve_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_10_format_24h"
+hour_labels = "cardinals"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 5
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 60
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_11_one_minute_precision"
+hour_labels = "cardinals"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 1
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 60
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = true
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_12_no_sector_hint"
+hour_labels = "cardinals"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 1
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 60
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_13_top_hour_only"
+hour_labels = "top_only"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 1
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 60
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_14_no_hour_labels"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = false
+minute_precision = 1
+second_precision = 60
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 60
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_15_seconds_half"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = true
+minute_precision = 1
+second_precision = 30
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 30
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_16_seconds_quarter"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = true
+minute_precision = 1
+second_precision = 15
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 15
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_17_seconds_five"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = true
+minute_precision = 1
+second_precision = 5
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 5
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_18_seconds_exact"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "sixty"
+show_second_hand = true
+minute_precision = 1
+second_precision = 1
+hour_roller_step = 1
+minute_roller_step = 1
+second_roller_step = 1
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false
+
+[[adaptive.stages]]
+id = "stage_19_master_12_ticks_three_hands"
+hour_labels = "none"
+minute_labels = "none"
+tick_marks = "twelve"
+show_second_hand = true
+minute_precision = 5
+second_precision = 5
+hour_roller_step = 1
+minute_roller_step = 5
+second_roller_step = 5
+time_format = "twenty_four_hour"
+[adaptive.stages.visual_hints]
+highlight_hour_sector = false
+color_coded_hands = false
+show_minute_arc = false

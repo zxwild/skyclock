@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/clock-core",
+    "crates/clock-engine",
+    "crates/clock-ui",
+    "crates/clock-audio",
+    "crates/clock-scenes",
+    "crates/clock-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/zxwild/skyclock"
+authors = ["SkyClock Contributors"]
+
+[workspace.dependencies]
+clock-core = { path = "crates/clock-core" }
+clock-engine = { path = "crates/clock-engine" }
+clock-ui = { path = "crates/clock-ui" }
+clock-audio = { path = "crates/clock-audio" }
+clock-scenes = { path = "crates/clock-scenes" }
+bevy = { version = "0.20", features = ["system_font_discovery"] }
+chrono = { version = "0.4", features = ["serde"] }
+cpal = "0.17"
+crossbeam-channel = "0.5"
+directories = "6.0"
+fluent-bundle = "0.16"
+rand = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.27"
+thiserror = "2.0"
+toml = "1.2"
+unic-langid = "0.9"
+uuid = { version = "1.29", features = ["v4", "serde"] }

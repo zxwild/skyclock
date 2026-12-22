@@ -1,0 +1,978 @@
+use std::time::Duration;
+
+use bevy::prelude::*;
+use bevy::time::TimeUpdateStrategy;
+use bevy::window::{PrimaryWindow, WindowResolution};
+use clock_audio::backend::AudioOutputBackend;
+use clock_audio::dsp::soft_limit;
+use clock_audio::engine::{AudioCommand, AudioSynthEngine};
+use clock_audio::music::{LoopVoiceRole, MusicProfileRegistry, default_storybook_profile};
+use clock_audio::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
+use clock_audio::{AppClockAudioExt, ClockAudioPlugin, ProceduralAudioResource};
+use clock_core::{AudioConfig, AudioCue, GameConfig, LocalizationManager, SceneId};
+use clock_engine::ClockEnginePlugin;
+use clock_engine::resources::AudioCueMessage;
+
+const TEST_SR: f32 = 44_100.0;
+
+fn rms(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return 0.0;
+    }
+    let sum_sq: f32 = samples.iter().map(|s| s * s).sum();
+    (sum_sq / samples.len() as f32).sqrt()
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples
+        .iter()
+        .fold(0.0_f32, |acc, &s| acc.max(s.abs()))
+}
+
+#[test]
+fn all_procedural_timbres_render_finite_bounded_audio() {
+    let all_timbres = [
+        Timbre::Marimba,
+        Timbre::MusicBoxBell,
+        Timbre::OudPluck,
+        Timbre::DesertFlute,
+        Timbre::Qanun,
+        Timbre::RiqJingle,
+        Timbre::LutePluck,
+        Timbre::CastleBrass,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::WoodTick,
+        Timbre::FrameDrum,
+        Timbre::NoiseBrush,
+        Timbre::Celesta,
+        Timbre::HarpPluck,
+        Timbre::Accordion,
+        Timbre::Koto,
+        Timbre::Banjo,
+        Timbre::SynthLead,
+        Timbre::SteamWhistle,
+        Timbre::Gong,
+        Timbre::Vibraphone,
+        Timbre::FeltPiano,
+        Timbre::ChamberStrings,
+        Timbre::CrystalChime,
+    ];
+
+    for timbre in all_timbres {
+        let mut pool = VoicePool::new();
+        pool.trigger(NoteTrigger {
+            timbre,
+            freq_hz: 440.0,
+            pitch_end_hz: Some(220.0),
+            velocity: 0.7,
+            duration_sec: 0.25,
+            pan: 0.1,
+            reverb_send: 0.2,
+            bus: AudioBus::Sfx,
+            custom_adsr: None,
+        });
+        assert_eq!(pool.active_voice_count(), 1);
+
+        let mut samples = Vec::with_capacity(8_820);
+        for _ in 0..8_820 {
+            let (_, _, sl, sr, _, _) = pool.render_buses(1.0 / TEST_SR, TEST_SR, 1.0, 1.0);
+            assert!(sl.is_finite() && sr.is_finite(), "NaN/Inf in {timbre:?}");
+            samples.push(sl);
+            samples.push(sr);
+        }
+
+        let r = rms(&samples);
+        assert!(r > 0.005, "timbre {timbre:?} produced near-silent RMS {r}");
+    }
+}
+
+#[test]
+fn all_audio_cues_produce_audible_soft_limited_stereo_output() {
+    let cues = [
+        AudioCue::ClockTick,
+        AudioCue::SpinTick,
+        AudioCue::RollerStep,
+        AudioCue::PeriodToggle,
+        AudioCue::ButtonClick,
+        AudioCue::CurtainWhoosh,
+        AudioCue::VictoryMarch,
+        AudioCue::SadMelody,
+        AudioCue::StagePromoted,
+    ];
+
+    for cue in cues {
+        let mut engine = AudioSynthEngine::new(TEST_SR, AudioConfig::default());
+        engine.apply_command(AudioCommand::SetMusicEnabled(false));
+        engine.apply_command(AudioCommand::PlayCue {
+            cue,
+            spin_intensity: 0.75,
+            is_day_period: true,
+        });
+
+        // Render 0.45s of stereo audio (interleaved).
+        let mut buf = vec![0.0_f32; (TEST_SR as usize * 45 / 100) * 2];
+        engine.render_interleaved_f32(&mut buf, 2);
+
+        for &s in &buf {
+            assert!(s.is_finite(), "non-finite sample in cue {cue:?}");
+        }
+        assert!(
+            peak(&buf) <= 1.0,
+            "cue {cue:?} exceeded limiter ceiling: {}",
+            peak(&buf)
+        );
+        assert!(
+            rms(&buf) > 0.002,
+            "cue {cue:?} produced silent output (RMS={})",
+            rms(&buf)
+        );
+    }
+}
+
+#[test]
+fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() {
+    let reg = MusicProfileRegistry::default();
+    let all_profiles = [
+        "default",
+        "desert",
+        "castle",
+        "maya_jungle",
+        "aquarium",
+        "beach",
+        "mountains",
+        "north_pole",
+        "railway",
+        "sky_harbor",
+        "japanese_garden",
+        "fairy_forest",
+        "cozy_farm",
+        "spaceport",
+    ];
+    for expected_id in all_profiles {
+        assert!(reg.contains(expected_id), "missing music profile {expected_id}");
+    }
+
+    let render_profile = |id: &str| -> Vec<f32> {
+        let mut engine = AudioSynthEngine::new(TEST_SR, AudioConfig::default());
+        engine.apply_command(AudioCommand::SetSceneProfile(id.to_string()));
+        engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+        let mut buf = vec![0.0_f32; (TEST_SR as usize) * 2]; // 1 second stereo
+        engine.render_interleaved_f32(&mut buf, 2);
+        buf
+    };
+
+    let mut rendered = Vec::new();
+    for id in all_profiles {
+        let buf = render_profile(id);
+        assert!(rms(&buf) > 0.006, "{id} music profile too quiet: {}", rms(&buf));
+        assert!(peak(&buf) <= 1.0, "{id} music profile clipped");
+        rendered.push((id, buf));
+    }
+
+    // Ensure distinct scenes sound genuinely distinct from each other.
+    let buf_desert = &rendered.iter().find(|(id, _)| *id == "desert").unwrap().1;
+    let buf_castle = &rendered.iter().find(|(id, _)| *id == "castle").unwrap().1;
+    let buf_railway = &rendered.iter().find(|(id, _)| *id == "railway").unwrap().1;
+    let buf_jp = &rendered.iter().find(|(id, _)| *id == "japanese_garden").unwrap().1;
+
+    let diff_dc: f32 = buf_desert
+        .iter()
+        .zip(buf_castle.iter())
+        .map(|(a, b)| (a - b).abs())
+        .sum::<f32>()
+        / buf_desert.len() as f32;
+    assert!(diff_dc > 0.01, "desert and castle music must be distinct");
+
+    let diff_rj: f32 = buf_railway
+        .iter()
+        .zip(buf_jp.iter())
+        .map(|(a, b)| (a - b).abs())
+        .sum::<f32>()
+        / buf_railway.len() as f32;
+    assert!(diff_rj > 0.01, "railway and japanese_garden music must be distinct");
+
+    // Verify dynamic registration of a brand-new scene profile ("jungle") without modifying clock-audio.
+    let mut engine = AudioSynthEngine::new(TEST_SR, AudioConfig::default());
+    let mut jungle = default_storybook_profile();
+    jungle.id = "jungle".to_string();
+    jungle.bpm = 118.0;
+    engine.apply_command(AudioCommand::RegisterProfile(Box::new(jungle)));
+    engine.apply_command(AudioCommand::SetSceneProfile("jungle".to_string()));
+    assert!(engine.registry().contains("jungle"));
+    assert_eq!(engine.active_profile_id(), "jungle");
+
+    // Trigger StagePromoted + VictoryMarch together: both harmonize & background music ducks smoothly!
+    engine.apply_command(AudioCommand::PlayCue {
+        cue: AudioCue::StagePromoted,
+        spin_intensity: 0.0,
+        is_day_period: true,
+    });
+    engine.apply_command(AudioCommand::PlayCue {
+        cue: AudioCue::VictoryMarch,
+        spin_intensity: 0.0,
+        is_day_period: true,
+    });
+    assert!(engine.is_jingle_playing());
+
+    // Advance 0.35s -> background music must be ducked below 0.35.
+    let mut duck_buf = vec![0.0_f32; (TEST_SR as usize * 35 / 100) * 2];
+    engine.render_interleaved_f32(&mut duck_buf, 2);
+    assert!(
+        engine.music_duck_gain() < 0.35,
+        "expected ducked music gain, got {}",
+        engine.music_duck_gain()
+    );
+    assert!(peak(&duck_buf) <= 1.0);
+
+    // Advance 2.6s -> victory march finishes and music ducking recovers smoothly toward 1.0.
+    let mut recover_buf = vec![0.0_f32; (TEST_SR as usize * 26 / 10) * 2];
+    engine.render_interleaved_f32(&mut recover_buf, 2);
+    assert!(!engine.is_jingle_playing());
+    assert!(
+        engine.music_duck_gain() > 0.85,
+        "expected recovered music gain, got {}",
+        engine.music_duck_gain()
+    );
+}
+
+#[test]
+fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
+    let cfg = GameConfig::default();
+    let i18n = LocalizationManager::from_entries(
+        &[(
+            "en",
+            "language-name = English\napp-title = Sunny Clock\n",
+        )],
+        "en",
+    )
+    .unwrap();
+
+    let (silent_backend, rx) = AudioOutputBackend::headless_silent();
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .init_resource::<Assets<Mesh>>()
+        .init_resource::<Assets<StandardMaterial>>()
+        .init_resource::<Assets<ColorMaterial>>();
+
+    app.world_mut().spawn((
+        Window {
+            resolution: WindowResolution::new(1280, 720),
+            ..default()
+        },
+        PrimaryWindow,
+    ));
+
+    let mut custom_profile = default_storybook_profile();
+    custom_profile.id = "beach".to_string();
+
+    app.add_plugins((
+        ClockEnginePlugin::new(cfg, i18n)
+            .with_initial_scene(SceneId::new("base_sky"))
+            .with_seed(7),
+        ClockAudioPlugin { headless: true },
+    ))
+    .register_music_profile(custom_profile);
+
+    // Replace headless backend with our inspectable receiver channel right after Startup.
+    app.update();
+    app.insert_resource(ProceduralAudioResource::from_backend(silent_backend));
+
+    app.world_mut()
+        .write_message(AudioCueMessage(AudioCue::RollerStep));
+    app.world_mut()
+        .write_message(AudioCueMessage(AudioCue::VictoryMarch));
+    app.update();
+
+    let received: Vec<AudioCommand> = rx.try_iter().collect();
+    let has_roller = received.iter().any(|c| {
+        matches!(
+            c,
+            AudioCommand::PlayCue {
+                cue: AudioCue::RollerStep,
+                ..
+            }
+        )
+    });
+    let has_victory = received.iter().any(|c| {
+        matches!(
+            c,
+            AudioCommand::PlayCue {
+                cue: AudioCue::VictoryMarch,
+                ..
+            }
+        )
+    });
+    let has_scene_sync = received
+        .iter()
+        .any(|c| matches!(c, AudioCommand::SetSceneProfile(id) if id == "default"));
+
+    assert!(has_roller, "RollerStep cue should be forwarded to audio backend");
+    assert!(has_victory, "VictoryMarch cue should be forwarded to audio backend");
+    assert!(has_scene_sync, "Active scene music profile should be synced");
+}
+
+#[test]
+fn desert_rich_eastern_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let desert = reg.get("desert");
+    let rich = desert
+        .rich_loop
+        .as_ref()
+        .expect("desert profile must define a multi-instrument rich_loop");
+
+    assert!(
+        (10.0..=20.0).contains(&rich.duration_sec),
+        "desert loop duration should be 10..20s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 180,
+        "desert loop should have rich multi-layer instrumentation, got {} notes",
+        rich.notes.len()
+    );
+    // Notes must be strictly non-decreasing in start_sec for O(1) audio-thread cursor lookup.
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted by start_sec"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::DesertFlute,
+        Timbre::OudPluck,
+        Timbre::Qanun,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::FrameDrum,
+        Timbre::RiqJingle,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "desert rich loop missing expected eastern timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 20 full seconds across the 17.78s loop wraparound to verify seamless looping & stability.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("desert".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 20;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "desert loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "desert loop clipped past limiter");
+
+    // Check first second, mid B-section (10..11s), and post-wrap second (18..19s) are all rich & audible.
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    assert!(slice_rms(0, 1) > 0.015, "bar 1 too quiet");
+    assert!(slice_rms(10, 11) > 0.015, "section B too quiet");
+    assert!(slice_rms(18, 19) > 0.015, "post-wrap loop restart too quiet");
+
+    // Also verify serene nighttime orchestration stays audible and clean.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 2) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.012, "nighttime desert loop too quiet");
+}
+
+#[test]
+fn fairy_forest_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let forest = reg.get("fairy_forest");
+    let rich = forest
+        .rich_loop
+        .as_ref()
+        .expect("fairy_forest profile must define a multi-instrument rich_loop");
+
+    assert!(
+        (10.0..=20.0).contains(&rich.duration_sec),
+        "fairy_forest loop duration should be 10..20s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 140,
+        "fairy_forest loop should have rich multi-layer orchestration, got {} notes",
+        rich.notes.len()
+    );
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted ascending by start_sec"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::HarpPluck,
+        Timbre::Celesta,
+        Timbre::DesertFlute,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::MusicBoxBell,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "fairy_forest rich loop missing expected fairytale timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 18 full seconds across the 16.0s loop boundary to verify seamless wraparound.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("fairy_forest".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 18;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "fairy_forest loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "fairy_forest loop clipped past limiter");
+
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    assert!(slice_rms(0, 1) > 0.012, "fairy_forest bar 1 too quiet");
+    assert!(slice_rms(9, 10) > 0.012, "fairy_forest B-section flute too quiet");
+    assert!(slice_rms(16, 17) > 0.012, "fairy_forest post-wrap restart too quiet");
+
+    // Verify nighttime lullaby mix stays smooth, finite, and audible.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 2) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.010, "nighttime fairy_forest loop too quiet");
+}
+
+#[test]
+fn aquarium_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let aquarium = reg.get("aquarium");
+    let rich = aquarium
+        .rich_loop
+        .as_ref()
+        .expect("aquarium profile must define a multi-instrument rich_loop");
+
+    assert!(
+        (10.0..=20.0).contains(&rich.duration_sec),
+        "aquarium loop duration should be 10..20s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 140,
+        "aquarium loop should have rich multi-layer orchestration, got {} notes",
+        rich.notes.len()
+    );
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted ascending by start_sec"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::Vibraphone,
+        Timbre::HarpPluck,
+        Timbre::Celesta,
+        Timbre::DesertFlute,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::MusicBoxBell,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "aquarium rich loop missing expected underwater timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 18 full seconds across the 16.0s loop boundary to verify seamless wraparound.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("aquarium".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 18;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "aquarium loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "aquarium loop clipped past limiter");
+
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    assert!(slice_rms(0, 1) > 0.012, "aquarium bar 1 too quiet");
+    assert!(slice_rms(9, 10) > 0.012, "aquarium B-section melody too quiet");
+    assert!(slice_rms(16, 17) > 0.012, "aquarium post-wrap restart too quiet");
+
+    // Verify serene nighttime ocean mix stays smooth, finite, and audible.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 2) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.010, "nighttime aquarium loop too quiet");
+}
+
+#[test]
+fn wind_timbres_have_pure_tone_without_hiss_and_limiter_is_smooth() {
+    use std::f32::consts::TAU;
+
+    // 1. Every wind / brass / reed timbre must produce clean harmonic output without broadband
+    //    white-noise hiss across both mid (440 Hz) and high (880 Hz) registers.
+    let wind_timbres = [
+        Timbre::DesertFlute,
+        Timbre::SteamWhistle,
+        Timbre::CastleBrass,
+        Timbre::Accordion,
+        Timbre::ChamberStrings,
+        Timbre::FeltPiano,
+        Timbre::CrystalChime,
+    ];
+    // Non-harmonic high-frequency probe bins (Hz) well above the flute/whistle/brass harmonics
+    // at 440 Hz and 880 Hz (and outside SteamWhistle's 1.26x / 1.498x ratios).
+    let hiss_probes_hz = [
+        3_710.0_f32,
+        4_670.0,
+        5_410.0,
+        6_190.0,
+        7_130.0,
+        8_290.0,
+        9_470.0,
+        10_830.0,
+    ];
+
+    for timbre in wind_timbres {
+        for &freq_hz in &[440.0_f32, 880.0_f32] {
+            let mut pool = VoicePool::new();
+            pool.trigger(NoteTrigger {
+                timbre,
+                freq_hz,
+                pitch_end_hz: None,
+                velocity: 0.75,
+                duration_sec: 0.50,
+                pan: 0.0,
+                reverb_send: 0.0,
+                bus: AudioBus::Music,
+                custom_adsr: None,
+            });
+
+            // Skip initial 150 ms attack transient and analyze 200 ms of sustained tone.
+            let skip_frames = (TEST_SR * 0.15) as usize;
+            let win_frames = (TEST_SR * 0.20) as usize;
+            for _ in 0..skip_frames {
+                let _ = pool.render_buses(1.0 / TEST_SR, TEST_SR, 1.0, 1.0);
+            }
+            let mut mono = Vec::with_capacity(win_frames);
+            for _ in 0..win_frames {
+                let (ml, mr, _, _, _, _) = pool.render_buses(1.0 / TEST_SR, TEST_SR, 1.0, 1.0);
+                mono.push((ml + mr) * 0.5);
+            }
+
+            let sig_rms = rms(&mono);
+            assert!(
+                sig_rms > 0.05,
+                "{timbre:?} at {freq_hz} Hz sustain too quiet (RMS={sig_rms})"
+            );
+
+            // Compute Hann-windowed DFT magnitude at each non-harmonic high-frequency probe bin.
+            let n = mono.len() as f32;
+            let mut max_hiss_ratio = 0.0_f32;
+            for &probe_hz in &hiss_probes_hz {
+                let mut re = 0.0_f32;
+                let mut im = 0.0_f32;
+                let w_step = TAU * probe_hz / TEST_SR;
+                for (i, &x) in mono.iter().enumerate() {
+                    let hann = 0.5 - 0.5 * (TAU * i as f32 / n).cos();
+                    let w = x * hann;
+                    let ang = w_step * i as f32;
+                    re += w * ang.cos();
+                    im -= w * ang.sin();
+                }
+                let bin_amp = (re * re + im * im).sqrt() * (4.0 / n);
+                let ratio = bin_amp / sig_rms;
+                max_hiss_ratio = max_hiss_ratio.max(ratio);
+            }
+
+            assert!(
+                max_hiss_ratio < 0.002,
+                "{timbre:?} at {freq_hz} Hz has audible high-frequency hiss (ratio={max_hiss_ratio})"
+            );
+        }
+    }
+
+    // 2. Soft limiter must be strictly monotonic, continuous (no jump at 0.85), and bounded in [-1, 1].
+    let mut prev = soft_limit(-3.0);
+    for step in -2999..=3000 {
+        let x = step as f32 * 0.001;
+        let y = soft_limit(x);
+        assert!(y.is_finite() && y.abs() <= 1.0, "soft_limit({x}) = {y} out of bounds");
+        assert!(y >= prev - 1e-6, "soft_limit must be monotonic at x={x}");
+        assert!(
+            (y - prev).abs() <= 0.0015,
+            "soft_limit discontinuity detected near x={x}: {prev} -> {y}"
+        );
+        prev = y;
+    }
+}
+
+#[test]
+fn castle_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let castle = reg.get("castle");
+    let rich = castle
+        .rich_loop
+        .as_ref()
+        .expect("castle profile must define a multi-instrument rich_loop");
+
+    assert!(
+        (10.0..=20.0).contains(&rich.duration_sec),
+        "castle loop duration should be 10..20s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 140,
+        "castle loop should have rich multi-layer orchestration, got {} notes",
+        rich.notes.len()
+    );
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted ascending by start_sec"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::CastleBrass,
+        Timbre::DesertFlute,
+        Timbre::LutePluck,
+        Timbre::HarpPluck,
+        Timbre::Celesta,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::FrameDrum,
+        Timbre::MusicBoxBell,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "castle rich loop missing expected royal timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 18 full seconds across the 16.0s loop boundary to verify seamless wraparound.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("castle".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 18;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "castle loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "castle loop clipped past limiter");
+
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    assert!(slice_rms(0, 1) > 0.012, "castle bar 1 too quiet");
+    assert!(slice_rms(9, 10) > 0.012, "castle B-section flute too quiet");
+    assert!(slice_rms(16, 17) > 0.012, "castle post-wrap restart too quiet");
+
+    // Verify warm nighttime castle hall mix stays smooth, finite, and audible.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 2) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.010, "nighttime castle loop too quiet");
+}
+
+#[test]
+fn sky_harbor_rich_waltz_spans_15_to_30_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let sky = reg.get("sky_harbor");
+    let rich = sky
+        .rich_loop
+        .as_ref()
+        .expect("sky_harbor profile must define a rich orchestral waltz loop");
+
+    assert!(
+        (15.0..=30.0).contains(&rich.duration_sec),
+        "sky_harbor loop duration should be 15..30s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 280,
+        "sky_harbor loop should have rich multi-section orchestration, got {} notes",
+        rich.notes.len()
+    );
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted ascending by start_sec"
+        );
+    }
+
+    for expected_role in [
+        LoopVoiceRole::Melody,
+        LoopVoiceRole::Ostinato,
+        LoopVoiceRole::Sparkle,
+        LoopVoiceRole::Pad,
+        LoopVoiceRole::Bass,
+        LoopVoiceRole::Percussion,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.role == expected_role),
+            "sky_harbor rich loop missing voice role {expected_role:?}"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::Accordion,
+        Timbre::DesertFlute,
+        Timbre::ChamberStrings,
+        Timbre::FeltPiano,
+        Timbre::HarpPluck,
+        Timbre::Vibraphone,
+        Timbre::Celesta,
+        Timbre::MusicBoxBell,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::FrameDrum,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "sky_harbor rich loop missing orchestral timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 26 full seconds across the 24.0s loop wraparound to verify all 4 chapters & seamless restart.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("sky_harbor".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 26;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "sky_harbor loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "sky_harbor loop clipped past limiter");
+
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    let rms_a = slice_rms(0, 6);
+    let rms_ap = slice_rms(6, 12);
+    let rms_b = slice_rms(12, 18);
+    let rms_c = slice_rms(18, 24);
+    let rms_wrap = slice_rms(24, 26);
+
+    assert!(rms_a > 0.014, "section A too quiet: {rms_a}");
+    assert!(rms_ap > 0.016, "section A' too quiet: {rms_ap}");
+    assert!(rms_b > 0.020, "section B climax too quiet: {rms_b}");
+    assert!(rms_c > 0.014, "section C homecoming too quiet: {rms_c}");
+    assert!(rms_wrap > 0.014, "post-wrap restart too quiet: {rms_wrap}");
+    // Section B climax should bloom audibly fuller than intimate Section A opening.
+    assert!(
+        rms_b > rms_a * 1.12,
+        "expected dynamic bloom from Section A ({rms_a:.4}) to Section B climax ({rms_b:.4})"
+    );
+
+    // Verify stereo width (L and R differ meaningfully across the orchestral panorama).
+    let stereo_diff: f32 = buf
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|lr| (lr[0] - lr[1]).abs())
+        .sum::<f32>()
+        / (buf.len() / 2) as f32;
+    assert!(
+        stereo_diff > 0.004,
+        "sky_harbor orchestral mix should have natural stereo width, got {stereo_diff}"
+    );
+
+    // Verify dreamy nighttime starlit mix stays smooth, finite, and audible.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 3) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.010, "nighttime sky_harbor waltz too quiet");
+
+    // Verify bespoke Sky Harbor victory & sad jingles render cleanly.
+    for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
+        let mut jingle_engine = AudioSynthEngine::new(sr, AudioConfig::default());
+        jingle_engine.apply_command(AudioCommand::SetSceneProfile("sky_harbor".to_string()));
+        jingle_engine.apply_command(AudioCommand::SetMusicEnabled(false));
+        jingle_engine.apply_command(AudioCommand::PlayCue {
+            cue,
+            spin_intensity: 0.0,
+            is_day_period: true,
+        });
+        let mut jbuf = vec![0.0_f32; (sr as usize * 2) * 2];
+        jingle_engine.render_interleaved_f32(&mut jbuf, 2);
+        assert!(jbuf.iter().all(|s| s.is_finite()));
+        assert!(peak(&jbuf) <= 1.0);
+        assert!(rms(&jbuf) > 0.010, "sky_harbor {cue:?} too quiet");
+    }
+}
+
+#[test]
+fn north_pole_rich_winter_suite_spans_15_to_30_seconds_and_loops_seamlessly() {
+    let reg = MusicProfileRegistry::default();
+    let polar = reg.get("north_pole");
+    let rich = polar
+        .rich_loop
+        .as_ref()
+        .expect("north_pole profile must define a rich winter suite loop");
+
+    assert!(
+        (15.0..=30.0).contains(&rich.duration_sec),
+        "north_pole loop duration should be 15..30s, got {}s",
+        rich.duration_sec
+    );
+    assert!(
+        rich.notes.len() >= 280,
+        "north_pole loop should have rich 4-chapter orchestration, got {} notes",
+        rich.notes.len()
+    );
+    for pair in rich.notes.windows(2) {
+        assert!(
+            pair[0].note.start_sec <= pair[1].note.start_sec,
+            "rich_loop notes must be sorted ascending by start_sec"
+        );
+    }
+
+    for expected_role in [
+        LoopVoiceRole::Melody,
+        LoopVoiceRole::Ostinato,
+        LoopVoiceRole::Sparkle,
+        LoopVoiceRole::Pad,
+        LoopVoiceRole::Bass,
+        LoopVoiceRole::Percussion,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.role == expected_role),
+            "north_pole rich loop missing voice role {expected_role:?}"
+        );
+    }
+
+    for expected_timbre in [
+        Timbre::Celesta,
+        Timbre::CrystalChime,
+        Timbre::MusicBoxBell,
+        Timbre::DesertFlute,
+        Timbre::ChamberStrings,
+        Timbre::FeltPiano,
+        Timbre::HarpPluck,
+        Timbre::Vibraphone,
+        Timbre::WarmPad,
+        Timbre::SoftBass,
+        Timbre::FrameDrum,
+    ] {
+        assert!(
+            rich.notes.iter().any(|n| n.note.timbre == expected_timbre),
+            "north_pole rich loop missing winter timbre {expected_timbre:?}"
+        );
+    }
+
+    // Render 26 full seconds across the 24.0s wrap boundary to verify seamless looping & dynamics.
+    let sr = 22_050.0_f32;
+    let mut engine = AudioSynthEngine::new(sr, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("north_pole".to_string()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.0));
+
+    let total_frames = (sr as usize) * 26;
+    let mut buf = vec![0.0_f32; total_frames * 2];
+    engine.render_interleaved_f32(&mut buf, 2);
+
+    assert!(buf.iter().all(|s| s.is_finite()), "north_pole loop produced non-finite sample");
+    assert!(peak(&buf) <= 1.0, "north_pole loop clipped past limiter");
+
+    let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
+        let a = sec_start * (sr as usize) * 2;
+        let b = sec_end * (sr as usize) * 2;
+        rms(&buf[a..b])
+    };
+    let rms_a = slice_rms(0, 6);
+    let rms_ap = slice_rms(6, 12);
+    let rms_b = slice_rms(12, 18);
+    let rms_c = slice_rms(18, 24);
+    let rms_wrap = slice_rms(24, 26);
+
+    assert!(rms_a > 0.012, "chapter A too quiet: {rms_a}");
+    assert!(rms_ap > 0.015, "chapter A' too quiet: {rms_ap}");
+    assert!(rms_b > 0.019, "chapter B Aurora climax too quiet: {rms_b}");
+    assert!(rms_c > 0.013, "chapter C polar night too quiet: {rms_c}");
+    assert!(rms_wrap > 0.012, "post-wrap restart too quiet: {rms_wrap}");
+    assert!(
+        rms_b > rms_a * 1.12,
+        "expected dynamic bloom from Chapter A ({rms_a:.4}) to Aurora Climax ({rms_b:.4})"
+    );
+
+    let stereo_diff: f32 = buf
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|lr| (lr[0] - lr[1]).abs())
+        .sum::<f32>()
+        / (buf.len() / 2) as f32;
+    assert!(
+        stereo_diff > 0.004,
+        "north_pole orchestral mix should have natural stereo width, got {stereo_diff}"
+    );
+
+    // Verify starlit nighttime mix stays smooth, finite, and audible.
+    engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
+    let mut night_buf = vec![0.0_f32; (sr as usize * 3) * 2];
+    engine.render_interleaved_f32(&mut night_buf, 2);
+    assert!(night_buf.iter().all(|s| s.is_finite()));
+    assert!(peak(&night_buf) <= 1.0);
+    assert!(rms(&night_buf) > 0.010, "nighttime north_pole suite too quiet");
+
+    // Verify bespoke North Pole victory & sad melodies render cleanly.
+    for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
+        let mut jingle_engine = AudioSynthEngine::new(sr, AudioConfig::default());
+        jingle_engine.apply_command(AudioCommand::SetSceneProfile("north_pole".to_string()));
+        jingle_engine.apply_command(AudioCommand::SetMusicEnabled(false));
+        jingle_engine.apply_command(AudioCommand::PlayCue {
+            cue,
+            spin_intensity: 0.0,
+            is_day_period: true,
+        });
+        let mut jbuf = vec![0.0_f32; (sr as usize * 2) * 2];
+        jingle_engine.render_interleaved_f32(&mut jbuf, 2);
+        assert!(jbuf.iter().all(|s| s.is_finite()));
+        assert!(peak(&jbuf) <= 1.0);
+        assert!(rms(&jbuf) > 0.010, "north_pole {cue:?} too quiet");
+    }
+}
+
+
+
+
+
+

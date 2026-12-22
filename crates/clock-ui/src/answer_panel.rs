@@ -1,0 +1,1083 @@
+use bevy::input::mouse::MouseScrollUnit;
+use bevy::prelude::*;
+use clock_core::{
+    AudioCue, DayPeriod, DifficultyStage, DifficultyTransition, GameLoopPhase, PlayerAnswer,
+    TimeFormat,
+};
+use clock_engine::game_loop::{AnswerPanelContentSlot, GameLoopState};
+use clock_engine::resources::{
+    ActiveDifficulty, AudioCueMessage, ClockTheme, GameClockState, GameConfigResource,
+    LocalizationResource, SubmitAnswerRequest,
+};
+
+use crate::icons::UiIcons;
+use crate::modals::{ActiveModal, UiScreenState};
+use crate::roller_model::{RollerKind, RollerWheel};
+use crate::style::{palette, ui_font, ui_font_bold};
+
+const DRUM_RADIUS_PX: f32 = 64.0;
+const DRUM_HEIGHT_PX: f32 = 166.0;
+
+/// Live state of the digital rollers and 12h Day/Night switch on the right-hand answer panel.
+#[derive(Resource, Debug, Clone)]
+pub struct AnswerInputState {
+    pub hour: RollerWheel,
+    pub minute: RollerWheel,
+    pub second: RollerWheel,
+    pub period: DayPeriod,
+    pub time_format: TimeFormat,
+    pub show_second_hand: bool,
+    synced_stage_id: String,
+    last_synced_round: u32,
+}
+
+impl AnswerInputState {
+    pub fn from_stage(stage: &DifficultyStage) -> Self {
+        let mut state = Self {
+            hour: RollerWheel::new(stage.valid_hour_roller_values()),
+            minute: RollerWheel::new(stage.valid_minute_roller_values()),
+            second: RollerWheel::new(if stage.show_second_hand {
+                stage.valid_second_roller_values()
+            } else {
+                vec![0]
+            }),
+            period: DayPeriod::Day,
+            time_format: stage.time_format,
+            show_second_hand: stage.show_second_hand,
+            synced_stage_id: stage.id.clone(),
+            last_synced_round: 0,
+        };
+        state.reset_for_new_round();
+        state
+    }
+
+    pub fn sync_to_stage(&mut self, stage: &DifficultyStage) {
+        if self.synced_stage_id == stage.id
+            && self.time_format == stage.time_format
+            && self.show_second_hand == stage.show_second_hand
+        {
+            return;
+        }
+        self.hour.set_values(stage.valid_hour_roller_values());
+        self.minute.set_values(stage.valid_minute_roller_values());
+        self.second.set_values(if stage.show_second_hand {
+            stage.valid_second_roller_values()
+        } else {
+            vec![0]
+        });
+        self.time_format = stage.time_format;
+        self.show_second_hand = stage.show_second_hand;
+        self.synced_stage_id = stage.id.clone();
+    }
+
+    /// Resets rollers to a clean neutral reading (`12:00` in 12h or `00:00` in 24h) for a new round.
+    pub fn reset_for_new_round(&mut self) {
+        match self.time_format {
+            TimeFormat::TwelveHour => self.hour.set_value_snapped(12),
+            TimeFormat::TwentyFourHour => self.hour.set_value_snapped(0),
+        }
+        self.minute.set_value_snapped(0);
+        self.second.set_value_snapped(0);
+        self.period = DayPeriod::Day;
+    }
+
+    pub fn wheel_mut(&mut self, kind: RollerKind) -> &mut RollerWheel {
+        match kind {
+            RollerKind::Hour => &mut self.hour,
+            RollerKind::Minute => &mut self.minute,
+            RollerKind::Second => &mut self.second,
+        }
+    }
+
+    pub fn wheel(&self, kind: RollerKind) -> &RollerWheel {
+        match kind {
+            RollerKind::Hour => &self.hour,
+            RollerKind::Minute => &self.minute,
+            RollerKind::Second => &self.second,
+        }
+    }
+
+    /// Builds the typed [`PlayerAnswer`] ready to be dispatched to `clock-engine`.
+    pub fn build_answer(&self) -> PlayerAnswer {
+        let sec = self.show_second_hand.then_some(self.second.value());
+        match self.time_format {
+            TimeFormat::TwelveHour => PlayerAnswer::TwelveHour {
+                hour: self.hour.value(),
+                minute: self.minute.value(),
+                second: sec,
+                period: self.period,
+            },
+            TimeFormat::TwentyFourHour => PlayerAnswer::TwentyFourHour {
+                hour: self.hour.value(),
+                minute: self.minute.value(),
+                second: sec,
+            },
+        }
+    }
+}
+
+#[derive(Component)]
+struct QuestionHeading;
+
+#[derive(Component)]
+struct PanelSettingsButton;
+
+#[derive(Component)]
+struct PanelSettingsButtonLabel;
+
+#[derive(Component)]
+struct RollerColumn(RollerKind);
+
+#[derive(Component)]
+struct RollerHeaderText(RollerKind);
+
+#[derive(Component)]
+struct RollerStepButton {
+    kind: RollerKind,
+    delta: i32,
+}
+
+#[derive(Component)]
+struct RollerDrumViewport(RollerKind);
+
+#[derive(Component)]
+struct RollerSlotLabel {
+    kind: RollerKind,
+    slot_idx: usize,
+}
+
+#[derive(Component)]
+struct SecondColonSeparator;
+
+#[derive(Component)]
+struct PeriodToggleContainer;
+
+#[derive(Component)]
+struct PeriodOptionButton(DayPeriod);
+
+#[derive(Component)]
+struct PeriodOptionLabel(DayPeriod);
+
+#[derive(Component)]
+struct FeedbackBannerRoot;
+
+#[derive(Component)]
+struct FeedbackBannerText;
+
+#[derive(Component)]
+struct SubmitAnswerButton;
+
+#[derive(Component)]
+struct SubmitAnswerButtonLabel;
+
+/// Plugin populating [`AnswerPanelContentSlot`] with volumetric 3D digital rollers,
+/// Day/Night switch, 24-hour input, feedback banners, and the primary Answer button.
+pub struct AnswerPanelUiPlugin;
+
+impl Plugin for AnswerPanelUiPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(PostStartup, spawn_answer_panel_ui)
+            .add_systems(
+                Update,
+                (
+                    sync_input_state_with_round_and_difficulty,
+                    tick_roller_animations,
+                    render_rollers_and_controls,
+                    render_feedback_and_submit_button,
+                )
+                    .chain(),
+            );
+    }
+}
+
+fn spawn_answer_panel_ui(
+    mut commands: Commands,
+    slot_q: Query<Entity, With<AnswerPanelContentSlot>>,
+    difficulty: Res<ActiveDifficulty>,
+    i18n: Res<LocalizationResource>,
+    icons: Res<UiIcons>,
+) {
+    commands.insert_resource(AnswerInputState::from_stage(&difficulty.stage));
+
+    let Ok(slot) = slot_q.single() else {
+        return;
+    };
+
+    let question = i18n.0.tr("question-what-time");
+    let settings_lbl = i18n.0.tr("settings-title");
+    let answer_lbl = i18n.0.tr("button-answer");
+    let day_lbl = i18n.0.period_label(DayPeriod::Day);
+    let night_lbl = i18n.0.period_label(DayPeriod::Night);
+
+    commands.entity(slot).with_children(|root| {
+        // 1. Top header row: friendly large question title + compact Settings button on the right.
+        root.spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(10.0),
+                padding: UiRect::top(Val::Px(4.0)),
+                ..default()
+            },
+        ))
+        .with_children(|hdr| {
+            hdr.spawn((
+                QuestionHeading,
+                Text::new(question),
+                ui_font(32.0),
+                TextColor(palette::INK_DARK),
+            ));
+
+            hdr.spawn((
+                Name::new("PanelSettingsButton"),
+                PanelSettingsButton,
+                Node {
+                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                    border: UiRect::all(Val::Px(2.0)),
+                    border_radius: BorderRadius::all(Val::Px(16.0)),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(6.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                BackgroundColor(palette::STEP_BTN_BG),
+                BorderColor::all(palette::CARD_BORDER),
+            ))
+            .observe(on_click_panel_settings)
+            .observe(on_hover_panel_settings)
+            .observe(on_out_panel_settings)
+            .with_children(|btn| {
+                btn.spawn((
+                    ImageNode::new(icons.gear.clone()),
+                    Node {
+                        width: Val::Px(24.0),
+                        height: Val::Px(24.0),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+                btn.spawn((
+                    PanelSettingsButtonLabel,
+                    Text::new(settings_lbl),
+                    ui_font(15.0),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+            });
+        });
+
+        // 2. Volumetric digital rollers row (Hour : Minute [: Second]).
+        root.spawn((
+            Name::new("RollersRow"),
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(8.0),
+                ..default()
+            },
+        ))
+        .with_children(|row| {
+            spawn_roller_column(row, RollerKind::Hour, &i18n.0.tr("roller-hours"));
+
+            row.spawn((
+                Text::new(":"),
+                ui_font(38.0),
+                TextColor(palette::INK_DARK),
+                Node {
+                    margin: UiRect::top(Val::Px(32.0)),
+                    ..default()
+                },
+            ));
+
+            spawn_roller_column(row, RollerKind::Minute, &i18n.0.tr("roller-minutes"));
+
+            row.spawn((
+                SecondColonSeparator,
+                Text::new(":"),
+                ui_font(38.0),
+                TextColor(palette::INK_DARK),
+                Node {
+                    margin: UiRect::top(Val::Px(32.0)),
+                    display: Display::None,
+                    ..default()
+                },
+            ));
+
+            spawn_roller_column(row, RollerKind::Second, &i18n.0.tr("roller-seconds"));
+        });
+
+        // 3. Stylized Day / Night switch (12-hour format ONLY; hidden in 24-hour format).
+        root.spawn((
+            Name::new("PeriodToggleContainer"),
+            PeriodToggleContainer,
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Stretch,
+                column_gap: Val::Px(12.0),
+                ..default()
+            },
+        ))
+        .with_children(|toggle| {
+            spawn_period_button(toggle, DayPeriod::Day, &day_lbl, icons.sun.clone());
+            spawn_period_button(toggle, DayPeriod::Night, &night_lbl, icons.moon.clone());
+        });
+
+        // 4. Contextual feedback banner (Celebration or Clear Right-Answer Demonstration).
+        root.spawn((
+            Name::new("FeedbackBannerRoot"),
+            FeedbackBannerRoot,
+            Node {
+                width: Val::Percent(100.0),
+                min_height: Val::Px(64.0),
+                padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)),
+                border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                display: Display::None,
+                ..default()
+            },
+            BackgroundColor(palette::SUCCESS_BG),
+            BorderColor::all(palette::SUCCESS_BORDER),
+        ))
+        .with_children(|banner| {
+            banner.spawn((
+                FeedbackBannerText,
+                Text::new(""),
+                ui_font(22.0),
+                TextColor(palette::INK_DARK),
+            ));
+        });
+
+        // 5. Large, visually inviting "Answer" button.
+        root.spawn((
+            Name::new("SubmitAnswerButton"),
+            SubmitAnswerButton,
+            Node {
+                width: Val::Percent(100.0),
+                min_height: Val::Px(68.0),
+                padding: UiRect::axes(Val::Px(24.0), Val::Px(16.0)),
+                border: UiRect::bottom(Val::Px(5.0)),
+                border_radius: BorderRadius::all(Val::Px(20.0)),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(palette::ANSWER_BTN_BG),
+            BorderColor::all(Color::srgb(0.11, 0.45, 0.25)),
+        ))
+        .observe(on_click_submit_answer)
+        .observe(on_hover_submit_answer)
+        .observe(on_out_submit_answer)
+        .with_children(|btn| {
+            btn.spawn((
+                SubmitAnswerButtonLabel,
+                Text::new(answer_lbl),
+                ui_font(28.0),
+                TextColor(Color::WHITE),
+            ));
+        });
+    });
+}
+
+fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, label: &str) {
+    let initial_display = if kind == RollerKind::Second {
+        Display::None
+    } else {
+        Display::Flex
+    };
+
+    parent
+        .spawn((
+            Name::new(format!("RollerColumn_{kind:?}")),
+            RollerColumn(kind),
+            Node {
+                flex_grow: 1.0,
+                min_width: Val::Px(104.0),
+                max_width: Val::Px(146.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Stretch,
+                row_gap: Val::Px(6.0),
+                display: initial_display,
+                ..default()
+            },
+        ))
+        .observe(on_scroll_roller)
+        .with_children(|col| {
+            // Column unit label (Hours / Minutes / Seconds) — 1.5x larger & heavy bold.
+            col.spawn((
+                Node {
+                    justify_content: JustifyContent::Center,
+                    padding: UiRect::bottom(Val::Px(2.0)),
+                    ..default()
+                },
+            ))
+            .with_children(|hdr| {
+                hdr.spawn((
+                    RollerHeaderText(kind),
+                    Text::new(label),
+                    ui_font_bold(24.0),
+                    TextColor(palette::INK_DARK),
+                ));
+            });
+
+            // Large "+" step button above roller.
+            col.spawn((
+                RollerStepButton { kind, delta: 1 },
+                Node {
+                    height: Val::Px(46.0),
+                    border: UiRect::all(Val::Px(2.0)),
+                    border_radius: BorderRadius::all(Val::Px(14.0)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(palette::STEP_BTN_BG),
+                BorderColor::all(palette::CARD_BORDER),
+            ))
+            .observe(on_click_step_button)
+            .observe(on_hover_step_button)
+            .observe(on_out_step_button)
+            .with_children(|btn| {
+                btn.spawn((
+                    Text::new("+"),
+                    ui_font(30.0),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+            });
+
+            // 3D Volumetric cylindrical drum housing (supports wheel/trackpad scroll + drag-and-snap).
+            col.spawn((
+                Name::new(format!("RollerDrum_{kind:?}")),
+                RollerDrumViewport(kind),
+                Node {
+                    height: Val::Px(DRUM_HEIGHT_PX),
+                    border: UiRect::all(Val::Px(3.0)),
+                    border_radius: BorderRadius::all(Val::Px(18.0)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                BackgroundColor(palette::DRUM_BG),
+                BorderColor::all(palette::CARD_BORDER),
+            ))
+            .observe(on_drag_start_roller)
+            .observe(on_drag_roller)
+            .observe(on_drag_end_roller)
+            .with_children(|drum| {
+                // Highlighted center selection band (clearly frames the chosen number).
+                drum.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(4.0),
+                        right: Val::Px(4.0),
+                        height: Val::Px(54.0),
+                        border: UiRect::vertical(Val::Px(2.5)),
+                        border_radius: BorderRadius::all(Val::Px(12.0)),
+                        ..default()
+                    },
+                    BackgroundColor(palette::DRUM_WINDOW),
+                    BorderColor::all(palette::DRUM_WINDOW_BORDER),
+                    Pickable::IGNORE,
+                ));
+
+                // 5 visible cylindrical slots projected smoothly via UiTransform.
+                for slot_idx in 0..5 {
+                    drum.spawn((
+                        RollerSlotLabel { kind, slot_idx },
+                        Node {
+                            position_type: PositionType::Absolute,
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        UiTransform::IDENTITY,
+                        Pickable::IGNORE,
+                        Text::new("00"),
+                        ui_font(40.0),
+                        TextColor(palette::INK_DARK),
+                    ));
+                }
+
+                // Top & bottom subtle cylinder-depth shadow caps for realistic 3D curvature.
+                drum.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        top: Val::Px(0.0),
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        height: Val::Px(26.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.18, 0.16, 0.14, 0.14)),
+                    Pickable::IGNORE,
+                ));
+                drum.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        bottom: Val::Px(0.0),
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        height: Val::Px(26.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.18, 0.16, 0.14, 0.14)),
+                    Pickable::IGNORE,
+                ));
+            });
+
+            // Large "−" step button below roller.
+            col.spawn((
+                RollerStepButton { kind, delta: -1 },
+                Node {
+                    height: Val::Px(46.0),
+                    border: UiRect::all(Val::Px(2.0)),
+                    border_radius: BorderRadius::all(Val::Px(14.0)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(palette::STEP_BTN_BG),
+                BorderColor::all(palette::CARD_BORDER),
+            ))
+            .observe(on_click_step_button)
+            .observe(on_hover_step_button)
+            .observe(on_out_step_button)
+            .with_children(|btn| {
+                btn.spawn((
+                    Text::new("−"),
+                    ui_font(30.0),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+            });
+        });
+}
+
+fn spawn_period_button(
+    parent: &mut ChildSpawnerCommands,
+    period: DayPeriod,
+    label: &str,
+    icon: Handle<Image>,
+) {
+    parent
+        .spawn((
+            PeriodOptionButton(period),
+            Node {
+                flex_grow: 1.0,
+                flex_basis: Val::Px(0.0),
+                padding: UiRect::axes(Val::Px(10.0), Val::Px(12.0)),
+                border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(18.0)),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(8.0),
+                ..default()
+            },
+            BackgroundColor(palette::PERIOD_INACTIVE_BG),
+            BorderColor::all(palette::CARD_BORDER),
+        ))
+        .observe(on_click_period_button)
+        .with_children(|btn| {
+            btn.spawn((
+                ImageNode::new(icon),
+                Node {
+                    width: Val::Px(32.0),
+                    height: Val::Px(32.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
+            btn.spawn((
+                PeriodOptionLabel(period),
+                Text::new(label),
+                ui_font(18.0),
+                TextLayout::justify(Justify::Center),
+                TextColor(palette::INK_DARK),
+                Pickable::IGNORE,
+            ));
+        });
+}
+
+// ---------------------------------------------------------------------------
+// Pointer Observers (Settings, Buttons, Wheel/Touchpad Scroll, Drag & Snap)
+// ---------------------------------------------------------------------------
+
+fn on_click_panel_settings(
+    _trigger: On<PointerClick>,
+    mut screen: ResMut<UiScreenState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    audio.write(AudioCueMessage(AudioCue::ButtonClick));
+    screen.open_modal(ActiveModal::Settings);
+}
+
+fn on_hover_panel_settings(
+    _trigger: On<PointerOver>,
+    mut bg_q: Query<&mut BackgroundColor, With<PanelSettingsButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::STEP_BTN_HOVER;
+    }
+}
+
+fn on_out_panel_settings(
+    _trigger: On<PointerOut>,
+    mut bg_q: Query<&mut BackgroundColor, With<PanelSettingsButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::STEP_BTN_BG;
+    }
+}
+
+fn on_click_step_button(
+    trigger: On<PointerClick>,
+    loop_state: Res<GameLoopState>,
+    btn_q: Query<&RollerStepButton>,
+    mut input: ResMut<AnswerInputState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    if let Ok(btn) = btn_q.get(trigger.entity)
+        && input.wheel_mut(btn.kind).step_by(btn.delta)
+    {
+        audio.write(AudioCueMessage(AudioCue::RollerStep));
+    }
+}
+
+fn on_hover_step_button(
+    trigger: On<PointerOver>,
+    mut bg_q: Query<&mut BackgroundColor, With<RollerStepButton>>,
+) {
+    if let Ok(mut bg) = bg_q.get_mut(trigger.entity) {
+        bg.0 = palette::STEP_BTN_HOVER;
+    }
+}
+
+fn on_out_step_button(
+    trigger: On<PointerOut>,
+    mut bg_q: Query<&mut BackgroundColor, With<RollerStepButton>>,
+) {
+    if let Ok(mut bg) = bg_q.get_mut(trigger.entity) {
+        bg.0 = palette::STEP_BTN_BG;
+    }
+}
+
+fn on_scroll_roller(
+    mut trigger: On<PointerScroll>,
+    loop_state: Res<GameLoopState>,
+    col_q: Query<&RollerColumn>,
+    mut input: ResMut<AnswerInputState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    let Ok(col) = col_q.get(trigger.entity) else {
+        return;
+    };
+    trigger.propagate(false);
+    let is_pixel = matches!(trigger.unit, MouseScrollUnit::Pixel);
+    let steps = input.wheel_mut(col.0).apply_scroll(trigger.y, is_pixel);
+    if steps != 0 {
+        audio.write(AudioCueMessage(AudioCue::RollerStep));
+    }
+}
+
+fn on_drag_start_roller(
+    trigger: On<PointerDragStart>,
+    loop_state: Res<GameLoopState>,
+    drum_q: Query<&RollerDrumViewport>,
+    mut input: ResMut<AnswerInputState>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    if let Ok(drum) = drum_q.get(trigger.entity) {
+        input.wheel_mut(drum.0).begin_drag();
+    }
+}
+
+fn on_drag_roller(
+    trigger: On<PointerDrag>,
+    loop_state: Res<GameLoopState>,
+    drum_q: Query<&RollerDrumViewport>,
+    mut input: ResMut<AnswerInputState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    if let Ok(drum) = drum_q.get(trigger.entity)
+        && input.wheel_mut(drum.0).drag_delta_y(trigger.delta.y)
+    {
+        audio.write(AudioCueMessage(AudioCue::RollerStep));
+    }
+}
+
+fn on_drag_end_roller(
+    trigger: On<PointerDragEnd>,
+    drum_q: Query<&RollerDrumViewport>,
+    mut input: ResMut<AnswerInputState>,
+) {
+    if let Ok(drum) = drum_q.get(trigger.entity) {
+        input.wheel_mut(drum.0).end_drag();
+    }
+}
+
+fn on_click_period_button(
+    trigger: On<PointerClick>,
+    loop_state: Res<GameLoopState>,
+    btn_q: Query<&PeriodOptionButton>,
+    mut input: ResMut<AnswerInputState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    if let Ok(btn) = btn_q.get(trigger.entity)
+        && input.period != btn.0
+    {
+        input.period = btn.0;
+        audio.write(AudioCueMessage(AudioCue::PeriodToggle));
+    }
+}
+
+fn on_click_submit_answer(
+    _trigger: On<PointerClick>,
+    loop_state: Res<GameLoopState>,
+    input: Res<AnswerInputState>,
+    mut submit: MessageWriter<SubmitAnswerRequest>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+        return;
+    }
+    audio.write(AudioCueMessage(AudioCue::ButtonClick));
+    submit.write(SubmitAnswerRequest(input.build_answer()));
+}
+
+fn on_hover_submit_answer(
+    _trigger: On<PointerOver>,
+    loop_state: Res<GameLoopState>,
+    mut btn_q: Query<&mut BackgroundColor, With<SubmitAnswerButton>>,
+) {
+    if loop_state.phase == GameLoopPhase::AwaitingAnswer
+        && let Ok(mut bg) = btn_q.single_mut()
+    {
+        bg.0 = palette::ANSWER_BTN_HOVER;
+    }
+}
+
+fn on_out_submit_answer(
+    _trigger: On<PointerOut>,
+    loop_state: Res<GameLoopState>,
+    mut btn_q: Query<&mut BackgroundColor, With<SubmitAnswerButton>>,
+) {
+    if loop_state.phase == GameLoopPhase::AwaitingAnswer
+        && let Ok(mut bg) = btn_q.single_mut()
+    {
+        bg.0 = palette::ANSWER_BTN_BG;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Frame Synchronization Systems
+// ---------------------------------------------------------------------------
+
+fn sync_input_state_with_round_and_difficulty(
+    difficulty: Res<ActiveDifficulty>,
+    loop_state: Res<GameLoopState>,
+    mut input: ResMut<AnswerInputState>,
+) {
+    input.sync_to_stage(&difficulty.stage);
+
+    // Reset roller values cleanly when a new round enters PanelSlidingIn.
+    if loop_state.phase == GameLoopPhase::PanelSlidingIn
+        && input.last_synced_round != loop_state.round_number
+    {
+        input.last_synced_round = loop_state.round_number;
+        input.reset_for_new_round();
+    }
+}
+
+fn tick_roller_animations(time: Res<Time>, mut input: ResMut<AnswerInputState>) {
+    let dt = time.delta_secs();
+    input.hour.tick_animation(dt);
+    input.minute.tick_animation(dt);
+    input.second.tick_animation(dt);
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn render_rollers_and_controls(
+    input: Res<AnswerInputState>,
+    difficulty: Res<ActiveDifficulty>,
+    theme: Res<ClockTheme>,
+    i18n: Res<LocalizationResource>,
+    mut question_q: Query<
+        &mut Text,
+        (
+            With<QuestionHeading>,
+            Without<PanelSettingsButtonLabel>,
+            Without<RollerHeaderText>,
+            Without<RollerSlotLabel>,
+            Without<PeriodOptionLabel>,
+            Without<SubmitAnswerButtonLabel>,
+        ),
+    >,
+    mut settings_lbl_q: Query<
+        &mut Text,
+        (
+            With<PanelSettingsButtonLabel>,
+            Without<QuestionHeading>,
+            Without<RollerHeaderText>,
+            Without<RollerSlotLabel>,
+            Without<PeriodOptionLabel>,
+            Without<SubmitAnswerButtonLabel>,
+        ),
+    >,
+    mut col_q: Query<(&RollerColumn, &mut Node), (Without<SecondColonSeparator>, Without<PeriodToggleContainer>)>,
+    mut sep_q: Query<&mut Node, (With<SecondColonSeparator>, Without<RollerColumn>, Without<PeriodToggleContainer>)>,
+    mut header_q: Query<
+        (&RollerHeaderText, &mut Text, &mut TextColor),
+        (
+            Without<QuestionHeading>,
+            Without<PanelSettingsButtonLabel>,
+            Without<RollerSlotLabel>,
+            Without<PeriodOptionLabel>,
+            Without<SubmitAnswerButtonLabel>,
+        ),
+    >,
+    mut drum_border_q: Query<(&RollerDrumViewport, &mut BorderColor)>,
+    mut slot_q: Query<
+        (&RollerSlotLabel, &mut Text, &mut TextColor, &mut UiTransform),
+        (
+            Without<QuestionHeading>,
+            Without<PanelSettingsButtonLabel>,
+            Without<RollerHeaderText>,
+            Without<PeriodOptionLabel>,
+            Without<SubmitAnswerButtonLabel>,
+        ),
+    >,
+    mut period_container_q: Query<&mut Node, (With<PeriodToggleContainer>, Without<RollerColumn>, Without<SecondColonSeparator>)>,
+    mut period_btn_q: Query<(&PeriodOptionButton, &mut BackgroundColor, &mut BorderColor), Without<RollerDrumViewport>>,
+    mut period_lbl_q: Query<
+        (&PeriodOptionLabel, &mut Text, &mut TextColor),
+        (
+            Without<QuestionHeading>,
+            Without<PanelSettingsButtonLabel>,
+            Without<RollerHeaderText>,
+            Without<RollerSlotLabel>,
+            Without<SubmitAnswerButtonLabel>,
+        ),
+    >,
+) {
+    // Keep localized texts fresh whenever the user changes language.
+    if let Ok(mut q_text) = question_q.single_mut() {
+        let translated = i18n.0.tr("question-what-time");
+        if q_text.0 != translated {
+            q_text.0 = translated;
+        }
+    }
+    if let Ok(mut s_text) = settings_lbl_q.single_mut() {
+        let translated = i18n.0.tr("settings-title");
+        if s_text.0 != translated {
+            s_text.0 = translated;
+        }
+    }
+
+    let show_sec = input.show_second_hand;
+    for (col, mut node) in &mut col_q {
+        if col.0 == RollerKind::Second {
+            node.display = if show_sec { Display::Flex } else { Display::None };
+        }
+    }
+    if let Ok(mut sep_node) = sep_q.single_mut() {
+        sep_node.display = if show_sec { Display::Flex } else { Display::None };
+    }
+
+    let color_coded = difficulty.stage.visual_hints.color_coded_hands;
+    let accent_for = |kind: RollerKind| -> Color {
+        if !color_coded {
+            return palette::CARD_BORDER;
+        }
+        match kind {
+            RollerKind::Hour => theme.hour_hand_hint_color,
+            RollerKind::Minute => theme.minute_hand_hint_color,
+            RollerKind::Second => theme.second_hand_hint_color,
+        }
+    };
+
+    for (hdr, mut text, mut color) in &mut header_q {
+        let key = match hdr.0 {
+            RollerKind::Hour => "roller-hours",
+            RollerKind::Minute => "roller-minutes",
+            RollerKind::Second => "roller-seconds",
+        };
+        let label = i18n.0.tr(key);
+        if text.0 != label {
+            text.0 = label;
+        }
+        color.0 = if color_coded {
+            accent_for(hdr.0)
+        } else {
+            palette::INK_DARK
+        };
+    }
+
+    for (drum, mut border) in &mut drum_border_q {
+        *border = BorderColor::all(accent_for(drum.0));
+    }
+
+    // Project all 3 volumetric drums onto their 5 visible UI slots.
+    let hour_slots = input.hour.visible_slots(DRUM_RADIUS_PX);
+    let min_slots = input.minute.visible_slots(DRUM_RADIUS_PX);
+    let sec_slots = input.second.visible_slots(DRUM_RADIUS_PX);
+    let pad_hour = input.time_format == TimeFormat::TwentyFourHour;
+
+    for (slot_meta, mut text, mut color, mut ui_tr) in &mut slot_q {
+        let proj = match slot_meta.kind {
+            RollerKind::Hour => hour_slots[slot_meta.slot_idx],
+            RollerKind::Minute => min_slots[slot_meta.slot_idx],
+            RollerKind::Second => sec_slots[slot_meta.slot_idx],
+        };
+        let pad = match slot_meta.kind {
+            RollerKind::Hour => pad_hour,
+            RollerKind::Minute | RollerKind::Second => true,
+        };
+        let formatted = RollerWheel::format_value(proj.value, pad);
+        if text.0 != formatted {
+            text.0 = formatted;
+        }
+        ui_tr.translation = Val2::px(0.0, proj.y_offset_px);
+        ui_tr.scale = Vec2::new(proj.scale_x, proj.scale_y);
+
+        let base = if proj.is_selected {
+            palette::INK_DARK
+        } else {
+            palette::INK_MUTED
+        };
+        let srgba = base.to_srgba();
+        color.0 = Color::srgba(srgba.red, srgba.green, srgba.blue, proj.alpha);
+    }
+
+    // Show Day/Night toggle strictly in 12-hour format; hide in 24-hour format.
+    if let Ok(mut toggle_node) = period_container_q.single_mut() {
+        toggle_node.display = match input.time_format {
+            TimeFormat::TwelveHour => Display::Flex,
+            TimeFormat::TwentyFourHour => Display::None,
+        };
+    }
+
+    for (btn, mut bg, mut border) in &mut period_btn_q {
+        let selected = input.period == btn.0;
+        match (btn.0, selected) {
+            (DayPeriod::Day, true) => {
+                bg.0 = palette::DAY_ACTIVE_BG;
+                *border = BorderColor::all(palette::DAY_ACTIVE_BORDER);
+            }
+            (DayPeriod::Night, true) => {
+                bg.0 = palette::NIGHT_ACTIVE_BG;
+                *border = BorderColor::all(palette::NIGHT_ACTIVE_BORDER);
+            }
+            (_, false) => {
+                bg.0 = palette::PERIOD_INACTIVE_BG;
+                *border = BorderColor::all(palette::CARD_BORDER);
+            }
+        }
+    }
+
+    for (lbl, mut text, mut color) in &mut period_lbl_q {
+        let translated = i18n.0.period_label(lbl.0);
+        if text.0 != translated {
+            text.0 = translated;
+        }
+        let selected = input.period == lbl.0;
+        color.0 = match (lbl.0, selected) {
+            (DayPeriod::Night, true) => Color::WHITE,
+            _ => palette::INK_DARK,
+        };
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn render_feedback_and_submit_button(
+    loop_state: Res<GameLoopState>,
+    clock: Res<GameClockState>,
+    difficulty: Res<ActiveDifficulty>,
+    config: Res<GameConfigResource>,
+    i18n: Res<LocalizationResource>,
+    mut banner_q: Query<(&mut Node, &mut BackgroundColor, &mut BorderColor), With<FeedbackBannerRoot>>,
+    mut banner_text_q: Query<&mut Text, (With<FeedbackBannerText>, Without<SubmitAnswerButtonLabel>)>,
+    mut submit_btn_q: Query<&mut BackgroundColor, (With<SubmitAnswerButton>, Without<FeedbackBannerRoot>)>,
+    mut submit_lbl_q: Query<&mut Text, (With<SubmitAnswerButtonLabel>, Without<FeedbackBannerText>)>,
+) {
+    if let Ok(mut lbl) = submit_lbl_q.single_mut() {
+        let translated = i18n.0.tr("button-answer");
+        if lbl.0 != translated {
+            lbl.0 = translated;
+        }
+    }
+
+    if let Ok(mut bg) = submit_btn_q.single_mut() {
+        if loop_state.phase != GameLoopPhase::AwaitingAnswer {
+            bg.0 = palette::ANSWER_BTN_DISABLED;
+        } else if bg.0 == palette::ANSWER_BTN_DISABLED {
+            bg.0 = palette::ANSWER_BTN_BG;
+        }
+    }
+
+    let Ok((mut node, mut bg, mut border)) = banner_q.single_mut() else {
+        return;
+    };
+    let Ok(mut text) = banner_text_q.single_mut() else {
+        return;
+    };
+
+    match loop_state.phase {
+        GameLoopPhase::Celebrating => {
+            node.display = Display::Flex;
+            bg.0 = palette::SUCCESS_BG;
+            *border = BorderColor::all(palette::SUCCESS_BORDER);
+            let mut msg = i18n.0.tr("feedback-correct");
+            if let Some(DifficultyTransition::Promoted { to, .. }) = loop_state.last_transition {
+                let stage_num = (to + 1).to_string();
+                let up = i18n.0.tr_param("feedback-level-up", "stage", &stage_num);
+                msg = format!("{msg}  {up}");
+            }
+            text.0 = msg;
+        }
+        GameLoopPhase::ShowingCorrection => {
+            node.display = Display::Flex;
+            bg.0 = palette::CORRECTION_BG;
+            *border = BorderColor::all(palette::CORRECTION_BORDER);
+            let expected = loop_state
+                .last_evaluation
+                .map(|e| e.expected)
+                .unwrap_or(clock.target);
+            let fmt_time = i18n.0.format_time_display(
+                expected,
+                difficulty.stage.time_format,
+                difficulty.stage.show_second_hand,
+                &config.0.day_periods,
+            );
+            text.0 = i18n.0.tr_param("feedback-wrong", "time", &fmt_time);
+        }
+        _ => {
+            node.display = Display::None;
+        }
+    }
+}

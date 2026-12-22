@@ -1,0 +1,12 @@
+[package]
+name = "clock-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Bevy ECS runtime framework, scene plugin architecture, 60/40 viewport, curtain, and procedural clock"
+
+[dependencies]
+bevy.workspace = true
+clock-core.workspace = true
+rand.workspace = true

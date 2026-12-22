@@ -1,0 +1,16 @@
+[package]
+name = "clock-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Answer panel with 3D volumetric digital rollers, Day/Night toggle, and profile/stats/language screens"
+
+[dependencies]
+bevy.workspace = true
+clock-core.workspace = true
+clock-engine.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

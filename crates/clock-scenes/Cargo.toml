@@ -1,0 +1,12 @@
+[package]
+name = "clock-scenes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "13 themed scene plugins with Metal-safe WGSL diurnal shaders, procedural scenery, and particle systems"
+
+[dependencies]
+bevy.workspace = true
+clock-core.workspace = true
+clock-engine.workspace = true
