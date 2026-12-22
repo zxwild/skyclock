@@ -16,6 +16,8 @@ pub enum AudioCommand {
     SetSceneProfile(String),
     RegisterProfile(Box<SceneMusicProfile>),
     SetDaylightFactor(f32),
+    /// Signed dawn (+) and dusk (-) blend for arrangements that distinguish them.
+    SetTwilight(f32),
     SetVolumes(AudioConfig),
     SetMusicEnabled(bool),
 }
@@ -100,6 +102,7 @@ impl AudioSynthEngine {
             AudioCommand::RegisterProfile(profile) => {
                 self.registry.register(*profile);
             }
+            AudioCommand::SetTwilight(balance) => self.sequencer.set_twilight(balance),
             AudioCommand::SetDaylightFactor(factor) => {
                 self.daylight_factor = factor.clamp(0.0, 1.0);
             }

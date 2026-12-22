@@ -1,12 +1,10 @@
 mod animals;
-mod art;
 mod landscape;
 
 use std::f32::consts::{PI, TAU};
 
+use crate::art::Art;
 use crate::maya_shaders::*;
-use art::Art;
-use bevy::anti_alias::fxaa::Fxaa;
 use bevy::camera::visibility::RenderLayers;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
@@ -18,9 +16,7 @@ use clock_engine::resources::{
     GameClockState, SpawnSceneMessage,
 };
 use clock_engine::scene_plugin::{ActiveScene, ClockScenePlugin, SceneRoot};
-use clock_engine::viewport::{
-    Clock3dCamera, LayoutState, SCENE_2D_LAYER, Scene2dCamera, UiOverlayCamera, WORLD_HEIGHT,
-};
+use clock_engine::viewport::{LayoutState, SCENE_2D_LAYER, WORLD_HEIGHT};
 
 use crate::particles::{ParticleBurstMessage, ParticleShape};
 use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette, blend_phase_color};
@@ -92,6 +88,7 @@ impl ClockScenePlugin for MayaJungleScenePlugin {
     }
 
     fn build_scene(&self, app: &mut App) {
+        crate::sampling::install(app);
         app.init_resource::<Assets<MayaTempleMaterial>>()
             .init_resource::<Assets<MayaWaterMaterial>>()
             .init_resource::<Assets<MayaWaterfallMaterial>>()
@@ -104,10 +101,6 @@ impl ClockScenePlugin for MayaJungleScenePlugin {
             )
             .add_systems(
                 PostUpdate,
-                update_jungle_sampling.run_if(on_message::<SpawnSceneMessage>),
-            )
-            .add_systems(
-                PostUpdate,
                 emit_feedback
                     .run_if(in_jungle)
                     .before(crate::particles::ParticleSpawnSet),
@@ -117,56 +110,6 @@ impl ClockScenePlugin for MayaJungleScenePlugin {
 
 fn in_jungle(active: Res<ActiveScene>) -> bool {
     active.current.as_str() == MAYA_JUNGLE_SCENE_ID
-}
-
-#[derive(Component)]
-struct JungleSampling {
-    previous: Msaa,
-    added_fxaa: bool,
-}
-
-type GameCamera = Or<(
-    With<Scene2dCamera>,
-    With<Clock3dCamera>,
-    With<UiOverlayCamera>,
-)>;
-
-type CameraSampling<'a> = (
-    Entity,
-    &'a mut Msaa,
-    Has<Clock3dCamera>,
-    Has<Fxaa>,
-    Option<&'a JungleSampling>,
-);
-
-/// The three game cameras share the target and must agree on the sample count.
-/// Filter the composed scenery and dial once, before drawing the sharp UI.
-/// Restore the original settings under the curtain when leaving the jungle.
-fn update_jungle_sampling(
-    mut commands: Commands,
-    active: Res<ActiveScene>,
-    mut cameras: Query<CameraSampling, GameCamera>,
-) {
-    let jungle = in_jungle(active);
-    for (entity, mut msaa, dial, fxaa, saved) in &mut cameras {
-        if jungle && saved.is_none() {
-            let added_fxaa = dial && !fxaa;
-            commands.entity(entity).insert(JungleSampling {
-                previous: *msaa,
-                added_fxaa,
-            });
-            *msaa = Msaa::Off;
-            if added_fxaa {
-                commands.entity(entity).insert(Fxaa::default());
-            }
-        } else if !jungle && let Some(saved) = saved {
-            *msaa = saved.previous;
-            commands.entity(entity).remove::<JungleSampling>();
-            if saved.added_fxaa {
-                commands.entity(entity).remove::<Fxaa>();
-            }
-        }
-    }
 }
 
 #[derive(SystemParam)]

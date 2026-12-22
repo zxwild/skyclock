@@ -30,6 +30,9 @@ fn peak(samples: &[f32]) -> f32 {
 #[test]
 fn all_procedural_timbres_render_finite_bounded_audio() {
     let all_timbres = [
+        Timbre::Alphorn,
+        Timbre::Cowbell,
+        Timbre::MountainGuitar,
         Timbre::Marimba,
         Timbre::Ocarina,
         Timbre::SlitDrum,
@@ -1077,14 +1080,69 @@ fn maya_music_wraps_in_both_light_conditions_with_voice_headroom() {
         assert!(score.notes.iter().any(|n| n.role == role));
     }
 
+    check_loop_and_jingles("maya_jungle", score.duration_sec, &[(0., 0.), (1., 0.)]);
+}
+
+#[test]
+fn alpine_waltz_wraps_with_headroom_in_all_four_arrangements() {
+    let registry = MusicProfileRegistry::default();
+    let profile = registry.get("mountains");
+    let score = profile.rich_loop.as_ref().expect("Echoes of the Valley");
+    assert_eq!(score.duration_sec, 8. * 3. * 60. / profile.bpm);
+    assert!(
+        score
+            .notes
+            .iter()
+            .all(|n| (0.0..score.duration_sec).contains(&n.note.start_sec))
+    );
+    for timbre in [
+        Timbre::Alphorn,
+        Timbre::MountainGuitar,
+        Timbre::Cowbell,
+        Timbre::DesertFlute,
+        Timbre::Accordion,
+        Timbre::ChamberStrings,
+        Timbre::Waterfall,
+    ] {
+        assert!(score.notes.iter().any(|n| n.note.timbre == timbre));
+    }
+    check_loop_and_jingles(
+        "mountains",
+        score.duration_sec,
+        &[(0., 0.), (1., 0.), (0.5, 1.), (0.5, -1.)],
+    );
+}
+
+#[test]
+fn dawn_and_dusk_sound_different_at_the_same_daylight() {
+    let render = |twilight| {
+        let mut engine = AudioSynthEngine::new(22050., AudioConfig::default());
+        engine.apply_command(AudioCommand::SetSceneProfile("mountains".into()));
+        engine.apply_command(AudioCommand::SetDaylightFactor(0.5));
+        engine.apply_command(AudioCommand::SetTwilight(twilight));
+        let mut samples = vec![0.; 2 * 22050 * 4];
+        engine.render_interleaved_f32(&mut samples, 2);
+        samples
+    };
+    let base = render(0.);
+    let dawn = render(1.);
+    let dusk = render(-1.);
+    for (a, b) in [(&dawn, &dusk), (&dawn, &base), (&dusk, &base)] {
+        let diff = a.iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum::<f32>();
+        assert!((diff / a.len() as f32).sqrt() > 0.0005);
+    }
+}
+
+fn check_loop_and_jingles(id: &str, duration: f32, moods: &[(f32, f32)]) {
     const SR: usize = 22050;
-    for light in [0.0, 1.0] {
+    for &(light, twilight) in moods {
         let mut engine = AudioSynthEngine::new(SR as f32, AudioConfig::default());
-        engine.apply_command(AudioCommand::SetSceneProfile("maya_jungle".into()));
+        engine.apply_command(AudioCommand::SetSceneProfile(id.into()));
         engine.apply_command(AudioCommand::SetDaylightFactor(light));
+        engine.apply_command(AudioCommand::SetTwilight(twilight));
         let mut block = [0.0; 512];
         let mut high_water = 0;
-        let wrap = (score.duration_sec * SR as f32 / (0.9 + 0.1 * light)) as usize;
+        let wrap = (duration * SR as f32 / (0.9 + 0.1 * light)) as usize;
         let mut seam = Vec::new();
         for frame in (0..wrap + SR).step_by(block.len() / 2) {
             engine.render_interleaved_f32(&mut block, 2);
@@ -1097,7 +1155,12 @@ fn maya_music_wraps_in_both_light_conditions_with_voice_headroom() {
         // Each 50 ms window around the loop boundary must carry sound.
         let (windows, _) = seam.as_chunks::<{ SR / 10 }>();
         assert!(windows.iter().all(|s| rms(s) > 0.004));
-        assert!(high_water <= 20, "music used {high_water} voices");
+        // At dawn and dusk both day and night layers play alongside the twilight part.
+        let budget = if twilight == 0. { 20 } else { 24 };
+        assert!(
+            high_water <= budget,
+            "{id} used {high_water} voices at light={light}, twilight={twilight}"
+        );
         for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
             engine.apply_command(AudioCommand::PlayCue {
                 cue,

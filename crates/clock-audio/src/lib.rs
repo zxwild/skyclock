@@ -30,6 +30,7 @@ pub struct ProceduralAudioResource {
     pub backend: AudioOutputBackend,
     last_profile_id: String,
     last_daylight_sent: f32,
+    last_twilight_sent: f32,
     ambient_tick_timer: f32,
 }
 
@@ -39,6 +40,7 @@ impl ProceduralAudioResource {
             backend,
             last_profile_id: String::new(),
             last_daylight_sent: -1.0,
+            last_twilight_sent: 0.,
             ambient_tick_timer: 0.0,
         }
     }
@@ -150,6 +152,12 @@ fn sync_scene_music_and_diurnal_mood(
             .send(AudioCommand::SetSceneProfile(profile_id.to_string()));
     }
 
+    let weights = clock.diurnal.weights;
+    let twilight = weights.morning - weights.evening;
+    if (twilight - audio.last_twilight_sent).abs() >= 0.02 {
+        audio.last_twilight_sent = twilight;
+        audio.backend.send(AudioCommand::SetTwilight(twilight));
+    }
     let daylight = clock.diurnal.daylight_factor;
     if (daylight - audio.last_daylight_sent).abs() >= 0.02 {
         audio.last_daylight_sent = daylight;

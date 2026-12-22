@@ -206,7 +206,7 @@ fn all_thirteen_worlds_spawn_theme_hands_and_celebrate_cleanly() {
         (
             MOUNTAINS_SCENE_ID,
             mountains_clock_theme().bezel_color,
-            ClockHandStyle::Classic,
+            ClockHandStyle::Alpine,
         ),
         (
             NORTH_POLE_SCENE_ID,
@@ -385,7 +385,7 @@ fn every_new_question_closes_curtain_and_picks_a_random_different_world() {
 }
 
 #[test]
-fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
+fn jungle_and_mountains_reuse_geometry_and_restore_camera_sampling_after_switches() {
     use bevy::anti_alias::fxaa::Fxaa;
     use clock_engine::resources::ClockDialStyle;
     use clock_engine::viewport::{Clock3dCamera, Scene2dCamera, UiOverlayCamera};
@@ -408,10 +408,12 @@ fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
             }
         },
     );
-    let mut previous = None;
+    let mut previous = std::collections::HashMap::new();
     for id in [
         MAYA_JUNGLE_SCENE_ID,
+        MOUNTAINS_SCENE_ID,
         DESERT_SCENE_ID,
+        MOUNTAINS_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
@@ -429,16 +431,17 @@ fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
         let expected = match id {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
+            MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
             _ => ClockDialStyle::MayaJade,
         };
         assert_eq!(extras.dial_style, expected);
-        let jungle = id == MAYA_JUNGLE_SCENE_ID;
+        let filtered = matches!(id, MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID);
         let mut cameras =
             world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
         assert_eq!(cameras.iter(world).count(), 3);
         for (msaa, dial, fxaa) in cameras.iter(world) {
-            assert_eq!(*msaa, if jungle { Msaa::Off } else { Msaa::Sample4 });
-            assert_eq!(fxaa, jungle && dial);
+            assert_eq!(*msaa, if filtered { Msaa::Off } else { Msaa::Sample4 });
+            assert_eq!(fxaa, filtered && dial);
         }
         let temple_count = world
             .query::<&MeshMaterial2d<MayaTempleMaterial>>()
@@ -446,21 +449,24 @@ fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
             .count();
         if id != MAYA_JUNGLE_SCENE_ID {
             assert_eq!(temple_count, 0, "temple survived the scene change");
+        } else {
+            assert_eq!(temple_count, 1);
+            assert_eq!(world.resource::<Assets<MayaTempleMaterial>>().len(), 1);
+            assert_eq!(world.resource::<Assets<MayaWaterMaterial>>().len(), 1);
+            assert_eq!(world.resource::<Assets<MayaWaterfallMaterial>>().len(), 1);
+            assert_eq!(world.resource::<Assets<MayaMistMaterial>>().len(), 1);
+            assert_eq!(world.resource::<Assets<MayaFoliageMaterial>>().len(), 1);
+        }
+        if !filtered {
             continue;
         }
-        assert_eq!(temple_count, 1);
-        assert_eq!(world.resource::<Assets<MayaTempleMaterial>>().len(), 1);
-        assert_eq!(world.resource::<Assets<MayaWaterMaterial>>().len(), 1);
-        assert_eq!(world.resource::<Assets<MayaWaterfallMaterial>>().len(), 1);
-        assert_eq!(world.resource::<Assets<MayaMistMaterial>>().len(), 1);
-        assert_eq!(world.resource::<Assets<MayaFoliageMaterial>>().len(), 1);
         let ids = world
             .query_filtered::<&Mesh2d, (With<SceneRoot>, Without<SceneParticle>)>()
             .iter(world)
             .map(|m| m.0.id())
             .collect::<std::collections::HashSet<_>>();
         assert!(ids.len() <= 48);
-        if let Some(last) = previous.replace(ids.clone()) {
+        if let Some(last) = previous.insert(id, ids.clone()) {
             assert_eq!(ids, last);
         }
         let meshes = world.resource::<Assets<Mesh>>();
@@ -472,6 +478,63 @@ fn jungle_reuses_geometry_and_restores_the_jade_clock_after_switches() {
                 assert!(i < mesh.count_vertices());
             }
         }
-        assert!(vertices < 40_000, "static jungle geometry: {vertices}");
+        assert!(vertices < 40_000, "static {id} geometry: {vertices}");
     }
+}
+
+#[test]
+fn alpine_rim_fits_a_square_scene_at_maximum_answer_scale() {
+    use bevy::mesh::VertexAttributeValues;
+    use clock_engine::resources::GameConfigResource;
+    use clock_engine::viewport::{Clock3dCamera, LayoutState, WORLD_HEIGHT};
+
+    let mut app = build_all_worlds_app(MOUNTAINS_SCENE_ID);
+    if !app.is_plugin_added::<TransformPlugin>() {
+        app.add_plugins(TransformPlugin);
+    }
+    let world = app.world_mut();
+    let layout = &mut world.resource_mut::<GameConfigResource>().0.layout;
+    layout.answer_clock_scale_percent = 120;
+    layout.answer_panel_width_percent = 25;
+    world
+        .query::<&mut Window>()
+        .single_mut(world)
+        .unwrap()
+        .resolution
+        .set(800., 600.);
+    for _ in 0..45 {
+        app.update();
+    }
+    let world = app.world_mut();
+    let scene = world.resource::<LayoutState>().frame.scene_viewport;
+    assert_eq!((scene.width, scene.height), (600., 600.));
+    let eye_z = world
+        .query_filtered::<&Transform, With<Clock3dCamera>>()
+        .single(world)
+        .unwrap()
+        .translation
+        .z;
+    let mut outer_radius = 0.0_f32;
+    for (name, mesh, transform) in world
+        .query::<(&Name, &Mesh3d, &GlobalTransform)>()
+        .iter(world)
+    {
+        if !matches!(name.as_str(), "TurnedWalnut" | "AlpineBrass") {
+            continue;
+        }
+        let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
+        let Some(VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("missing rim vertices")
+        };
+        for point in points {
+            let p = transform.transform_point(Vec3::from(*point));
+            outer_radius = outer_radius.max(p.truncate().length() * eye_z / (eye_z - p.z));
+        }
+    }
+    assert!(
+        (WORLD_HEIGHT * 0.49..WORLD_HEIGHT * 0.5).contains(&outer_radius),
+        "projected radius {outer_radius}"
+    );
 }

@@ -1,5 +1,5 @@
 //! Articulated silhouettes. Parts are drawn relative to the joint they rotate around.
-use super::art::Art;
+use crate::art::Art;
 use bevy::prelude::*;
 
 fn eye(a: &mut Art, x: f32, y: f32, r: f32) {

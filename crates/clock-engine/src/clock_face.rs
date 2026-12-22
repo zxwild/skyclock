@@ -14,6 +14,7 @@ use crate::resources::{
 use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
+const ALPINE_RIM_RADIUS: f32 = 288.;
 const FACE_RADIUS: f32 = CLOCK_RADIUS * 0.89; // 249.2
 
 /// Top-level scale/position anchor for the procedural 3D clock (scaled by `ViewportLayoutPlugin`).
@@ -126,6 +127,7 @@ struct ClockHandStyleMeshes {
     nautical: HandStylePair,
     royal: HandStylePair,
     maya: HandStylePair,
+    alpine: HandStylePair,
     frost_crystal: HandStylePair,
 }
 
@@ -143,6 +145,7 @@ impl ClockHandStyleMeshes {
             ClockHandStyle::Nautical => &self.nautical,
             ClockHandStyle::Royal => &self.royal,
             ClockHandStyle::Maya => &self.maya,
+            ClockHandStyle::Alpine => &self.alpine,
             ClockHandStyle::FrostCrystal => &self.frost_crystal,
         }
     }
@@ -532,6 +535,21 @@ fn spawn_procedural_clock(
         3.2,
     ));
 
+    let (walnut, brass, flowers) = build_alpine_inlays();
+    let alpine_rim = meshes.add(walnut);
+    let alpine_brass = meshes.add(brass);
+    let edelweiss = meshes.add(flowers);
+    let walnut_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.51, 0.245, 0.117),
+        perceptual_roughness: 0.48,
+        ..default()
+    });
+    let enamel_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(1., 0.97, 0.82),
+        perceptual_roughness: 0.32,
+        ..default()
+    });
+    let alpine_counter = meshes.add(build_bezel_ring_mesh(4., 7.6, 2.8, 24));
     let jade_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.045, 0.37, 0.31),
         metallic: 0.18,
@@ -901,6 +919,26 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
+                for (name, mesh, material) in [
+                    ("TurnedWalnut", alpine_rim, walnut_mat),
+                    ("AlpineBrass", alpine_brass, brushed_gold_mat.clone()),
+                    ("Edelweiss", edelweiss, enamel_mat),
+                    (
+                        "AlpineRecess",
+                        recessed_shadow_mesh.clone(),
+                        recessed_shadow_mat.clone(),
+                    ),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::AlpineWalnut),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
                 // Each solid material uses a single mesh, including all twelve stepped motifs.
                 for (name, mesh, material, z) in [
                     ("MayaJadeMolding", maya_jade, jade_mat, 0.0),
@@ -1840,6 +1878,18 @@ fn spawn_procedural_clock(
                 ))
                 .with_children(|sec_hand| {
                     sec_hand.spawn((
+                        Name::new("AlpineCounterweight"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Alpine,
+                            requires_second_hand: true,
+                        },
+                        Mesh3d(alpine_counter),
+                        MeshMaterial3d(brushed_gold_mat.clone()),
+                        Transform::from_xyz(0., -FACE_RADIUS * 0.17, 2.),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                    sec_hand.spawn((
                         Name::new("MayaGoldCounterweight"),
                         HandStyleOrnament {
                             style: ClockHandStyle::Maya,
@@ -2423,6 +2473,7 @@ fn sync_clock_hands_and_hints(
 #[allow(clippy::type_complexity)]
 fn animate_clock_3d_spin_and_feedback(
     time: Res<Time>,
+    extras: Res<ClockVisualExtras>,
     clock: Res<GameClockState>,
     loop_state: Res<GameLoopState>,
     mut gimbal_q: Query<&mut Transform, (With<ClockDialGimbal>, Without<SpinGlintRing>)>,
@@ -2434,6 +2485,13 @@ fn animate_clock_3d_spin_and_feedback(
     let t = time.elapsed_secs();
     let intensity = clock.spin_speed_intensity;
 
+    // Size the entire dial by its outer rim, including the raised walnut inlay.
+    // This preserves the requested diameter even at 120% answer scale.
+    let rest_scale = if extras.dial_style == ClockDialStyle::AlpineWalnut {
+        Vec3::splat(CLOCK_RADIUS / ALPINE_RIM_RADIUS)
+    } else {
+        Vec3::ONE
+    };
     for mut gimbal in &mut gimbal_q {
         match loop_state.phase {
             GameLoopPhase::Spinning => {
@@ -2443,7 +2501,7 @@ fn animate_clock_3d_spin_and_feedback(
                 let roll = (t * 4.1).sin() * 0.06 * intensity;
                 gimbal.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
                 gimbal.translation = Vec3::new(0.0, 0.0, 28.0 * intensity);
-                gimbal.scale = Vec3::splat(1.0 + 0.035 * intensity);
+                gimbal.scale = rest_scale * (1.0 + 0.035 * intensity);
             }
             GameLoopPhase::Celebrating => {
                 // Joyful festive 3D bounce and gentle rock.
@@ -2451,7 +2509,7 @@ fn animate_clock_3d_spin_and_feedback(
                 let rock = (loop_state.phase_elapsed * 6.0).sin() * 0.14;
                 gimbal.rotation = Quat::from_euler(EulerRot::YXZ, rock, 0.06, rock * 0.25);
                 gimbal.translation = Vec3::new(0.0, bounce, 18.0);
-                gimbal.scale = Vec3::splat(1.03);
+                gimbal.scale = rest_scale * 1.03;
             }
             GameLoopPhase::ShowingCorrection => {
                 // Gentle compassionate tilt settling back to steady clear reading posture.
@@ -2459,13 +2517,13 @@ fn animate_clock_3d_spin_and_feedback(
                 let nod = (loop_state.phase_elapsed * 4.5).sin() * 0.09 * decay;
                 gimbal.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, -0.05 * decay, nod);
                 gimbal.translation = Vec3::ZERO;
-                gimbal.scale = Vec3::ONE;
+                gimbal.scale = rest_scale;
             }
             _ => {
                 // Smoothly settle back to perfectly flat front-facing presentation.
                 gimbal.rotation = gimbal.rotation.slerp(Quat::IDENTITY, 0.18);
                 gimbal.translation = gimbal.translation.lerp(Vec3::ZERO, 0.18);
-                gimbal.scale = gimbal.scale.lerp(Vec3::ONE, 0.18);
+                gimbal.scale = gimbal.scale.lerp(rest_scale, 0.18);
             }
         }
     }
@@ -3111,7 +3169,30 @@ fn build_all_hand_style_meshes(
         4.8,
     );
 
+    let alpine = make_pair(
+        meshes,
+        &[
+            (-25., 2.),
+            (-16., 8.),
+            (0., 6.),
+            (hl * 0.30, 7.),
+            (hl * 0.52, 13.),
+            (hl * 0.76, 9.),
+            (hl, 0.5),
+        ],
+        5.8,
+        &[
+            (-31., 0.5),
+            (-24., 5.5),
+            (0., 3.6),
+            (ml * 0.48, 4.1),
+            (ml * 0.72, 7.5),
+            (ml, 0.45),
+        ],
+        4.6,
+    );
     ClockHandStyleMeshes {
+        alpine,
         classic,
         desert,
         railway,
@@ -3333,4 +3414,61 @@ fn build_symmetric_hand_mesh(profile: &[(f32, f32)], depth: f32) -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_indices(Indices::U32(indices));
     mesh
+}
+
+/// Turned wood, a sawtooth skyline and twelve enamel flowers between the minute labels.
+/// Bake each material into one shared mesh instead of spawning individual petals.
+fn build_alpine_inlays() -> (Mesh, Mesh, Mesh) {
+    use std::f32::consts::TAU;
+    let mut wood = build_bezel_ring_mesh(274., ALPINE_RIM_RADIUS, 18., 96);
+    let mut brass = build_bezel_ring_mesh(236.5, 244., 16., 96).translated_by(Vec3::Z * 3.4);
+    let mut enamel = build_bezel_ring_mesh(237., 238.8, 1.6, 96).translated_by(Vec3::Z * 11.5);
+    let add = |target: &mut Mesh, part: Mesh, p: Vec3, q: Quat| {
+        target
+            .merge(&part.rotated_by(q).translated_by(p))
+            .expect("indexed relief");
+    };
+    for r in [275., 284.] {
+        add(
+            &mut brass,
+            build_bezel_ring_mesh(r, r + 2.3, 2., 96),
+            Vec3::Z * 9.,
+            Quat::IDENTITY,
+        );
+    }
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * TAU / 12.);
+        let center = rot * vec3(0., 259.5, 12.1);
+        let petal = build_symmetric_hand_mesh(&[(0., 0.8), (6., 2.1), (10., 0.2)], 1.6);
+        for j in 0..8 {
+            add(
+                &mut enamel,
+                petal.clone(),
+                center,
+                rot * Quat::from_rotation_z(j as f32 * TAU / 8.),
+            );
+        }
+        add(
+            &mut brass,
+            Sphere::new(3.3).mesh().uv(10, 6),
+            center + Vec3::Z * 1.,
+            rot,
+        );
+        for side in [-1., 1.] {
+            for k in 0..3 {
+                let y = 252. + 4.7 * k as f32;
+                let h = 7.7 - 1.8 * k as f32;
+                let chevron = build_symmetric_hand_mesh(&[(0., h), (6., 0.3)], 1.5);
+                add(&mut brass, chevron, rot * vec3(side * 20., y, 11.3), rot);
+            }
+            let slope = Mesh::from(Cuboid::new(13., 2., 2.4));
+            add(
+                &mut wood,
+                slope,
+                rot * vec3(side * 14., 267., 11.),
+                rot * Quat::from_rotation_z(side * 0.55),
+            );
+        }
+    }
+    (wood, brass, enamel)
 }

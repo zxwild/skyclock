@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 mod maya;
+mod mountains;
 
 use crate::dsp::midi_to_hz;
 use crate::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
@@ -79,6 +80,8 @@ pub enum LoopVoiceRole {
     Percussion,
     DayAmbience,
     NightAmbience,
+    Morning,
+    Evening,
 }
 
 /// Single sample-accurately timed note in a multi-instrument [`RichMusicLoop`].
@@ -208,6 +211,7 @@ pub struct MusicSequencer {
     step_timer_sec: f32,
     rich_loop_pos_sec: f32,
     rich_loop_cursor: usize,
+    twilight: f32,
     active_jingle: Vec<(ScheduledNote, bool)>,
     jingle_elapsed_sec: f32,
     jingle_total_sec: f32,
@@ -231,6 +235,7 @@ impl MusicSequencer {
             step_timer_sec: 0.0,
             rich_loop_pos_sec: 0.0,
             rich_loop_cursor: 0,
+            twilight: 0.,
             active_jingle: Vec::new(),
             jingle_elapsed_sec: 0.0,
             jingle_total_sec: 0.0,
@@ -249,6 +254,10 @@ impl MusicSequencer {
             self.rich_loop_pos_sec = 0.0;
             self.rich_loop_cursor = 0;
         }
+    }
+
+    pub fn set_twilight(&mut self, balance: f32) {
+        self.twilight = balance.clamp(-1., 1.);
     }
 
     pub fn active_profile_id(&self) -> &str {
@@ -390,6 +399,8 @@ impl MusicSequencer {
                     LoopVoiceRole::Percussion => 0.36 + 0.64 * daylight,
                     LoopVoiceRole::DayAmbience => daylight,
                     LoopVoiceRole::NightAmbience => 1.0 - daylight,
+                    LoopVoiceRole::Morning => self.twilight.max(0.),
+                    LoopVoiceRole::Evening => (-self.twilight).max(0.),
                 };
                 if role_scale <= 0.001 {
                     return;
@@ -1053,93 +1064,24 @@ pub fn beach_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// Alpine Mountains scene profile (C Major pastoral mountain melody: Flute + WarmPad).
+/// Echoes of the Valley, an eight-bar D major waltz.
 pub fn mountains_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "mountains".to_string(),
-        bpm: 96.0,
-        root_midi: 60, // C4
+        bpm: mountains::BPM,
+        root_midi: 62,
         scale: vec![0, 2, 4, 5, 7, 9, 11],
-        lead_timbre: Timbre::DesertFlute,
-        harmony_timbre: Timbre::WarmPad,
+        lead_timbre: Timbre::Alphorn,
+        harmony_timbre: Timbre::MountainGuitar,
         bass_timbre: Timbre::SoftBass,
-        // C | G | F | C
-        lead_steps: vec![
-            Some((0, 1.1)),
-            None,
-            Some((4, 1.1)),
-            Some((2, 0.9)),
-            Some((4, 1.2)),
-            None,
-            Some((6, 0.9)),
-            Some((4, 1.0)),
-            Some((5, 1.1)),
-            None,
-            Some((3, 0.9)),
-            Some((5, 0.9)),
-            Some((4, 1.0)),
-            Some((2, 0.8)),
-            Some((0, 1.8)),
-            None,
-        ],
-        lead_variation_steps: vec![
-            Some((4, 1.1)),
-            None,
-            Some((7, 1.2)),
-            Some((4, 0.9)),
-            Some((6, 1.1)),
-            None,
-            Some((4, 0.9)),
-            Some((1, 0.9)),
-            Some((3, 1.1)),
-            Some((5, 0.9)),
-            Some((7, 1.1)),
-            None,
-            Some((4, 1.0)),
-            Some((2, 0.8)),
-            Some((0, 1.8)),
-            None,
-        ],
+        lead_steps: vec![Some((0, 1.)), Some((2, 1.)), Some((4, 1.))],
+        lead_variation_steps: vec![Some((4, 1.)), Some((2, 1.)), Some((0, 1.))],
         chord_bars: vec![vec![0, 2, 4], vec![4, 6, 8], vec![3, 5, 7], vec![0, 2, 4]],
-        bass_steps: vec![
-            Some(0),
-            None,
-            None,
-            None,
-            Some(4),
-            None,
-            None,
-            None,
-            Some(3),
-            None,
-            None,
-            None,
-            Some(0),
-            None,
-            Some(4),
-            None,
-        ],
-        drum_steps: vec![
-            Some(0.14),
-            None,
-            None,
-            None,
-            Some(0.10),
-            None,
-            None,
-            None,
-            Some(0.14),
-            None,
-            None,
-            None,
-            Some(0.10),
-            None,
-            None,
-            None,
-        ],
-        rich_loop: None,
-        victory_march: build_victory_march(60, Timbre::CastleBrass, Timbre::DesertFlute),
-        sad_melody: build_sad_melody(60, Timbre::DesertFlute, Timbre::WarmPad),
+        bass_steps: vec![Some(0), None, None],
+        drum_steps: vec![None; 3],
+        rich_loop: Some(mountains::arrangement()),
+        victory_march: mountains::victory(),
+        sad_melody: mountains::try_again(),
     }
 }
 

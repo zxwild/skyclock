@@ -145,6 +145,8 @@ pub enum ClockHandStyle {
     FrostCrystal,
     /// Jade blade and quetzal feather with a gold second-hand counterweight.
     Maya,
+    /// Broad spruce hour hand and a slender blued-steel minute lance.
+    Alpine,
 }
 
 /// Optional bespoke 3D bezel/dial ornamentation style selectable per scene plugin.
@@ -172,6 +174,8 @@ pub enum ClockDialStyle {
     FrostCrystal,
     /// Stepped jade molding, gold fretwork and raised solar medallions.
     MayaJade,
+    /// Turned walnut with brass ridges and edelweiss inlays.
+    AlpineWalnut,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

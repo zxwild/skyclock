@@ -18,6 +18,12 @@ pub enum AudioBus {
 /// Rich procedural instrument & percussive timbres synthesized without any audio samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Timbre {
+    /// A wooden alphorn with a soft lip onset and a slowly opening bell.
+    Alphorn,
+    /// A plucked nylon string, with a faster decay on its upper partials.
+    MountainGuitar,
+    /// Distant, slightly inharmonic pasture bell.
+    Cowbell,
     /// Warm wooden marimba (fundamental + 4th harmonic wooden strike transient).
     Marimba,
     /// Round, nearly sinusoidal vessel flute with a gentle breath attack.
@@ -81,6 +87,24 @@ pub enum Timbre {
 impl Timbre {
     pub fn default_adsr(self) -> AdsrSpec {
         match self {
+            Self::Alphorn => AdsrSpec {
+                attack_sec: 0.095,
+                decay_sec: 0.2,
+                sustain_level: 0.82,
+                release_sec: 0.36,
+            },
+            Self::MountainGuitar => AdsrSpec {
+                attack_sec: 0.005,
+                decay_sec: 0.39,
+                sustain_level: 0.12,
+                release_sec: 0.22,
+            },
+            Self::Cowbell => AdsrSpec {
+                attack_sec: 0.004,
+                decay_sec: 0.28,
+                sustain_level: 0.065,
+                release_sec: 0.29,
+            },
             Self::Marimba => AdsrSpec {
                 attack_sec: 0.003,
                 decay_sec: 0.22,
@@ -356,6 +380,33 @@ impl Voice {
         let freq = self.start_freq_hz + (self.end_freq_hz - self.start_freq_hz) * t_norm;
 
         let raw = match self.timbre {
+            Timbre::Alphorn => {
+                let breath = (self.age_sec * 6.).min(1.);
+                let bend = 1. - 0.018 * (1. - breath).powi(2);
+                self.phase = (self.phase + TAU * freq * dt * bend).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                0.66 * s
+                    + breath
+                        * (0.29 * second
+                            + 0.16 * (2. * second * c - s)
+                            + 0.046 * second * (4. * c * c - 2.))
+            }
+            Timbre::MountainGuitar => {
+                self.phase = (self.phase + TAU * freq * dt).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let bright = (1. - self.age_sec * 3.).max(0.);
+                0.77 * s
+                    + 0.25 * s * c
+                    + bright * (0.16 * (4. * c * c - 1.) * s + 0.065 * (5. * self.phase).sin())
+            }
+            Timbre::Cowbell => {
+                self.phase = (self.phase + TAU * freq * dt).rem_euclid(TAU);
+                self.phase2 = (self.phase2 + TAU * freq * 1.487 * dt).rem_euclid(TAU);
+                0.52 * self.phase.sin()
+                    + 0.31 * self.phase2.sin()
+                    + 0.13 * (3. * self.phase).sin() * (1. - self.age_sec * 18.).max(0.)
+            }
             Timbre::Marimba => {
                 self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
                 self.mod_phase = (self.mod_phase + freq * 4.0 * dt * TAU).rem_euclid(TAU);

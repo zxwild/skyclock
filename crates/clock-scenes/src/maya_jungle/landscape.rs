@@ -1,4 +1,4 @@
-use super::art::Art;
+use crate::art::Art;
 use bevy::prelude::*;
 
 /// Distant stepped shrines peek through gaps in a series of scalloped ridges.

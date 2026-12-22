@@ -5,6 +5,7 @@
 
 pub mod aquarium;
 pub mod aquarium_shaders;
+mod art;
 pub mod beach;
 pub mod castle;
 pub mod castle_shaders;
@@ -21,6 +22,7 @@ pub mod north_pole;
 pub mod north_pole_shaders;
 pub mod particles;
 pub mod railway;
+mod sampling;
 pub mod sky_harbor;
 pub mod sky_harbor_shaders;
 pub mod sky_shader;
@@ -67,6 +69,7 @@ impl Plugin for ClockScenesCommonPlugin {
             DesertShadersPlugin,
             ForestShadersPlugin,
             MayaShadersPlugin,
+            mountains::AlpineShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

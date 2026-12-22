@@ -1,5 +1,5 @@
 //! Small indexed illustrations. All the shapes in one independently moving layer
-//! share a mesh. The painter only runs on the first visit to the jungle.
+//! share a mesh. The painter only runs on the first visit to each scene.
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
