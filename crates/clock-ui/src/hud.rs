@@ -29,11 +29,7 @@ impl Plugin for HudPlugin {
     }
 }
 
-fn spawn_top_hud(
-    mut commands: Commands,
-    icons: Res<UiIcons>,
-    i18n: Res<LocalizationResource>,
-) {
+fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<LocalizationResource>) {
     commands
         .spawn((
             Name::new("TopHudBar"),

@@ -79,10 +79,13 @@ fn spawn_base_sky_scene(
     let sky_upper_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.24, 0.56, 0.88)));
     let sky_horizon_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.62, 0.82, 0.96)));
     let sun_mat = materials.add(ColorMaterial::from_color(Color::srgb(1.0, 0.92, 0.42)));
-    let sun_halo_mat = materials.add(ColorMaterial::from_color(Color::srgba(1.0, 0.84, 0.34, 0.30)));
+    let sun_halo_mat = materials.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.84, 0.34, 0.30,
+    )));
     let moon_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.92, 0.95, 1.0)));
-    let moon_shadow_mat =
-        materials.add(ColorMaterial::from_color(Color::srgba(0.10, 0.14, 0.30, 0.92)));
+    let moon_shadow_mat = materials.add(ColorMaterial::from_color(Color::srgba(
+        0.10, 0.14, 0.30, 0.92,
+    )));
     let far_hill_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.26, 0.58, 0.42)));
     let near_hill_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.18, 0.46, 0.30)));
 
@@ -120,8 +123,9 @@ fn spawn_base_sky_scene(
                 let fy = ((i * 41 + 11) % 100) as f32 / 100.0;
                 let x = (fx - 0.5) * 1450.0;
                 let y = 40.0 + fy * 300.0;
-                let star_mat =
-                    materials.add(ColorMaterial::from_color(Color::srgba(1.0, 0.98, 0.88, 0.0)));
+                let star_mat = materials.add(ColorMaterial::from_color(Color::srgba(
+                    1.0, 0.98, 0.88, 0.0,
+                )));
                 root.spawn((
                     StarSprite {
                         phase: i as f32 * 0.73,
@@ -192,12 +196,45 @@ fn animate_base_sky_scene(
     horizon_q: Query<&MeshMaterial2d<ColorMaterial>, With<SkyHorizonBand>>,
     far_hill_q: Query<&MeshMaterial2d<ColorMaterial>, With<FarHill>>,
     near_hill_q: Query<&MeshMaterial2d<ColorMaterial>, With<NearHill>>,
-    mut sun_q: Query<(&mut Transform, &mut Visibility), (With<SunBody>, Without<SunHalo>, Without<MoonBody>, Without<MoonShadow>)>,
-    mut halo_q: Query<(&mut Transform, &mut Visibility), (With<SunHalo>, Without<SunBody>, Without<MoonBody>, Without<MoonShadow>)>,
-    mut moon_q: Query<(&mut Transform, &mut Visibility), (With<MoonBody>, Without<SunBody>, Without<SunHalo>, Without<MoonShadow>)>,
+    mut sun_q: Query<
+        (&mut Transform, &mut Visibility),
+        (
+            With<SunBody>,
+            Without<SunHalo>,
+            Without<MoonBody>,
+            Without<MoonShadow>,
+        ),
+    >,
+    mut halo_q: Query<
+        (&mut Transform, &mut Visibility),
+        (
+            With<SunHalo>,
+            Without<SunBody>,
+            Without<MoonBody>,
+            Without<MoonShadow>,
+        ),
+    >,
+    mut moon_q: Query<
+        (&mut Transform, &mut Visibility),
+        (
+            With<MoonBody>,
+            Without<SunBody>,
+            Without<SunHalo>,
+            Without<MoonShadow>,
+        ),
+    >,
     mut moon_shadow_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
-        (With<MoonShadow>, Without<SunBody>, Without<SunHalo>, Without<MoonBody>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
+        (
+            With<MoonShadow>,
+            Without<SunBody>,
+            Without<SunHalo>,
+            Without<MoonBody>,
+        ),
     >,
     stars_q: Query<(&StarSprite, &MeshMaterial2d<ColorMaterial>)>,
 ) {

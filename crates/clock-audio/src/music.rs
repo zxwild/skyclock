@@ -439,11 +439,12 @@ impl MusicSequencer {
 
         // Lead melody voice (shifts slightly softer at night).
         if let Some(&Some((deg, gate_beats))) = lead_pattern.get(step % lead_pattern.len().max(1)) {
-            let lead_timbre = if daylight_factor < 0.25 && profile.lead_timbre == Timbre::CastleBrass {
-                Timbre::LutePluck
-            } else {
-                profile.lead_timbre
-            };
+            let lead_timbre =
+                if daylight_factor < 0.25 && profile.lead_timbre == Timbre::CastleBrass {
+                    Timbre::LutePluck
+                } else {
+                    profile.lead_timbre
+                };
             let midi = profile.degree_to_midi(deg, 0);
             let pan = if step.is_multiple_of(2) { -0.14 } else { 0.14 };
             voices.trigger(NoteTrigger {
@@ -542,29 +543,77 @@ pub fn default_storybook_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // I (C E G) | IV (F A C) | V (G B D) | I (C E G)
         lead_steps: vec![
-            Some((0, 0.9)), None, Some((2, 0.9)), Some((4, 1.0)),
-            Some((5, 1.2)), None, Some((3, 0.9)), Some((5, 0.9)),
-            Some((4, 1.0)), None, Some((6, 0.9)), Some((4, 0.9)),
-            Some((2, 0.9)), None, Some((0, 1.8)), None,
+            Some((0, 0.9)),
+            None,
+            Some((2, 0.9)),
+            Some((4, 1.0)),
+            Some((5, 1.2)),
+            None,
+            Some((3, 0.9)),
+            Some((5, 0.9)),
+            Some((4, 1.0)),
+            None,
+            Some((6, 0.9)),
+            Some((4, 0.9)),
+            Some((2, 0.9)),
+            None,
+            Some((0, 1.8)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.9)), None, Some((7, 1.0)), Some((4, 0.9)),
-            Some((5, 1.1)), None, Some((7, 0.9)), Some((5, 0.9)),
-            Some((4, 1.0)), Some((2, 0.8)), Some((4, 0.9)), Some((6, 0.9)),
-            Some((7, 1.2)), None, Some((4, 1.6)), None,
+            Some((4, 0.9)),
+            None,
+            Some((7, 1.0)),
+            Some((4, 0.9)),
+            Some((5, 1.1)),
+            None,
+            Some((7, 0.9)),
+            Some((5, 0.9)),
+            Some((4, 1.0)),
+            Some((2, 0.8)),
+            Some((4, 0.9)),
+            Some((6, 0.9)),
+            Some((7, 1.2)),
+            None,
+            Some((4, 1.6)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.14), None, None, Some(0.07),
-            Some(0.12), None, Some(0.08), None,
-            Some(0.14), None, None, Some(0.07),
-            Some(0.12), None, Some(0.08), None,
+            Some(0.14),
+            None,
+            None,
+            Some(0.07),
+            Some(0.12),
+            None,
+            Some(0.08),
+            None,
+            Some(0.14),
+            None,
+            None,
+            Some(0.07),
+            Some(0.12),
+            None,
+            Some(0.08),
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(60, Timbre::Marimba, Timbre::Celesta),
@@ -585,29 +634,77 @@ pub fn desert_scene_profile() -> SceneMusicProfile {
         harmony_timbre: Timbre::OudPluck,
         bass_timbre: Timbre::SoftBass,
         lead_steps: vec![
-            Some((0, 1.1)), None, Some((2, 0.9)), Some((4, 1.1)),
-            Some((5, 1.2)), None, Some((4, 0.9)), Some((2, 0.9)),
-            Some((3, 1.0)), None, Some((4, 0.9)), Some((6, 1.0)),
-            Some((4, 0.9)), Some((2, 0.8)), Some((0, 1.8)), None,
+            Some((0, 1.1)),
+            None,
+            Some((2, 0.9)),
+            Some((4, 1.1)),
+            Some((5, 1.2)),
+            None,
+            Some((4, 0.9)),
+            Some((2, 0.9)),
+            Some((3, 1.0)),
+            None,
+            Some((4, 0.9)),
+            Some((6, 1.0)),
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 1.1)), None, Some((7, 1.1)), Some((6, 0.9)),
-            Some((5, 1.2)), None, Some((4, 0.9)), Some((5, 0.9)),
-            Some((6, 1.0)), None, Some((4, 0.9)), Some((3, 0.9)),
-            Some((2, 1.0)), None, Some((0, 1.8)), None,
+            Some((4, 1.1)),
+            None,
+            Some((7, 1.1)),
+            Some((6, 0.9)),
+            Some((5, 1.2)),
+            None,
+            Some((4, 0.9)),
+            Some((5, 0.9)),
+            Some((6, 1.0)),
+            None,
+            Some((4, 0.9)),
+            Some((3, 0.9)),
+            Some((2, 1.0)),
+            None,
+            Some((0, 1.8)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![1, 3, 5], vec![6, 8, 10], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, None, Some(4),
-            Some(1), None, None, Some(5),
-            Some(6), None, None, Some(3),
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            None,
+            Some(4),
+            Some(1),
+            None,
+            None,
+            Some(5),
+            Some(6),
+            None,
+            None,
+            Some(3),
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.18), None, Some(0.10), None,
-            Some(0.15), None, Some(0.12), None,
-            Some(0.18), None, Some(0.10), None,
-            Some(0.15), None, Some(0.12), None,
+            Some(0.18),
+            None,
+            Some(0.10),
+            None,
+            Some(0.15),
+            None,
+            Some(0.12),
+            None,
+            Some(0.18),
+            None,
+            Some(0.10),
+            None,
+            Some(0.15),
+            None,
+            Some(0.12),
+            None,
         ],
         rich_loop: Some(build_desert_rich_loop()),
         victory_march: build_desert_victory_march(),
@@ -627,29 +724,77 @@ pub fn castle_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // G | C | D | G
         lead_steps: vec![
-            Some((0, 0.9)), Some((2, 0.8)), Some((4, 1.1)), None,
-            Some((5, 0.9)), Some((4, 0.8)), Some((3, 1.1)), None,
-            Some((4, 0.9)), Some((6, 0.8)), Some((4, 0.9)), Some((2, 0.8)),
-            Some((0, 1.0)), Some((4, 0.8)), Some((0, 1.8)), None,
+            Some((0, 0.9)),
+            Some((2, 0.8)),
+            Some((4, 1.1)),
+            None,
+            Some((5, 0.9)),
+            Some((4, 0.8)),
+            Some((3, 1.1)),
+            None,
+            Some((4, 0.9)),
+            Some((6, 0.8)),
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((0, 1.0)),
+            Some((4, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.9)), None, Some((7, 1.1)), Some((4, 0.8)),
-            Some((5, 0.9)), Some((7, 0.8)), Some((5, 1.0)), None,
-            Some((4, 0.9)), Some((2, 0.8)), Some((1, 0.9)), Some((4, 0.8)),
-            Some((2, 0.9)), Some((1, 0.8)), Some((0, 1.8)), None,
+            Some((4, 0.9)),
+            None,
+            Some((7, 1.1)),
+            Some((4, 0.8)),
+            Some((5, 0.9)),
+            Some((7, 0.8)),
+            Some((5, 1.0)),
+            None,
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((1, 0.9)),
+            Some((4, 0.8)),
+            Some((2, 0.9)),
+            Some((1, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.16), None, None, None,
-            Some(0.14), None, Some(0.08), None,
-            Some(0.16), None, Some(0.10), None,
-            Some(0.14), None, Some(0.08), None,
+            Some(0.16),
+            None,
+            None,
+            None,
+            Some(0.14),
+            None,
+            Some(0.08),
+            None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
+            Some(0.14),
+            None,
+            Some(0.08),
+            None,
         ],
         rich_loop: Some(build_castle_rich_loop()),
         victory_march: build_castle_victory_march(),
@@ -669,29 +814,77 @@ pub fn maya_jungle_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // E | A | B | E (joyful syncopated pentatonic marimba contour!)
         lead_steps: vec![
-            Some((0, 0.8)), Some((2, 0.7)), Some((4, 1.0)), None,
-            Some((5, 0.8)), Some((7, 0.8)), Some((5, 1.0)), None,
-            Some((4, 0.8)), Some((2, 0.7)), Some((4, 0.8)), Some((5, 0.8)),
-            Some((4, 0.9)), Some((2, 0.7)), Some((0, 1.5)), None,
+            Some((0, 0.8)),
+            Some((2, 0.7)),
+            Some((4, 1.0)),
+            None,
+            Some((5, 0.8)),
+            Some((7, 0.8)),
+            Some((5, 1.0)),
+            None,
+            Some((4, 0.8)),
+            Some((2, 0.7)),
+            Some((4, 0.8)),
+            Some((5, 0.8)),
+            Some((4, 0.9)),
+            Some((2, 0.7)),
+            Some((0, 1.5)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.8)), Some((5, 0.7)), Some((7, 1.1)), None,
-            Some((5, 0.8)), Some((4, 0.8)), Some((3, 1.0)), None,
-            Some((4, 0.8)), Some((6, 0.8)), Some((4, 0.8)), Some((2, 0.8)),
-            Some((4, 0.9)), None, Some((0, 1.6)), None,
+            Some((4, 0.8)),
+            Some((5, 0.7)),
+            Some((7, 1.1)),
+            None,
+            Some((5, 0.8)),
+            Some((4, 0.8)),
+            Some((3, 1.0)),
+            None,
+            Some((4, 0.8)),
+            Some((6, 0.8)),
+            Some((4, 0.8)),
+            Some((2, 0.8)),
+            Some((4, 0.9)),
+            None,
+            Some((0, 1.6)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.20), None, Some(0.11), Some(0.09),
-            None, Some(0.16), Some(0.10), None,
-            Some(0.20), None, Some(0.11), Some(0.09),
-            Some(0.14), None, Some(0.10), None,
+            Some(0.20),
+            None,
+            Some(0.11),
+            Some(0.09),
+            None,
+            Some(0.16),
+            Some(0.10),
+            None,
+            Some(0.20),
+            None,
+            Some(0.11),
+            Some(0.09),
+            Some(0.14),
+            None,
+            Some(0.10),
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(64, Timbre::Marimba, Timbre::DesertFlute),
@@ -712,23 +905,47 @@ pub fn aquarium_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // Graceful 12-step 3/4 flowing waltz: G | Em | C | D
         lead_steps: vec![
-            Some((4, 1.3)), Some((2, 0.9)), Some((4, 1.1)),
-            Some((5, 1.3)), Some((4, 0.9)), Some((2, 1.1)),
-            Some((3, 1.3)), Some((5, 0.9)), Some((7, 1.2)),
-            Some((4, 1.8)), Some((2, 0.9)), None,
+            Some((4, 1.3)),
+            Some((2, 0.9)),
+            Some((4, 1.1)),
+            Some((5, 1.3)),
+            Some((4, 0.9)),
+            Some((2, 1.1)),
+            Some((3, 1.3)),
+            Some((5, 0.9)),
+            Some((7, 1.2)),
+            Some((4, 1.8)),
+            Some((2, 0.9)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((7, 1.3)), Some((4, 0.9)), Some((2, 1.1)),
-            Some((5, 1.3)), Some((7, 0.9)), Some((5, 1.1)),
-            Some((3, 1.3)), Some((2, 0.9)), Some((3, 1.1)),
-            Some((4, 1.6)), None, Some((0, 1.5)),
+            Some((7, 1.3)),
+            Some((4, 0.9)),
+            Some((2, 1.1)),
+            Some((5, 1.3)),
+            Some((7, 0.9)),
+            Some((5, 1.1)),
+            Some((3, 1.3)),
+            Some((2, 0.9)),
+            Some((3, 1.1)),
+            Some((4, 1.6)),
+            None,
+            Some((0, 1.5)),
         ],
         chord_bars: vec![vec![0, 2, 4], vec![5, 7, 9], vec![3, 5, 7], vec![4, 6, 8]],
         bass_steps: vec![
-            Some(0), None, Some(4),
-            Some(5), None, Some(2),
-            Some(3), None, Some(0),
-            Some(4), None, Some(1),
+            Some(0),
+            None,
+            Some(4),
+            Some(5),
+            None,
+            Some(2),
+            Some(3),
+            None,
+            Some(0),
+            Some(4),
+            None,
+            Some(1),
         ],
         drum_steps: vec![],
         rich_loop: Some(build_aquarium_rich_loop()),
@@ -749,29 +966,77 @@ pub fn beach_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // A | D | E | A
         lead_steps: vec![
-            Some((0, 0.8)), None, Some((2, 0.8)), Some((4, 1.1)),
-            Some((5, 0.9)), None, Some((3, 0.8)), Some((5, 0.9)),
-            Some((4, 0.9)), None, Some((6, 0.8)), Some((4, 0.9)),
-            Some((2, 0.8)), Some((4, 0.8)), Some((0, 1.6)), None,
+            Some((0, 0.8)),
+            None,
+            Some((2, 0.8)),
+            Some((4, 1.1)),
+            Some((5, 0.9)),
+            None,
+            Some((3, 0.8)),
+            Some((5, 0.9)),
+            Some((4, 0.9)),
+            None,
+            Some((6, 0.8)),
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((4, 0.8)),
+            Some((0, 1.6)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.8)), None, Some((7, 1.0)), Some((4, 0.8)),
-            Some((5, 0.9)), Some((7, 0.8)), Some((5, 1.0)), None,
-            Some((4, 0.9)), Some((2, 0.8)), Some((4, 0.9)), Some((6, 0.8)),
-            Some((7, 1.2)), None, Some((4, 1.5)), None,
+            Some((4, 0.8)),
+            None,
+            Some((7, 1.0)),
+            Some((4, 0.8)),
+            Some((5, 0.9)),
+            Some((7, 0.8)),
+            Some((5, 1.0)),
+            None,
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((4, 0.9)),
+            Some((6, 0.8)),
+            Some((7, 1.2)),
+            None,
+            Some((4, 1.5)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, None, Some(4),
-            Some(3), None, None, Some(0),
-            Some(4), None, None, Some(1),
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            None,
+            Some(4),
+            Some(3),
+            None,
+            None,
+            Some(0),
+            Some(4),
+            None,
+            None,
+            Some(1),
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.16), None, None, Some(0.11),
-            None, None, Some(0.13), None,
-            Some(0.16), None, Some(0.10), None,
-            Some(0.13), None, Some(0.10), None,
+            Some(0.16),
+            None,
+            None,
+            Some(0.11),
+            None,
+            None,
+            Some(0.13),
+            None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
+            Some(0.13),
+            None,
+            Some(0.10),
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(69, Timbre::Marimba, Timbre::Celesta),
@@ -791,29 +1056,77 @@ pub fn mountains_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // C | G | F | C
         lead_steps: vec![
-            Some((0, 1.1)), None, Some((4, 1.1)), Some((2, 0.9)),
-            Some((4, 1.2)), None, Some((6, 0.9)), Some((4, 1.0)),
-            Some((5, 1.1)), None, Some((3, 0.9)), Some((5, 0.9)),
-            Some((4, 1.0)), Some((2, 0.8)), Some((0, 1.8)), None,
+            Some((0, 1.1)),
+            None,
+            Some((4, 1.1)),
+            Some((2, 0.9)),
+            Some((4, 1.2)),
+            None,
+            Some((6, 0.9)),
+            Some((4, 1.0)),
+            Some((5, 1.1)),
+            None,
+            Some((3, 0.9)),
+            Some((5, 0.9)),
+            Some((4, 1.0)),
+            Some((2, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 1.1)), None, Some((7, 1.2)), Some((4, 0.9)),
-            Some((6, 1.1)), None, Some((4, 0.9)), Some((1, 0.9)),
-            Some((3, 1.1)), Some((5, 0.9)), Some((7, 1.1)), None,
-            Some((4, 1.0)), Some((2, 0.8)), Some((0, 1.8)), None,
+            Some((4, 1.1)),
+            None,
+            Some((7, 1.2)),
+            Some((4, 0.9)),
+            Some((6, 1.1)),
+            None,
+            Some((4, 0.9)),
+            Some((1, 0.9)),
+            Some((3, 1.1)),
+            Some((5, 0.9)),
+            Some((7, 1.1)),
+            None,
+            Some((4, 1.0)),
+            Some((2, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![4, 6, 8], vec![3, 5, 7], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, None, None,
-            Some(4), None, None, None,
-            Some(3), None, None, None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            None,
+            None,
+            Some(4),
+            None,
+            None,
+            None,
+            Some(3),
+            None,
+            None,
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.14), None, None, None,
-            Some(0.10), None, None, None,
-            Some(0.14), None, None, None,
-            Some(0.10), None, None, None,
+            Some(0.14),
+            None,
+            None,
+            None,
+            Some(0.10),
+            None,
+            None,
+            None,
+            Some(0.14),
+            None,
+            None,
+            None,
+            Some(0.10),
+            None,
+            None,
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(60, Timbre::CastleBrass, Timbre::DesertFlute),
@@ -834,29 +1147,77 @@ pub fn north_pole_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // Fallback step data (rich_loop is primary)
         lead_steps: vec![
-            Some((4, 1.0)), Some((2, 0.9)), Some((4, 1.1)), None,
-            Some((5, 1.0)), Some((4, 0.9)), Some((2, 1.1)), None,
-            Some((3, 1.0)), Some((5, 0.9)), Some((7, 1.1)), None,
-            Some((6, 0.9)), Some((4, 0.9)), Some((4, 1.5)), None,
+            Some((4, 1.0)),
+            Some((2, 0.9)),
+            Some((4, 1.1)),
+            None,
+            Some((5, 1.0)),
+            Some((4, 0.9)),
+            Some((2, 1.1)),
+            None,
+            Some((3, 1.0)),
+            Some((5, 0.9)),
+            Some((7, 1.1)),
+            None,
+            Some((6, 0.9)),
+            Some((4, 0.9)),
+            Some((4, 1.5)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((7, 1.0)), Some((4, 0.9)), Some((2, 1.1)), None,
-            Some((5, 1.0)), Some((7, 0.9)), Some((5, 1.1)), None,
-            Some((3, 1.0)), Some((5, 0.9)), Some((3, 1.0)), Some((2, 0.9)),
-            Some((1, 0.9)), Some((4, 0.9)), Some((0, 1.7)), None,
+            Some((7, 1.0)),
+            Some((4, 0.9)),
+            Some((2, 1.1)),
+            None,
+            Some((5, 1.0)),
+            Some((7, 0.9)),
+            Some((5, 1.1)),
+            None,
+            Some((3, 1.0)),
+            Some((5, 0.9)),
+            Some((3, 1.0)),
+            Some((2, 0.9)),
+            Some((1, 0.9)),
+            Some((4, 0.9)),
+            Some((0, 1.7)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![5, 7, 9], vec![3, 5, 7], vec![4, 6, 8]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(5), None, Some(2), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(5),
+            None,
+            Some(2),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
         ],
         drum_steps: vec![
-            Some(0.09), None, Some(0.06), None,
-            Some(0.09), None, Some(0.06), None,
-            Some(0.09), None, Some(0.06), None,
-            Some(0.09), None, Some(0.06), None,
+            Some(0.09),
+            None,
+            Some(0.06),
+            None,
+            Some(0.09),
+            None,
+            Some(0.06),
+            None,
+            Some(0.09),
+            None,
+            Some(0.06),
+            None,
+            Some(0.09),
+            None,
+            Some(0.06),
+            None,
         ],
         rich_loop: Some(build_north_pole_rich_loop()),
         victory_march: build_north_pole_victory_march(),
@@ -877,30 +1238,78 @@ pub fn railway_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // G | C | D | G
         lead_steps: vec![
-            Some((0, 0.7)), Some((2, 0.7)), Some((4, 0.9)), Some((2, 0.7)),
-            Some((3, 0.8)), Some((5, 0.7)), Some((7, 0.9)), Some((5, 0.7)),
-            Some((4, 0.8)), Some((6, 0.7)), Some((4, 0.8)), Some((1, 0.7)),
-            Some((2, 0.8)), Some((4, 0.8)), Some((0, 1.4)), None,
+            Some((0, 0.7)),
+            Some((2, 0.7)),
+            Some((4, 0.9)),
+            Some((2, 0.7)),
+            Some((3, 0.8)),
+            Some((5, 0.7)),
+            Some((7, 0.9)),
+            Some((5, 0.7)),
+            Some((4, 0.8)),
+            Some((6, 0.7)),
+            Some((4, 0.8)),
+            Some((1, 0.7)),
+            Some((2, 0.8)),
+            Some((4, 0.8)),
+            Some((0, 1.4)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.8)), Some((4, 0.6)), Some((7, 1.0)), Some((4, 0.7)),
-            Some((5, 0.8)), Some((3, 0.7)), Some((5, 0.9)), None,
-            Some((4, 0.8)), Some((2, 0.7)), Some((4, 0.8)), Some((6, 0.8)),
-            Some((7, 1.0)), None, Some((4, 1.4)), None,
+            Some((4, 0.8)),
+            Some((4, 0.6)),
+            Some((7, 1.0)),
+            Some((4, 0.7)),
+            Some((5, 0.8)),
+            Some((3, 0.7)),
+            Some((5, 0.9)),
+            None,
+            Some((4, 0.8)),
+            Some((2, 0.7)),
+            Some((4, 0.8)),
+            Some((6, 0.8)),
+            Some((7, 1.0)),
+            None,
+            Some((4, 1.4)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         // Iconic rail-clack chug-a-chug cadence!
         drum_steps: vec![
-            Some(0.20), Some(0.11), Some(0.16), Some(0.11),
-            Some(0.20), Some(0.11), Some(0.16), Some(0.11),
-            Some(0.20), Some(0.11), Some(0.16), Some(0.11),
-            Some(0.20), Some(0.11), Some(0.16), Some(0.11),
+            Some(0.20),
+            Some(0.11),
+            Some(0.16),
+            Some(0.11),
+            Some(0.20),
+            Some(0.11),
+            Some(0.16),
+            Some(0.11),
+            Some(0.20),
+            Some(0.11),
+            Some(0.16),
+            Some(0.11),
+            Some(0.20),
+            Some(0.11),
+            Some(0.16),
+            Some(0.11),
         ],
         rich_loop: None,
         victory_march: build_railway_victory_march(),
@@ -921,29 +1330,61 @@ pub fn sky_harbor_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // Fallback step data (rich_loop is primary)
         lead_steps: vec![
-            Some((4, 1.3)), Some((2, 0.8)), Some((4, 1.0)),
-            Some((5, 1.3)), Some((4, 0.8)), Some((2, 1.0)),
-            Some((3, 1.3)), Some((5, 0.8)), Some((7, 1.1)),
-            Some((6, 1.2)), Some((4, 0.9)), Some((2, 0.9)),
+            Some((4, 1.3)),
+            Some((2, 0.8)),
+            Some((4, 1.0)),
+            Some((5, 1.3)),
+            Some((4, 0.8)),
+            Some((2, 1.0)),
+            Some((3, 1.3)),
+            Some((5, 0.8)),
+            Some((7, 1.1)),
+            Some((6, 1.2)),
+            Some((4, 0.9)),
+            Some((2, 0.9)),
         ],
         lead_variation_steps: vec![
-            Some((7, 1.3)), Some((4, 0.8)), Some((2, 1.0)),
-            Some((5, 1.3)), Some((7, 0.8)), Some((5, 1.0)),
-            Some((3, 1.2)), Some((5, 0.8)), Some((3, 1.0)),
-            Some((4, 1.5)), None, Some((0, 1.4)),
+            Some((7, 1.3)),
+            Some((4, 0.8)),
+            Some((2, 1.0)),
+            Some((5, 1.3)),
+            Some((7, 0.8)),
+            Some((5, 1.0)),
+            Some((3, 1.2)),
+            Some((5, 0.8)),
+            Some((3, 1.0)),
+            Some((4, 1.5)),
+            None,
+            Some((0, 1.4)),
         ],
         chord_bars: vec![vec![0, 2, 4], vec![5, 7, 9], vec![3, 5, 7], vec![4, 6, 8]],
         bass_steps: vec![
-            Some(0), Some(4), Some(4),
-            Some(5), Some(2), Some(2),
-            Some(3), Some(0), Some(0),
-            Some(4), Some(1), Some(1),
+            Some(0),
+            Some(4),
+            Some(4),
+            Some(5),
+            Some(2),
+            Some(2),
+            Some(3),
+            Some(0),
+            Some(0),
+            Some(4),
+            Some(1),
+            Some(1),
         ],
         drum_steps: vec![
-            Some(0.14), None, None,
-            Some(0.14), None, None,
-            Some(0.14), None, None,
-            Some(0.14), None, None,
+            Some(0.14),
+            None,
+            None,
+            Some(0.14),
+            None,
+            None,
+            Some(0.14),
+            None,
+            None,
+            Some(0.14),
+            None,
+            None,
         ],
         rich_loop: Some(build_sky_harbor_rich_loop()),
         victory_march: build_sky_harbor_waltz_victory(),
@@ -965,23 +1406,59 @@ pub fn japanese_garden_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // 4 bars of consonant open-5th pentatonic harmony
         lead_steps: vec![
-            Some((0, 1.1)), None, Some((2, 0.9)), Some((3, 1.1)),
-            Some((4, 1.2)), None, Some((3, 0.9)), Some((2, 0.9)),
-            Some((5, 1.2)), None, Some((4, 0.9)), Some((3, 0.9)),
-            Some((2, 1.0)), Some((1, 0.9)), Some((0, 1.8)), None,
+            Some((0, 1.1)),
+            None,
+            Some((2, 0.9)),
+            Some((3, 1.1)),
+            Some((4, 1.2)),
+            None,
+            Some((3, 0.9)),
+            Some((2, 0.9)),
+            Some((5, 1.2)),
+            None,
+            Some((4, 0.9)),
+            Some((3, 0.9)),
+            Some((2, 1.0)),
+            Some((1, 0.9)),
+            Some((0, 1.8)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((3, 1.1)), None, Some((5, 1.1)), Some((4, 0.9)),
-            Some((3, 1.1)), Some((2, 0.9)), Some((1, 1.1)), None,
-            Some((2, 1.0)), Some((3, 0.9)), Some((5, 1.2)), None,
-            Some((3, 1.0)), Some((2, 0.9)), Some((0, 1.8)), None,
+            Some((3, 1.1)),
+            None,
+            Some((5, 1.1)),
+            Some((4, 0.9)),
+            Some((3, 1.1)),
+            Some((2, 0.9)),
+            Some((1, 1.1)),
+            None,
+            Some((2, 1.0)),
+            Some((3, 0.9)),
+            Some((5, 1.2)),
+            None,
+            Some((3, 1.0)),
+            Some((2, 0.9)),
+            Some((0, 1.8)),
+            None,
         ],
         chord_bars: vec![vec![0, 3], vec![1, 4], vec![2, 5], vec![0, 3]],
         bass_steps: vec![
-            Some(0), None, None, None,
-            Some(1), None, None, None,
-            Some(3), None, None, None,
-            Some(0), None, None, None,
+            Some(0),
+            None,
+            None,
+            None,
+            Some(1),
+            None,
+            None,
+            None,
+            Some(3),
+            None,
+            None,
+            None,
+            Some(0),
+            None,
+            None,
+            None,
         ],
         drum_steps: vec![],
         rich_loop: None,
@@ -1002,23 +1479,59 @@ pub fn fairy_forest_scene_profile() -> SceneMusicProfile {
         harmony_timbre: Timbre::HarpPluck,
         bass_timbre: Timbre::SoftBass,
         lead_steps: vec![
-            Some((0, 1.0)), Some((2, 0.8)), Some((4, 1.1)), Some((7, 1.0)),
-            Some((5, 1.1)), None, Some((4, 0.9)), Some((2, 0.9)),
-            Some((3, 1.0)), Some((5, 0.8)), Some((7, 1.1)), Some((5, 0.9)),
-            Some((4, 1.2)), None, Some((2, 1.2)), None,
+            Some((0, 1.0)),
+            Some((2, 0.8)),
+            Some((4, 1.1)),
+            Some((7, 1.0)),
+            Some((5, 1.1)),
+            None,
+            Some((4, 0.9)),
+            Some((2, 0.9)),
+            Some((3, 1.0)),
+            Some((5, 0.8)),
+            Some((7, 1.1)),
+            Some((5, 0.9)),
+            Some((4, 1.2)),
+            None,
+            Some((2, 1.2)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((7, 1.0)), Some((4, 0.8)), Some((2, 1.0)), Some((4, 0.9)),
-            Some((5, 1.1)), Some((7, 0.8)), Some((5, 1.0)), None,
-            Some((3, 1.0)), Some((2, 0.8)), Some((3, 1.0)), Some((5, 0.9)),
-            Some((4, 0.9)), Some((2, 0.8)), Some((0, 1.8)), None,
+            Some((7, 1.0)),
+            Some((4, 0.8)),
+            Some((2, 1.0)),
+            Some((4, 0.9)),
+            Some((5, 1.1)),
+            Some((7, 0.8)),
+            Some((5, 1.0)),
+            None,
+            Some((3, 1.0)),
+            Some((2, 0.8)),
+            Some((3, 1.0)),
+            Some((5, 0.9)),
+            Some((4, 0.9)),
+            Some((2, 0.8)),
+            Some((0, 1.8)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![1, 3, 5], vec![5, 7, 9], vec![4, 6, 8]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(1), None, Some(4), None,
-            Some(5), None, Some(2), None,
-            Some(4), None, Some(1), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(4),
+            None,
+            Some(5),
+            None,
+            Some(2),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
         ],
         drum_steps: vec![],
         rich_loop: Some(build_fairy_forest_rich_loop()),
@@ -1039,29 +1552,77 @@ pub fn cozy_farm_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // A | D | E | A
         lead_steps: vec![
-            Some((0, 0.7)), Some((2, 0.7)), Some((4, 0.9)), Some((2, 0.7)),
-            Some((3, 0.8)), Some((5, 0.7)), Some((3, 0.8)), Some((5, 0.7)),
-            Some((4, 0.8)), Some((6, 0.7)), Some((4, 0.8)), Some((2, 0.7)),
-            Some((4, 0.8)), Some((2, 0.7)), Some((0, 1.4)), None,
+            Some((0, 0.7)),
+            Some((2, 0.7)),
+            Some((4, 0.9)),
+            Some((2, 0.7)),
+            Some((3, 0.8)),
+            Some((5, 0.7)),
+            Some((3, 0.8)),
+            Some((5, 0.7)),
+            Some((4, 0.8)),
+            Some((6, 0.7)),
+            Some((4, 0.8)),
+            Some((2, 0.7)),
+            Some((4, 0.8)),
+            Some((2, 0.7)),
+            Some((0, 1.4)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((4, 0.7)), Some((5, 0.7)), Some((7, 1.0)), Some((4, 0.7)),
-            Some((5, 0.8)), Some((7, 0.7)), Some((5, 0.9)), None,
-            Some((4, 0.8)), Some((2, 0.7)), Some((1, 0.8)), Some((4, 0.7)),
-            Some((2, 0.8)), Some((1, 0.7)), Some((0, 1.5)), None,
+            Some((4, 0.7)),
+            Some((5, 0.7)),
+            Some((7, 1.0)),
+            Some((4, 0.7)),
+            Some((5, 0.8)),
+            Some((7, 0.7)),
+            Some((5, 0.9)),
+            None,
+            Some((4, 0.8)),
+            Some((2, 0.7)),
+            Some((1, 0.8)),
+            Some((4, 0.7)),
+            Some((2, 0.8)),
+            Some((1, 0.7)),
+            Some((0, 1.5)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
         bass_steps: vec![
-            Some(0), None, Some(4), None,
-            Some(3), None, Some(0), None,
-            Some(4), None, Some(1), None,
-            Some(0), None, Some(4), None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(3),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
+            Some(1),
+            None,
+            Some(0),
+            None,
+            Some(4),
+            None,
         ],
         drum_steps: vec![
-            Some(0.16), None, Some(0.10), None,
-            Some(0.16), None, Some(0.10), None,
-            Some(0.16), None, Some(0.10), None,
-            Some(0.16), None, Some(0.10), None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
+            Some(0.16),
+            None,
+            Some(0.10),
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(69, Timbre::Banjo, Timbre::DesertFlute),
@@ -1081,29 +1642,77 @@ pub fn spaceport_scene_profile() -> SceneMusicProfile {
         bass_timbre: Timbre::SoftBass,
         // C | G | Am | F (classic uplifting futuristic anthem!)
         lead_steps: vec![
-            Some((4, 0.9)), None, Some((7, 0.9)), Some((4, 0.8)),
-            Some((6, 0.9)), None, Some((4, 0.9)), Some((1, 0.8)),
-            Some((5, 0.9)), None, Some((7, 0.9)), Some((5, 0.8)),
-            Some((3, 0.9)), Some((5, 0.8)), Some((4, 1.5)), None,
+            Some((4, 0.9)),
+            None,
+            Some((7, 0.9)),
+            Some((4, 0.8)),
+            Some((6, 0.9)),
+            None,
+            Some((4, 0.9)),
+            Some((1, 0.8)),
+            Some((5, 0.9)),
+            None,
+            Some((7, 0.9)),
+            Some((5, 0.8)),
+            Some((3, 0.9)),
+            Some((5, 0.8)),
+            Some((4, 1.5)),
+            None,
         ],
         lead_variation_steps: vec![
-            Some((7, 0.9)), None, Some((9, 0.9)), Some((7, 0.8)),
-            Some((6, 0.9)), Some((4, 0.8)), Some((6, 0.9)), None,
-            Some((5, 0.9)), Some((4, 0.8)), Some((2, 0.9)), Some((5, 0.8)),
-            Some((3, 0.9)), Some((4, 0.8)), Some((7, 1.5)), None,
+            Some((7, 0.9)),
+            None,
+            Some((9, 0.9)),
+            Some((7, 0.8)),
+            Some((6, 0.9)),
+            Some((4, 0.8)),
+            Some((6, 0.9)),
+            None,
+            Some((5, 0.9)),
+            Some((4, 0.8)),
+            Some((2, 0.9)),
+            Some((5, 0.8)),
+            Some((3, 0.9)),
+            Some((4, 0.8)),
+            Some((7, 1.5)),
+            None,
         ],
         chord_bars: vec![vec![0, 2, 4], vec![4, 6, 8], vec![5, 7, 9], vec![3, 5, 7]],
         bass_steps: vec![
-            Some(0), Some(0), Some(4), None,
-            Some(4), Some(4), Some(1), None,
-            Some(5), Some(5), Some(2), None,
-            Some(3), Some(3), Some(0), None,
+            Some(0),
+            Some(0),
+            Some(4),
+            None,
+            Some(4),
+            Some(4),
+            Some(1),
+            None,
+            Some(5),
+            Some(5),
+            Some(2),
+            None,
+            Some(3),
+            Some(3),
+            Some(0),
+            None,
         ],
         drum_steps: vec![
-            Some(0.18), None, Some(0.10), None,
-            Some(0.18), None, Some(0.10), Some(0.08),
-            Some(0.18), None, Some(0.10), None,
-            Some(0.18), None, Some(0.12), None,
+            Some(0.18),
+            None,
+            Some(0.10),
+            None,
+            Some(0.18),
+            None,
+            Some(0.10),
+            Some(0.08),
+            Some(0.18),
+            None,
+            Some(0.10),
+            None,
+            Some(0.18),
+            None,
+            Some(0.12),
+            None,
         ],
         rich_loop: None,
         victory_march: build_victory_march(60, Timbre::SynthLead, Timbre::Celesta),
@@ -1139,7 +1748,15 @@ fn build_victory_march(root_midi: i32, lead: Timbre, sparkle: Timbre) -> Vec<Sch
         (0.92, 57.0, 0.28),
         (1.10, 48.0, 0.48),
     ] {
-        notes.push(ScheduledNote::new(t, 0.14, midi, vel, Timbre::FrameDrum, 0.0, 0.20));
+        notes.push(ScheduledNote::new(
+            t,
+            0.14,
+            midi,
+            vel,
+            Timbre::FrameDrum,
+            0.0,
+            0.20,
+        ));
     }
 
     notes
@@ -1210,7 +1827,16 @@ fn build_desert_rich_loop() -> RichMusicLoop {
         for (i, &midi) in chord.iter().enumerate() {
             let pan = (i as f32 - 1.0) * 0.36;
             let vel = if i == 2 { 0.056 } else { 0.068 };
-            push(LoopVoiceRole::Pad, start_b, dur_b, midi, vel, Timbre::WarmPad, pan, 0.54);
+            push(
+                LoopVoiceRole::Pad,
+                start_b,
+                dur_b,
+                midi,
+                vel,
+                Timbre::WarmPad,
+                pan,
+                0.54,
+            );
         }
     }
 
@@ -1227,17 +1853,98 @@ fn build_desert_rich_loop() -> RichMusicLoop {
         (24.0, 36.0, 43.0), // Bar 7: C2 / G2
     ];
     for &(bar_b, root, fifth) in bass_bars {
-        push(LoopVoiceRole::Bass, bar_b, 1.35, root, 0.19, Timbre::SoftBass, 0.0, 0.12);
-        push(LoopVoiceRole::Bass, bar_b + 1.5, 0.85, fifth, 0.14, Timbre::SoftBass, 0.0, 0.12);
-        push(LoopVoiceRole::Bass, bar_b + 2.5, 0.90, root, 0.16, Timbre::SoftBass, 0.0, 0.12);
-        push(LoopVoiceRole::Bass, bar_b + 3.5, 0.45, fifth, 0.11, Timbre::SoftBass, 0.0, 0.12);
+        push(
+            LoopVoiceRole::Bass,
+            bar_b,
+            1.35,
+            root,
+            0.19,
+            Timbre::SoftBass,
+            0.0,
+            0.12,
+        );
+        push(
+            LoopVoiceRole::Bass,
+            bar_b + 1.5,
+            0.85,
+            fifth,
+            0.14,
+            Timbre::SoftBass,
+            0.0,
+            0.12,
+        );
+        push(
+            LoopVoiceRole::Bass,
+            bar_b + 2.5,
+            0.90,
+            root,
+            0.16,
+            Timbre::SoftBass,
+            0.0,
+            0.12,
+        );
+        push(
+            LoopVoiceRole::Bass,
+            bar_b + 3.5,
+            0.45,
+            fifth,
+            0.11,
+            Timbre::SoftBass,
+            0.0,
+            0.12,
+        );
     }
     // Bar 8 split turnaround bass (Eb2 -> Bb2 -> D2 -> A2 -> Eb2 pickup into D2).
-    push(LoopVoiceRole::Bass, 28.0, 0.95, 39.0, 0.19, Timbre::SoftBass, 0.0, 0.12);
-    push(LoopVoiceRole::Bass, 29.0, 0.90, 46.0, 0.15, Timbre::SoftBass, 0.0, 0.12);
-    push(LoopVoiceRole::Bass, 30.0, 0.95, 38.0, 0.20, Timbre::SoftBass, 0.0, 0.12);
-    push(LoopVoiceRole::Bass, 31.0, 0.48, 45.0, 0.14, Timbre::SoftBass, 0.0, 0.12);
-    push(LoopVoiceRole::Bass, 31.5, 0.45, 39.0, 0.13, Timbre::SoftBass, 0.0, 0.12);
+    push(
+        LoopVoiceRole::Bass,
+        28.0,
+        0.95,
+        39.0,
+        0.19,
+        Timbre::SoftBass,
+        0.0,
+        0.12,
+    );
+    push(
+        LoopVoiceRole::Bass,
+        29.0,
+        0.90,
+        46.0,
+        0.15,
+        Timbre::SoftBass,
+        0.0,
+        0.12,
+    );
+    push(
+        LoopVoiceRole::Bass,
+        30.0,
+        0.95,
+        38.0,
+        0.20,
+        Timbre::SoftBass,
+        0.0,
+        0.12,
+    );
+    push(
+        LoopVoiceRole::Bass,
+        31.0,
+        0.48,
+        45.0,
+        0.14,
+        Timbre::SoftBass,
+        0.0,
+        0.12,
+    );
+    push(
+        LoopVoiceRole::Bass,
+        31.5,
+        0.45,
+        39.0,
+        0.13,
+        Timbre::SoftBass,
+        0.0,
+        0.12,
+    );
 
     // -----------------------------------------------------------------------
     // 3. Hand-Picked Middle-Eastern Oud (ostinato + Bar 3 call-and-response solo!)
@@ -1269,7 +1976,16 @@ fn build_desert_rich_loop() -> RichMusicLoop {
                 0.115
             };
             let pan = -0.28 + (i % 2) as f32 * 0.08;
-            push(LoopVoiceRole::Ostinato, b, 0.52, midi, vel, Timbre::OudPluck, pan, 0.34);
+            push(
+                LoopVoiceRole::Ostinato,
+                b,
+                0.52,
+                midi,
+                vel,
+                Timbre::OudPluck,
+                pan,
+                0.34,
+            );
         }
         // Subtle characteristic eastern risha 16th-note double-pick ornament on beat 2.75!
         push(
@@ -1285,8 +2001,26 @@ fn build_desert_rich_loop() -> RichMusicLoop {
     }
 
     // Bar 3 (beats 8..12): Oud steps forward with warm lyrical call-and-response melody over Cm!
-    push(LoopVoiceRole::Ostinato, 8.0, 0.90, 48.0, 0.14, Timbre::OudPluck, -0.32, 0.32);
-    push(LoopVoiceRole::Ostinato, 10.0, 0.90, 48.0, 0.14, Timbre::OudPluck, -0.32, 0.32);
+    push(
+        LoopVoiceRole::Ostinato,
+        8.0,
+        0.90,
+        48.0,
+        0.14,
+        Timbre::OudPluck,
+        -0.32,
+        0.32,
+    );
+    push(
+        LoopVoiceRole::Ostinato,
+        10.0,
+        0.90,
+        48.0,
+        0.14,
+        Timbre::OudPluck,
+        -0.32,
+        0.32,
+    );
     for &(b, dur, midi, vel) in &[
         (8.0_f32, 0.52_f32, 67.0_f32, 0.21_f32), // G4
         (8.5, 0.52, 63.0, 0.19),                 // Eb4
@@ -1297,7 +2031,16 @@ fn build_desert_rich_loop() -> RichMusicLoop {
         (11.0, 0.52, 63.0, 0.18),                // Eb4
         (11.5, 0.52, 67.0, 0.19),                // G4
     ] {
-        push(LoopVoiceRole::Melody, b, dur, midi, vel, Timbre::OudPluck, -0.10, 0.40);
+        push(
+            LoopVoiceRole::Melody,
+            b,
+            dur,
+            midi,
+            vel,
+            Timbre::OudPluck,
+            -0.10,
+            0.40,
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -1352,7 +2095,16 @@ fn build_desert_rich_loop() -> RichMusicLoop {
     ];
     for (i, &(b, dur, midi, vel)) in ney_phrase.iter().enumerate() {
         let pan = if i % 2 == 0 { 0.06 } else { -0.04 };
-        push(LoopVoiceRole::Melody, b, dur, midi, vel, Timbre::DesertFlute, pan, 0.46);
+        push(
+            LoopVoiceRole::Melody,
+            b,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            pan,
+            0.46,
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -1406,7 +2158,16 @@ fn build_desert_rich_loop() -> RichMusicLoop {
     ];
     for (i, &(b, dur, midi, vel)) in qanun_flourishes.iter().enumerate() {
         let pan = 0.24 + (i % 3) as f32 * 0.06;
-        push(LoopVoiceRole::Sparkle, b, dur, midi, vel, Timbre::Qanun, pan, 0.50);
+        push(
+            LoopVoiceRole::Sparkle,
+            b,
+            dur,
+            midi,
+            vel,
+            Timbre::Qanun,
+            pan,
+            0.50,
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -1463,7 +2224,15 @@ fn build_desert_rich_loop() -> RichMusicLoop {
         let is_baladi = bar_idx >= 4;
 
         // Beat 0.0: deep warm DUM
-        push_drum(&mut notes, beat, b, 50.0, 37.0, if is_baladi { 0.195 } else { 0.185 }, -0.12);
+        push_drum(
+            &mut notes,
+            beat,
+            b,
+            50.0,
+            37.0,
+            if is_baladi { 0.195 } else { 0.185 },
+            -0.12,
+        );
         // Beat 0.5: tek in Maqsum, resonant second DUM in Baladi!
         if is_baladi {
             push_drum(&mut notes, beat, b + 0.5, 52.0, 39.0, 0.155, -0.06);
@@ -1546,7 +2315,12 @@ fn build_desert_victory_march() -> Vec<ScheduledNote> {
             0.52,
         ));
     }
-    for &(t, pan) in &[(0.18_f32, -0.32_f32), (0.50, 0.32), (0.90, -0.28), (1.12, 0.28)] {
+    for &(t, pan) in &[
+        (0.18_f32, -0.32_f32),
+        (0.50, 0.32),
+        (0.90, -0.28),
+        (1.12, 0.28),
+    ] {
         notes.push(ScheduledNote::new(
             t,
             0.09,
@@ -1602,8 +2376,24 @@ fn build_desert_sad_melody() -> Vec<ScheduledNote> {
 fn build_railway_victory_march() -> Vec<ScheduledNote> {
     let mut notes = build_victory_march(67, Timbre::Marimba, Timbre::CastleBrass);
     // Double triumphant steam whistle toot-toot!
-    notes.push(ScheduledNote::new(0.08, 0.28, 74.0, 0.46, Timbre::SteamWhistle, -0.15, 0.42));
-    notes.push(ScheduledNote::new(0.46, 0.48, 79.0, 0.52, Timbre::SteamWhistle, 0.15, 0.46));
+    notes.push(ScheduledNote::new(
+        0.08,
+        0.28,
+        74.0,
+        0.46,
+        Timbre::SteamWhistle,
+        -0.15,
+        0.42,
+    ));
+    notes.push(ScheduledNote::new(
+        0.46,
+        0.48,
+        79.0,
+        0.52,
+        Timbre::SteamWhistle,
+        0.15,
+        0.46,
+    ));
     // Extra rhythmic wheel-clack pulse
     for i in 0..8 {
         let t = i as f32 * 0.18;
@@ -1623,8 +2413,26 @@ fn build_railway_victory_march() -> Vec<ScheduledNote> {
 /// Railway miss: slowing steam hiss + protracted descending locomotive whistle!
 fn build_railway_sad_whistle() -> Vec<ScheduledNote> {
     vec![
-        ScheduledNote::with_slide(0.05, 1.15, 74.0, 65.0, 0.46, Timbre::SteamWhistle, 0.0, 0.48),
-        ScheduledNote::with_slide(0.00, 0.35, 92.0, 82.0, 0.24, Timbre::NoiseBrush, -0.20, 0.30),
+        ScheduledNote::with_slide(
+            0.05,
+            1.15,
+            74.0,
+            65.0,
+            0.46,
+            Timbre::SteamWhistle,
+            0.0,
+            0.48,
+        ),
+        ScheduledNote::with_slide(
+            0.00,
+            0.35,
+            92.0,
+            82.0,
+            0.24,
+            Timbre::NoiseBrush,
+            -0.20,
+            0.30,
+        ),
         ScheduledNote::with_slide(0.48, 0.45, 86.0, 74.0, 0.20, Timbre::NoiseBrush, 0.20, 0.34),
         ScheduledNote::new(0.05, 1.10, 55.0, 0.22, Timbre::WarmPad, 0.0, 0.42),
     ]
@@ -1690,12 +2498,60 @@ fn build_sky_harbor_waltz_victory() -> Vec<ScheduledNote> {
     }
 
     // Buoyant FeltPiano + SoftBass waltz accompaniment: C | G | Cmaj9
-    notes.push(ScheduledNote::new(0.06, 0.42, 48.0, 0.40, Timbre::SoftBass, -0.05, 0.18));
-    notes.push(ScheduledNote::new(0.30, 0.34, 64.0, 0.26, Timbre::FeltPiano, -0.24, 0.42));
-    notes.push(ScheduledNote::new(0.54, 0.34, 67.0, 0.26, Timbre::FeltPiano, 0.24, 0.42));
-    notes.push(ScheduledNote::new(0.82, 0.42, 43.0, 0.40, Timbre::SoftBass, 0.05, 0.18));
-    notes.push(ScheduledNote::new(1.04, 0.34, 67.0, 0.26, Timbre::FeltPiano, -0.20, 0.44));
-    notes.push(ScheduledNote::new(1.28, 0.90, 48.0, 0.46, Timbre::SoftBass, 0.0, 0.20));
+    notes.push(ScheduledNote::new(
+        0.06,
+        0.42,
+        48.0,
+        0.40,
+        Timbre::SoftBass,
+        -0.05,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        0.30,
+        0.34,
+        64.0,
+        0.26,
+        Timbre::FeltPiano,
+        -0.24,
+        0.42,
+    ));
+    notes.push(ScheduledNote::new(
+        0.54,
+        0.34,
+        67.0,
+        0.26,
+        Timbre::FeltPiano,
+        0.24,
+        0.42,
+    ));
+    notes.push(ScheduledNote::new(
+        0.82,
+        0.42,
+        43.0,
+        0.40,
+        Timbre::SoftBass,
+        0.05,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        1.04,
+        0.34,
+        67.0,
+        0.26,
+        Timbre::FeltPiano,
+        -0.20,
+        0.44,
+    ));
+    notes.push(ScheduledNote::new(
+        1.28,
+        0.90,
+        48.0,
+        0.46,
+        Timbre::SoftBass,
+        0.0,
+        0.20,
+    ));
 
     // Warm sunlit Cmaj9 resolution chord & sparkling chimes
     for (i, &m) in [60.0_f32, 64.0, 67.0, 74.0].iter().enumerate() {
@@ -1709,9 +2565,33 @@ fn build_sky_harbor_waltz_victory() -> Vec<ScheduledNote> {
             0.52,
         ));
     }
-    notes.push(ScheduledNote::new(1.30, 0.95, 88.0, 0.28, Timbre::Celesta, 0.28, 0.66));
-    notes.push(ScheduledNote::new(1.36, 0.95, 91.0, 0.24, Timbre::MusicBoxBell, -0.28, 0.68));
-    notes.push(ScheduledNote::new(0.06, 2.05, 60.0, 0.18, Timbre::WarmPad, 0.0, 0.54));
+    notes.push(ScheduledNote::new(
+        1.30,
+        0.95,
+        88.0,
+        0.28,
+        Timbre::Celesta,
+        0.28,
+        0.66,
+    ));
+    notes.push(ScheduledNote::new(
+        1.36,
+        0.95,
+        91.0,
+        0.24,
+        Timbre::MusicBoxBell,
+        -0.28,
+        0.68,
+    ));
+    notes.push(ScheduledNote::new(
+        0.06,
+        2.05,
+        60.0,
+        0.18,
+        Timbre::WarmPad,
+        0.0,
+        0.54,
+    ));
 
     notes
 }
@@ -1744,16 +2624,49 @@ fn build_japanese_pentatonic_victory() -> Vec<ScheduledNote> {
             ));
         }
     }
-    notes.push(ScheduledNote::new(0.98, 0.85, 74.0, 0.58, Timbre::Koto, 0.0, 0.52));
-    notes.push(ScheduledNote::new(0.98, 0.85, 81.0, 0.40, Timbre::Celesta, 0.25, 0.62));
-    notes.push(ScheduledNote::new(0.00, 0.90, 50.0, 0.30, Timbre::WarmPad, 0.0, 0.45));
+    notes.push(ScheduledNote::new(
+        0.98,
+        0.85,
+        74.0,
+        0.58,
+        Timbre::Koto,
+        0.0,
+        0.52,
+    ));
+    notes.push(ScheduledNote::new(
+        0.98,
+        0.85,
+        81.0,
+        0.40,
+        Timbre::Celesta,
+        0.25,
+        0.62,
+    ));
+    notes.push(ScheduledNote::new(
+        0.00,
+        0.90,
+        50.0,
+        0.30,
+        Timbre::WarmPad,
+        0.0,
+        0.45,
+    ));
     notes
 }
 
 /// Japanese Garden miss: soft rustling leaves + single deep resonant bronze Gong!
 fn build_japanese_gong_sad() -> Vec<ScheduledNote> {
     vec![
-        ScheduledNote::with_slide(0.00, 0.55, 96.0, 88.0, 0.24, Timbre::NoiseBrush, -0.25, 0.40),
+        ScheduledNote::with_slide(
+            0.00,
+            0.55,
+            96.0,
+            88.0,
+            0.24,
+            Timbre::NoiseBrush,
+            -0.25,
+            0.40,
+        ),
         ScheduledNote::new(0.18, 1.65, 42.0, 0.64, Timbre::Gong, 0.0, 0.62),
     ]
 }
@@ -1842,16 +2755,36 @@ fn build_fairy_forest_rich_loop() -> RichMusicLoop {
         (42.0, 48.0, 48.0), // Bar 8: C3 -> C3
     ];
     for &(bar_e, b1, b4) in bass_bars {
-        push_note(&mut notes, LoopVoiceRole::Bass, bar_e, 2.6, b1, 0.16, Timbre::SoftBass, 0.0, 0.16);
-        push_note(&mut notes, LoopVoiceRole::Bass, bar_e + 3.0, 2.4, b4, 0.12, Timbre::SoftBass, 0.0, 0.16);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            bar_e,
+            2.6,
+            b1,
+            0.16,
+            Timbre::SoftBass,
+            0.0,
+            0.16,
+        );
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            bar_e + 3.0,
+            2.4,
+            b4,
+            0.12,
+            Timbre::SoftBass,
+            0.0,
+            0.16,
+        );
     }
 
     // -----------------------------------------------------------------------
     // 3. Flowing Celtic Harp Arpeggios rippling gently across the stereo glade (HarpPluck)
     // -----------------------------------------------------------------------
     let harp_bars: &[(f32, [f32; 6])] = &[
-        (0.0, [53.0, 60.0, 65.0, 69.0, 64.0, 60.0]),  // Bar 1: Fmaj7
-        (6.0, [55.0, 62.0, 67.0, 71.0, 69.0, 62.0]),  // Bar 2: G6 Lydian (B4 shimmer!)
+        (0.0, [53.0, 60.0, 65.0, 69.0, 64.0, 60.0]), // Bar 1: Fmaj7
+        (6.0, [55.0, 62.0, 67.0, 71.0, 69.0, 62.0]), // Bar 2: G6 Lydian (B4 shimmer!)
         (12.0, [50.0, 57.0, 62.0, 65.0, 69.0, 64.0]), // Bar 3: Dm9
         (18.0, [57.0, 60.0, 64.0, 67.0, 72.0, 67.0]), // Bar 4: Am7 -> C
         (24.0, [58.0, 62.0, 65.0, 69.0, 74.0, 69.0]), // Bar 5: Bbmaj7
@@ -1974,13 +2907,13 @@ fn build_fairy_forest_rich_loop() -> RichMusicLoop {
     // 6. Firefly Music-Box Chimes & Turnaround Harp Sparkle (Sparkle role)
     // -----------------------------------------------------------------------
     let chimes: &[(f32, f32, f32)] = &[
-        (4.5, 76.0, 0.30),  // Bar 1 firefly chime E5
+        (4.5, 76.0, 0.30),   // Bar 1 firefly chime E5
         (10.5, 83.0, -0.32), // Bar 2 high B5 Lydian twinkle
-        (16.5, 81.0, 0.28), // Bar 3 A5 twinkle
+        (16.5, 81.0, 0.28),  // Bar 3 A5 twinkle
         (22.5, 79.0, -0.26), // Bar 4 G5 twinkle
-        (28.5, 81.0, 0.34), // Bar 5 A5
+        (28.5, 81.0, 0.34),  // Bar 5 A5
         (34.5, 84.0, -0.34), // Bar 6 C6
-        (40.5, 77.0, 0.28), // Bar 7 F5
+        (40.5, 77.0, 0.28),  // Bar 7 F5
     ];
     for &(pos, midi, pan) in chimes {
         push_note(
@@ -2070,15 +3003,71 @@ fn build_fairy_forest_victory_march() -> Vec<ScheduledNote> {
         (1.42, 0.85, 77.0), // F5 home glow!
     ];
     for &(t, dur, m) in lead {
-        notes.push(ScheduledNote::new(t, dur, m, 0.52, Timbre::Celesta, -0.10, 0.55));
-        notes.push(ScheduledNote::new(t + 0.02, dur, m - 12.0, 0.30, Timbre::DesertFlute, 0.16, 0.48));
+        notes.push(ScheduledNote::new(
+            t,
+            dur,
+            m,
+            0.52,
+            Timbre::Celesta,
+            -0.10,
+            0.55,
+        ));
+        notes.push(ScheduledNote::new(
+            t + 0.02,
+            dur,
+            m - 12.0,
+            0.30,
+            Timbre::DesertFlute,
+            0.16,
+            0.48,
+        ));
     }
     // Warm Fmaj7 chord bloom + high fairy bell sparkle on climax
-    notes.push(ScheduledNote::new(0.0, 0.90, 53.0, 0.24, Timbre::WarmPad, -0.25, 0.50));
-    notes.push(ScheduledNote::new(0.90, 1.20, 53.0, 0.28, Timbre::WarmPad, 0.25, 0.55));
-    notes.push(ScheduledNote::new(1.42, 0.85, 41.0, 0.42, Timbre::SoftBass, 0.0, 0.18));
-    notes.push(ScheduledNote::new(1.44, 0.90, 84.0, 0.32, Timbre::MusicBoxBell, 0.28, 0.68));
-    notes.push(ScheduledNote::new(1.52, 0.85, 81.0, 0.28, Timbre::HarpPluck, -0.28, 0.62));
+    notes.push(ScheduledNote::new(
+        0.0,
+        0.90,
+        53.0,
+        0.24,
+        Timbre::WarmPad,
+        -0.25,
+        0.50,
+    ));
+    notes.push(ScheduledNote::new(
+        0.90,
+        1.20,
+        53.0,
+        0.28,
+        Timbre::WarmPad,
+        0.25,
+        0.55,
+    ));
+    notes.push(ScheduledNote::new(
+        1.42,
+        0.85,
+        41.0,
+        0.42,
+        Timbre::SoftBass,
+        0.0,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        1.44,
+        0.90,
+        84.0,
+        0.32,
+        Timbre::MusicBoxBell,
+        0.28,
+        0.68,
+    ));
+    notes.push(ScheduledNote::new(
+        1.52,
+        0.85,
+        81.0,
+        0.28,
+        Timbre::HarpPluck,
+        -0.28,
+        0.62,
+    ));
     notes
 }
 
@@ -2185,14 +3174,34 @@ fn build_aquarium_rich_loop() -> RichMusicLoop {
         (42.0, 50.0, 45.0), // Bar 8: D3 -> A2
     ];
     for &(bar_e, b1, b4) in bass_bars {
-        push_note(&mut notes, LoopVoiceRole::Bass, bar_e, 2.7, b1, 0.165, Timbre::SoftBass, 0.0, 0.16);
-        push_note(&mut notes, LoopVoiceRole::Bass, bar_e + 3.0, 2.3, b4, 0.12, Timbre::SoftBass, 0.0, 0.16);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            bar_e,
+            2.7,
+            b1,
+            0.165,
+            Timbre::SoftBass,
+            0.0,
+            0.16,
+        );
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            bar_e + 3.0,
+            2.3,
+            b4,
+            0.12,
+            Timbre::SoftBass,
+            0.0,
+            0.16,
+        );
     }
 
     // 3. Rippling stereo HarpPluck water arpeggios every bar (6 eighth-notes).
     let harp_bars: &[(f32, [f32; 6])] = &[
-        (0.0, [55.0, 62.0, 67.0, 71.0, 66.0, 62.0]),  // Bar 1: Gmaj7
-        (6.0, [52.0, 59.0, 64.0, 67.0, 71.0, 66.0]),  // Bar 2: Em9
+        (0.0, [55.0, 62.0, 67.0, 71.0, 66.0, 62.0]), // Bar 1: Gmaj7
+        (6.0, [52.0, 59.0, 64.0, 67.0, 71.0, 66.0]), // Bar 2: Em9
         (12.0, [48.0, 55.0, 60.0, 64.0, 67.0, 64.0]), // Bar 3: Cmaj7
         (18.0, [50.0, 57.0, 62.0, 66.0, 69.0, 62.0]), // Bar 4: D6 -> D7
         (24.0, [52.0, 59.0, 62.0, 67.0, 71.0, 67.0]), // Bar 5: Em7
@@ -2315,13 +3324,13 @@ fn build_aquarium_rich_loop() -> RichMusicLoop {
 
     // 6. Crystalline rising-bubble MusicBoxBell chimes & Bar-8 harp cascade turnaround.
     let bubbles: &[(f32, f32, f32)] = &[
-        (4.5, 79.0, 0.32),  // G5
+        (4.5, 79.0, 0.32),   // G5
         (10.5, 83.0, -0.30), // B5
-        (16.5, 84.0, 0.28), // C6
+        (16.5, 84.0, 0.28),  // C6
         (22.5, 81.0, -0.28), // A5
-        (28.5, 86.0, 0.34), // D6
+        (28.5, 86.0, 0.34),  // D6
         (34.5, 83.0, -0.32), // B5
-        (40.5, 81.0, 0.28), // A5
+        (40.5, 81.0, 0.28),  // A5
     ];
     for &(pos, midi, pan) in bubbles {
         push_note(
@@ -2405,14 +3414,70 @@ fn build_aquarium_victory_march() -> Vec<ScheduledNote> {
         (1.42, 0.90, 79.0), // G5 home sparkle!
     ];
     for &(t, dur, m) in lead {
-        notes.push(ScheduledNote::new(t, dur, m, 0.52, Timbre::Vibraphone, -0.10, 0.55));
-        notes.push(ScheduledNote::new(t + 0.02, dur, m - 12.0, 0.30, Timbre::DesertFlute, 0.16, 0.48));
-        notes.push(ScheduledNote::new(t + 0.04, dur * 0.75, m + 12.0, 0.20, Timbre::Celesta, 0.22, 0.62));
+        notes.push(ScheduledNote::new(
+            t,
+            dur,
+            m,
+            0.52,
+            Timbre::Vibraphone,
+            -0.10,
+            0.55,
+        ));
+        notes.push(ScheduledNote::new(
+            t + 0.02,
+            dur,
+            m - 12.0,
+            0.30,
+            Timbre::DesertFlute,
+            0.16,
+            0.48,
+        ));
+        notes.push(ScheduledNote::new(
+            t + 0.04,
+            dur * 0.75,
+            m + 12.0,
+            0.20,
+            Timbre::Celesta,
+            0.22,
+            0.62,
+        ));
     }
-    notes.push(ScheduledNote::new(0.0, 0.90, 55.0, 0.24, Timbre::WarmPad, -0.25, 0.50));
-    notes.push(ScheduledNote::new(0.90, 1.25, 55.0, 0.28, Timbre::WarmPad, 0.25, 0.55));
-    notes.push(ScheduledNote::new(1.42, 0.90, 43.0, 0.42, Timbre::SoftBass, 0.0, 0.18));
-    notes.push(ScheduledNote::new(1.46, 0.95, 86.0, 0.32, Timbre::MusicBoxBell, 0.28, 0.68));
+    notes.push(ScheduledNote::new(
+        0.0,
+        0.90,
+        55.0,
+        0.24,
+        Timbre::WarmPad,
+        -0.25,
+        0.50,
+    ));
+    notes.push(ScheduledNote::new(
+        0.90,
+        1.25,
+        55.0,
+        0.28,
+        Timbre::WarmPad,
+        0.25,
+        0.55,
+    ));
+    notes.push(ScheduledNote::new(
+        1.42,
+        0.90,
+        43.0,
+        0.42,
+        Timbre::SoftBass,
+        0.0,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        1.46,
+        0.95,
+        86.0,
+        0.32,
+        Timbre::MusicBoxBell,
+        0.28,
+        0.68,
+    ));
     notes
 }
 
@@ -2466,21 +3531,53 @@ fn build_castle_rich_loop() -> RichMusicLoop {
     // 8-bar harmonic progression: (bass_midi, chord_triad_and_color, arp_pattern_6)
     let bars: &[(f32, [f32; 3], [f32; 6])] = &[
         // Bar 1: G Major
-        (43.0, [55.0, 59.0, 62.0], [55.0, 59.0, 62.0, 67.0, 62.0, 59.0]),
+        (
+            43.0,
+            [55.0, 59.0, 62.0],
+            [55.0, 59.0, 62.0, 67.0, 62.0, 59.0],
+        ),
         // Bar 2: D/F#
-        (42.0, [54.0, 57.0, 62.0], [54.0, 57.0, 62.0, 66.0, 62.0, 57.0]),
+        (
+            42.0,
+            [54.0, 57.0, 62.0],
+            [54.0, 57.0, 62.0, 66.0, 62.0, 57.0],
+        ),
         // Bar 3: Em7
-        (40.0, [55.0, 59.0, 64.0], [52.0, 55.0, 59.0, 62.0, 59.0, 55.0]),
+        (
+            40.0,
+            [55.0, 59.0, 64.0],
+            [52.0, 55.0, 59.0, 62.0, 59.0, 55.0],
+        ),
         // Bar 4: Cmaj7
-        (48.0, [55.0, 60.0, 64.0], [48.0, 55.0, 59.0, 64.0, 59.0, 55.0]),
+        (
+            48.0,
+            [55.0, 60.0, 64.0],
+            [48.0, 55.0, 59.0, 64.0, 59.0, 55.0],
+        ),
         // Bar 5: G Major (Section B lift)
-        (43.0, [55.0, 59.0, 62.0], [55.0, 62.0, 67.0, 71.0, 67.0, 62.0]),
+        (
+            43.0,
+            [55.0, 59.0, 62.0],
+            [55.0, 62.0, 67.0, 71.0, 67.0, 62.0],
+        ),
         // Bar 6: D Major
-        (50.0, [54.0, 57.0, 62.0], [50.0, 57.0, 62.0, 66.0, 62.0, 57.0]),
+        (
+            50.0,
+            [54.0, 57.0, 62.0],
+            [50.0, 57.0, 62.0, 66.0, 62.0, 57.0],
+        ),
         // Bar 7: Am7
-        (45.0, [55.0, 60.0, 64.0], [52.0, 57.0, 60.0, 64.0, 60.0, 57.0]),
+        (
+            45.0,
+            [55.0, 60.0, 64.0],
+            [52.0, 57.0, 60.0, 64.0, 60.0, 57.0],
+        ),
         // Bar 8: D7 resolution back to G Major
-        (50.0, [54.0, 57.0, 60.0], [50.0, 54.0, 57.0, 60.0, 62.0, 66.0]),
+        (
+            50.0,
+            [54.0, 57.0, 60.0],
+            [50.0, 54.0, 57.0, 60.0, 62.0, 66.0],
+        ),
     ];
 
     for (bar_idx, &(bass, chord, arp)) in bars.iter().enumerate() {
@@ -2503,10 +3600,40 @@ fn build_castle_rich_loop() -> RichMusicLoop {
         }
 
         // 2. Buoyant medieval walking bass (beats 0, 2, gentle pickup on 3.5).
-        push_note(&mut notes, LoopVoiceRole::Bass, b, 1.35, bass, 0.24, Timbre::SoftBass, -0.06, 0.16);
-        push_note(&mut notes, LoopVoiceRole::Bass, b + 2.0, 1.10, bass + 7.0, 0.19, Timbre::SoftBass, 0.06, 0.16);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            b,
+            1.35,
+            bass,
+            0.24,
+            Timbre::SoftBass,
+            -0.06,
+            0.16,
+        );
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Bass,
+            b + 2.0,
+            1.10,
+            bass + 7.0,
+            0.19,
+            Timbre::SoftBass,
+            0.06,
+            0.16,
+        );
         if bar_idx == 3 || bar_idx == 7 {
-            push_note(&mut notes, LoopVoiceRole::Bass, b + 3.0, 0.85, bass + 5.0, 0.17, Timbre::SoftBass, 0.0, 0.18);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b + 3.0,
+                0.85,
+                bass + 5.0,
+                0.17,
+                Timbre::SoftBass,
+                0.0,
+                0.18,
+            );
         }
 
         // 3. Interlocking stereo LutePluck & HarpPluck accompaniment.
@@ -2521,7 +3648,11 @@ fn build_castle_rich_loop() -> RichMusicLoop {
                     1.05,
                     m + if is_lute { 0.0 } else { 12.0 },
                     if is_lute { 0.145 } else { 0.115 },
-                    if is_lute { Timbre::LutePluck } else { Timbre::HarpPluck },
+                    if is_lute {
+                        Timbre::LutePluck
+                    } else {
+                        Timbre::HarpPluck
+                    },
                     if is_lute { -0.32 } else { 0.32 },
                     0.46,
                 );
@@ -2529,8 +3660,28 @@ fn build_castle_rich_loop() -> RichMusicLoop {
         }
 
         // Extra eighth-note courtly lute sparkle on beats 0.5 and 2.5.
-        push_note(&mut notes, LoopVoiceRole::Ostinato, b + 0.5, 0.65, chord[2] + 12.0, 0.095, Timbre::LutePluck, -0.18, 0.42);
-        push_note(&mut notes, LoopVoiceRole::Ostinato, b + 2.5, 0.65, chord[1] + 12.0, 0.090, Timbre::HarpPluck, 0.22, 0.46);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Ostinato,
+            b + 0.5,
+            0.65,
+            chord[2] + 12.0,
+            0.095,
+            Timbre::LutePluck,
+            -0.18,
+            0.42,
+        );
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Ostinato,
+            b + 2.5,
+            0.65,
+            chord[1] + 12.0,
+            0.090,
+            Timbre::HarpPluck,
+            0.22,
+            0.46,
+        );
 
         // 4. Delicate FrameDrum minstrel dance pulse.
         push_note(
@@ -2572,18 +3723,18 @@ fn build_castle_rich_loop() -> RichMusicLoop {
 
     // 5. Section A (Bars 1–4): Noble, warm CastleBrass courtly melody in pure G Major.
     let brass_a: &[(f32, f32, f32, f32)] = &[
-        (0.0, 1.0, 67.0, 0.16), // G4
-        (1.0, 0.85, 71.0, 0.17), // B4
-        (2.0, 1.6, 74.0, 0.19), // D5
-        (4.0, 0.9, 74.0, 0.17), // D5
-        (5.0, 0.85, 78.0, 0.17), // F#5
-        (6.0, 1.6, 69.0, 0.18), // A4
-        (8.0, 0.9, 71.0, 0.17), // B4
-        (9.0, 0.85, 74.0, 0.18), // D5
-        (10.0, 1.5, 76.0, 0.19), // E5
-        (12.0, 1.0, 72.0, 0.17), // C5
+        (0.0, 1.0, 67.0, 0.16),   // G4
+        (1.0, 0.85, 71.0, 0.17),  // B4
+        (2.0, 1.6, 74.0, 0.19),   // D5
+        (4.0, 0.9, 74.0, 0.17),   // D5
+        (5.0, 0.85, 78.0, 0.17),  // F#5
+        (6.0, 1.6, 69.0, 0.18),   // A4
+        (8.0, 0.9, 71.0, 0.17),   // B4
+        (9.0, 0.85, 74.0, 0.18),  // D5
+        (10.0, 1.5, 76.0, 0.19),  // E5
+        (12.0, 1.0, 72.0, 0.17),  // C5
         (13.0, 0.85, 71.0, 0.16), // B4
-        (14.0, 1.6, 69.0, 0.17), // A4
+        (14.0, 1.6, 69.0, 0.17),  // A4
     ];
     for (i, &(pos, dur, midi, vel)) in brass_a.iter().enumerate() {
         push_note(
@@ -2603,16 +3754,16 @@ fn build_castle_rich_loop() -> RichMusicLoop {
     let flute_b: &[(f32, f32, f32, f32)] = &[
         (16.0, 1.35, 79.0, 0.20), // G5
         (17.5, 0.45, 78.0, 0.17), // F#5
-        (18.0, 1.6, 74.0, 0.20), // D5
-        (20.0, 1.0, 78.0, 0.19), // F#5
-        (21.0, 0.9, 76.0, 0.18), // E5
-        (22.0, 1.6, 74.0, 0.19), // D5
-        (24.0, 1.0, 76.0, 0.19), // E5
-        (25.0, 0.9, 72.0, 0.18), // C5
-        (26.0, 1.6, 71.0, 0.18), // B4
-        (28.0, 1.2, 69.0, 0.19), // A4
-        (29.5, 0.5, 71.0, 0.18), // B4
-        (30.0, 1.5, 74.0, 0.19), // D5 -> resolves cleanly to G4/G5 at Bar 1!
+        (18.0, 1.6, 74.0, 0.20),  // D5
+        (20.0, 1.0, 78.0, 0.19),  // F#5
+        (21.0, 0.9, 76.0, 0.18),  // E5
+        (22.0, 1.6, 74.0, 0.19),  // D5
+        (24.0, 1.0, 76.0, 0.19),  // E5
+        (25.0, 0.9, 72.0, 0.18),  // C5
+        (26.0, 1.6, 71.0, 0.18),  // B4
+        (28.0, 1.2, 69.0, 0.19),  // A4
+        (29.5, 0.5, 71.0, 0.18),  // B4
+        (30.0, 1.5, 74.0, 0.19),  // D5 -> resolves cleanly to G4/G5 at Bar 1!
     ];
     for &(pos, dur, midi, vel) in flute_b {
         push_note(
@@ -2700,8 +3851,24 @@ fn build_castle_victory_march() -> Vec<ScheduledNote> {
         (1.22, 0.92, 79.0),
     ];
     for &(t, dur, m) in fanfare {
-        notes.push(ScheduledNote::new(t, dur, m, 0.48, Timbre::CastleBrass, -0.08, 0.50));
-        notes.push(ScheduledNote::new(t + 0.02, dur * 0.85, m - 12.0, 0.30, Timbre::LutePluck, 0.18, 0.42));
+        notes.push(ScheduledNote::new(
+            t,
+            dur,
+            m,
+            0.48,
+            Timbre::CastleBrass,
+            -0.08,
+            0.50,
+        ));
+        notes.push(ScheduledNote::new(
+            t + 0.02,
+            dur * 0.85,
+            m - 12.0,
+            0.30,
+            Timbre::LutePluck,
+            0.18,
+            0.42,
+        ));
     }
     // Royal marching snare/kettle pulse + final bell chord.
     for i in 0..6 {
@@ -2715,10 +3882,42 @@ fn build_castle_victory_march() -> Vec<ScheduledNote> {
             0.22,
         ));
     }
-    notes.push(ScheduledNote::new(1.24, 1.0, 83.0, 0.30, Timbre::MusicBoxBell, 0.26, 0.66));
-    notes.push(ScheduledNote::new(1.26, 1.0, 86.0, 0.28, Timbre::Celesta, -0.26, 0.66));
-    notes.push(ScheduledNote::new(1.22, 0.92, 43.0, 0.42, Timbre::SoftBass, 0.0, 0.18));
-    notes.push(ScheduledNote::new(0.0, 2.0, 55.0, 0.22, Timbre::WarmPad, 0.0, 0.50));
+    notes.push(ScheduledNote::new(
+        1.24,
+        1.0,
+        83.0,
+        0.30,
+        Timbre::MusicBoxBell,
+        0.26,
+        0.66,
+    ));
+    notes.push(ScheduledNote::new(
+        1.26,
+        1.0,
+        86.0,
+        0.28,
+        Timbre::Celesta,
+        -0.26,
+        0.66,
+    ));
+    notes.push(ScheduledNote::new(
+        1.22,
+        0.92,
+        43.0,
+        0.42,
+        Timbre::SoftBass,
+        0.0,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        0.0,
+        2.0,
+        55.0,
+        0.22,
+        Timbre::WarmPad,
+        0.0,
+        0.50,
+    ));
     notes
 }
 
@@ -2781,40 +3980,104 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
     let bars: &[(f32, [f32; 3], [f32; 6])] = &[
         // --- Section A (Bars 0..3): Departure from the Cloud Pier ---
         // Bar 0: Cmaj7
-        (48.0, [52.0, 55.0, 59.0], [48.0, 55.0, 64.0, 67.0, 71.0, 67.0]),
+        (
+            48.0,
+            [52.0, 55.0, 59.0],
+            [48.0, 55.0, 64.0, 67.0, 71.0, 67.0],
+        ),
         // Bar 1: G/B
-        (47.0, [50.0, 55.0, 59.0], [47.0, 55.0, 62.0, 67.0, 71.0, 67.0]),
+        (
+            47.0,
+            [50.0, 55.0, 59.0],
+            [47.0, 55.0, 62.0, 67.0, 71.0, 67.0],
+        ),
         // Bar 2: Am7
-        (45.0, [52.0, 55.0, 60.0], [45.0, 52.0, 60.0, 64.0, 67.0, 64.0]),
+        (
+            45.0,
+            [52.0, 55.0, 60.0],
+            [45.0, 52.0, 60.0, 64.0, 67.0, 64.0],
+        ),
         // Bar 3: Em7/G
-        (43.0, [52.0, 55.0, 59.0], [43.0, 55.0, 62.0, 64.0, 67.0, 71.0]),
+        (
+            43.0,
+            [52.0, 55.0, 59.0],
+            [43.0, 55.0, 62.0, 64.0, 67.0, 71.0],
+        ),
         // --- Section A' (Bars 4..7): Rising Through Sunlit Clouds ---
         // Bar 4: Fmaj7
-        (41.0, [53.0, 57.0, 60.0], [41.0, 53.0, 60.0, 64.0, 69.0, 64.0]),
+        (
+            41.0,
+            [53.0, 57.0, 60.0],
+            [41.0, 53.0, 60.0, 64.0, 69.0, 64.0],
+        ),
         // Bar 5: C/E
-        (40.0, [52.0, 55.0, 60.0], [40.0, 52.0, 60.0, 64.0, 67.0, 64.0]),
+        (
+            40.0,
+            [52.0, 55.0, 60.0],
+            [40.0, 52.0, 60.0, 64.0, 67.0, 64.0],
+        ),
         // Bar 6: Dm9
-        (38.0, [53.0, 57.0, 60.0], [50.0, 57.0, 60.0, 64.0, 69.0, 64.0]),
+        (
+            38.0,
+            [53.0, 57.0, 60.0],
+            [50.0, 57.0, 60.0, 64.0, 69.0, 64.0],
+        ),
         // Bar 7: G9sus4 -> G7 (neutral D-G-F pad avoids C/B clash)
-        (43.0, [50.0, 55.0, 65.0], [43.0, 50.0, 60.0, 65.0, 59.0, 67.0]),
+        (
+            43.0,
+            [50.0, 55.0, 65.0],
+            [43.0, 50.0, 60.0, 65.0, 59.0, 67.0],
+        ),
         // --- Section B (Bars 8..11): Climax — Soaring Above the Cloud Sea ---
         // Bar 8: Fmaj7(#11)
-        (41.0, [53.0, 57.0, 60.0], [53.0, 60.0, 64.0, 69.0, 72.0, 69.0]),
+        (
+            41.0,
+            [53.0, 57.0, 60.0],
+            [53.0, 60.0, 64.0, 69.0, 72.0, 69.0],
+        ),
         // Bar 9: G6
-        (43.0, [55.0, 59.0, 62.0], [55.0, 62.0, 67.0, 71.0, 74.0, 71.0]),
+        (
+            43.0,
+            [55.0, 59.0, 62.0],
+            [55.0, 62.0, 67.0, 71.0, 74.0, 71.0],
+        ),
         // Bar 10: Em7 (beats 0..2) -> E7/G# (beat 2..3; neutral E-B-D pad avoids G/G# clash)
-        (40.0, [52.0, 59.0, 62.0], [52.0, 59.0, 64.0, 67.0, 56.0, 68.0]),
+        (
+            40.0,
+            [52.0, 59.0, 62.0],
+            [52.0, 59.0, 64.0, 67.0, 56.0, 68.0],
+        ),
         // Bar 11: Am9
-        (45.0, [52.0, 57.0, 60.0], [57.0, 64.0, 67.0, 71.0, 72.0, 76.0]),
+        (
+            45.0,
+            [52.0, 57.0, 60.0],
+            [57.0, 64.0, 67.0, 71.0, 72.0, 76.0],
+        ),
         // --- Section C (Bars 12..15): Dreamy Homecoming & Seamless Turnaround ---
         // Bar 12: Dm7/F (pedal bass F!)
-        (41.0, [50.0, 57.0, 60.0], [53.0, 57.0, 60.0, 62.0, 65.0, 69.0]),
+        (
+            41.0,
+            [50.0, 57.0, 60.0],
+            [53.0, 57.0, 60.0, 62.0, 65.0, 69.0],
+        ),
         // Bar 13: Fm6 (magical nostalgic storybook color: F-Ab-C-D!)
-        (41.0, [53.0, 56.0, 60.0], [53.0, 60.0, 62.0, 65.0, 68.0, 72.0]),
+        (
+            41.0,
+            [53.0, 56.0, 60.0],
+            [53.0, 60.0, 62.0, 65.0, 68.0, 72.0],
+        ),
         // Bar 14: C/G
-        (43.0, [52.0, 55.0, 60.0], [55.0, 60.0, 64.0, 67.0, 72.0, 67.0]),
+        (
+            43.0,
+            [52.0, 55.0, 60.0],
+            [55.0, 60.0, 64.0, 67.0, 72.0, 67.0],
+        ),
         // Bar 15: G9sus4 -> G7 (airy cadence back into Cmaj7)
-        (43.0, [50.0, 55.0, 65.0], [43.0, 55.0, 62.0, 65.0, 62.0, 71.0]),
+        (
+            43.0,
+            [50.0, 55.0, 65.0],
+            [43.0, 55.0, 62.0, 65.0, 62.0, 71.0],
+        ),
     ];
 
     for (bar_idx, &(bass, pad, arp)) in bars.iter().enumerate() {
@@ -2851,15 +4114,65 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         let bass_vel = if is_climax { 0.23 } else { 0.195 };
         if bar_idx == 10 {
             // Bar 10: Em7 -> E7/G# bass climb!
-            push_note(&mut notes, LoopVoiceRole::Bass, b, 1.85, bass, bass_vel, Timbre::SoftBass, -0.04, 0.16);
-            push_note(&mut notes, LoopVoiceRole::Bass, b + 2.0, 0.95, 44.0, bass_vel * 0.95, Timbre::SoftBass, 0.04, 0.18);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b,
+                1.85,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.04,
+                0.16,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b + 2.0,
+                0.95,
+                44.0,
+                bass_vel * 0.95,
+                Timbre::SoftBass,
+                0.04,
+                0.18,
+            );
         } else if bar_idx == 11 {
             // Bar 11: Am9 -> passing G2 down to F2 (Dm7/F)!
-            push_note(&mut notes, LoopVoiceRole::Bass, b, 1.85, bass, bass_vel, Timbre::SoftBass, -0.04, 0.16);
-            push_note(&mut notes, LoopVoiceRole::Bass, b + 2.0, 0.95, 43.0, bass_vel * 0.86, Timbre::SoftBass, 0.04, 0.16);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b,
+                1.85,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.04,
+                0.16,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b + 2.0,
+                0.95,
+                43.0,
+                bass_vel * 0.86,
+                Timbre::SoftBass,
+                0.04,
+                0.16,
+            );
         } else {
             let dur = if bar_idx == 15 { 2.30 } else { 2.45 };
-            push_note(&mut notes, LoopVoiceRole::Bass, b, dur, bass, bass_vel, Timbre::SoftBass, -0.04, 0.16);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                b,
+                dur,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.04,
+                0.16,
+            );
             // Gentle fifth-lift heartbeat on beat 2 in A' and B for graceful waltz sway.
             if is_section_a_prime || is_climax {
                 push_note(
@@ -2902,14 +4215,74 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
             }
         } else {
             // Beat 0: warm low-mid root anchor
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b, 1.35, arp[0], 0.105, Timbre::FeltPiano, -0.24, 0.42);
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b + 0.04, 1.15, arp[1], 0.085, Timbre::FeltPiano, -0.14, 0.44);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b,
+                1.35,
+                arp[0],
+                0.105,
+                Timbre::FeltPiano,
+                -0.24,
+                0.42,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b + 0.04,
+                1.15,
+                arp[1],
+                0.085,
+                Timbre::FeltPiano,
+                -0.14,
+                0.44,
+            );
             // Beat 1: rolled upper waltz chord ("Pah")
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b + 1.0, 0.90, arp[2], 0.088, Timbre::FeltPiano, -0.06, 0.46);
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b + 1.04, 0.90, arp[3], 0.082, Timbre::FeltPiano, 0.12, 0.46);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b + 1.0,
+                0.90,
+                arp[2],
+                0.088,
+                Timbre::FeltPiano,
+                -0.06,
+                0.46,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b + 1.04,
+                0.90,
+                arp[3],
+                0.082,
+                Timbre::FeltPiano,
+                0.12,
+                0.46,
+            );
             // Beat 2: lighter floating chord ("Pah")
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b + 2.0, 0.85, arp[4], 0.078, Timbre::FeltPiano, 0.18, 0.48);
-            push_note(&mut notes, LoopVoiceRole::Ostinato, b + 2.04, 0.85, arp[5], 0.072, Timbre::FeltPiano, 0.28, 0.48);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b + 2.0,
+                0.85,
+                arp[4],
+                0.078,
+                Timbre::FeltPiano,
+                0.18,
+                0.48,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Ostinato,
+                b + 2.04,
+                0.85,
+                arp[5],
+                0.072,
+                Timbre::FeltPiano,
+                0.28,
+                0.48,
+            );
         }
 
         // 4. Stereo HarpPluck breezes & silky wind-gust waves (varied per section).
@@ -2991,16 +4364,16 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
     // 6. SECTION A (Bars 0..3, beats 0..12): Singing Parisian Accordion Theme
     // -------------------------------------------------------------------------
     let acc_a: &[(f32, f32, f32, f32)] = &[
-        (0.0, 1.40, 76.0, 0.165), // E5
-        (1.5, 0.48, 79.0, 0.145), // G5
-        (2.0, 0.96, 84.0, 0.178), // C6 (lift!)
-        (3.0, 1.40, 83.0, 0.170), // B5
-        (4.5, 0.48, 81.0, 0.145), // A5
-        (5.0, 0.96, 79.0, 0.160), // G5
-        (6.0, 0.95, 76.0, 0.158), // E5
-        (7.0, 0.95, 79.0, 0.165), // G5
-        (8.0, 0.96, 81.0, 0.172), // A5
-        (9.0, 1.85, 79.0, 0.168), // G5 (floating breath)
+        (0.0, 1.40, 76.0, 0.165),  // E5
+        (1.5, 0.48, 79.0, 0.145),  // G5
+        (2.0, 0.96, 84.0, 0.178),  // C6 (lift!)
+        (3.0, 1.40, 83.0, 0.170),  // B5
+        (4.5, 0.48, 81.0, 0.145),  // A5
+        (5.0, 0.96, 79.0, 0.160),  // G5
+        (6.0, 0.95, 76.0, 0.158),  // E5
+        (7.0, 0.95, 79.0, 0.165),  // G5
+        (8.0, 0.96, 81.0, 0.172),  // A5
+        (9.0, 1.85, 79.0, 0.168),  // G5 (floating breath)
         (11.0, 0.48, 76.0, 0.145), // E5 pickup
         (11.5, 0.48, 79.0, 0.155), // G5 pickup into A'
     ];
@@ -3023,7 +4396,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (6.0, 2.8, 64.0_f32, 0.068_f32), // E4
         (9.0, 2.8, 67.0, 0.072),         // G4
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.24, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.24,
+            0.58,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3042,7 +4425,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (23.0, 0.95, 79.0, 0.152), // G5
     ];
     for &(pos, dur, midi, vel) in acc_ap {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::Accordion, -0.18, 0.46);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Accordion,
+            -0.18,
+            0.46,
+        );
     }
 
     let flute_ap: &[(f32, f32, f32, f32)] = &[
@@ -3059,7 +4452,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (23.0, 0.98, 83.0, 0.185), // B5 leading into Climax C6!
     ];
     for &(pos, dur, midi, vel) in flute_ap {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::DesertFlute, 0.18, 0.54);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            0.18,
+            0.54,
+        );
     }
 
     // ChamberStrings lush rising counterline across A'
@@ -3070,7 +4473,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (21.0, 1.9, 72.0, 0.092),         // C5 (G9sus4)
         (23.0, 0.95, 71.0, 0.098),        // B4 (G7 resolution!)
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.0, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.0,
+            0.58,
+        );
     }
 
     // Bar 7 ascending Harp glissando launching into Section B!
@@ -3144,7 +4557,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (33.0, 1.85, 72.0, 0.128),         // C5 (resolving G#->A/C warmth)
         (35.0, 0.95, 76.0, 0.120),         // E5
     ] {
-        push_note(&mut notes, LoopVoiceRole::Ostinato, pos, dur, midi, vel, Timbre::Accordion, -0.24, 0.48);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Ostinato,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Accordion,
+            -0.24,
+            0.48,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3166,7 +4589,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (47.5, 0.48, 74.0, 0.148), // D5 -> silky step to E5 at beat 0.0!
     ];
     for &(pos, dur, midi, vel) in acc_c {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::Accordion, -0.12, 0.50);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Accordion,
+            -0.12,
+            0.50,
+        );
     }
 
     // Pure DesertFlute tender echo & octave halo in Section C
@@ -3179,7 +4612,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (45.0, 1.40, 79.0, 0.130),         // G5
         (46.5, 1.25, 74.0, 0.118),         // D5 gentle fade into Bar 0
     ] {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::DesertFlute, 0.18, 0.56);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            0.18,
+            0.56,
+        );
     }
 
     // Softly fading ChamberStrings sustain in Section C (Fm6 -> C/G glow)
@@ -3188,7 +4631,17 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
         (39.0, 2.8, 68.0, 0.088),         // Ab4 (pure heart-melting suspension!)
         (42.0, 2.8, 67.0, 0.080),         // G4
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.0, 0.62);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.0,
+            0.62,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3218,20 +4671,20 @@ fn build_sky_harbor_rich_loop() -> RichMusicLoop {
 
     // Sunlit Celesta & MusicBoxBell sky-glints placed strictly on chord tones
     for &(pos, midi, timbre, pan) in &[
-        (10.0, 83.0_f32, Timbre::Celesta, 0.34_f32),      // Bar 3 B5
-        (10.5, 86.0, Timbre::Celesta, -0.26),             // Bar 3 D6
-        (11.0, 88.0, Timbre::MusicBoxBell, 0.22),         // Bar 3 E6
-        (14.0, 88.0, Timbre::Celesta, -0.34),             // Bar 4 E6
-        (20.0, 88.0, Timbre::MusicBoxBell, 0.34),         // Bar 6 E6
-        (26.0, 88.0, Timbre::Celesta, 0.30),              // Bar 8 E6
-        (28.0, 86.0, Timbre::Celesta, -0.32),             // Bar 9 D6
-        (29.0, 91.0, Timbre::MusicBoxBell, 0.32),         // Bar 9 G6
-        (33.5, 88.0, Timbre::Celesta, -0.28),             // Bar 11 E6
-        (35.0, 84.0, Timbre::Celesta, 0.28),              // Bar 11 C6
-        (39.5, 84.0, Timbre::MusicBoxBell, 0.30),         // Bar 13 C6 (Fm6 sparkle!)
-        (41.0, 86.0, Timbre::Celesta, -0.30),             // Bar 13 D6 (Fm6 6th!)
-        (44.0, 88.0, Timbre::Celesta, 0.26),              // Bar 14 E6
-        (46.5, 86.0, Timbre::MusicBoxBell, -0.24),        // Bar 15 D6
+        (10.0, 83.0_f32, Timbre::Celesta, 0.34_f32), // Bar 3 B5
+        (10.5, 86.0, Timbre::Celesta, -0.26),        // Bar 3 D6
+        (11.0, 88.0, Timbre::MusicBoxBell, 0.22),    // Bar 3 E6
+        (14.0, 88.0, Timbre::Celesta, -0.34),        // Bar 4 E6
+        (20.0, 88.0, Timbre::MusicBoxBell, 0.34),    // Bar 6 E6
+        (26.0, 88.0, Timbre::Celesta, 0.30),         // Bar 8 E6
+        (28.0, 86.0, Timbre::Celesta, -0.32),        // Bar 9 D6
+        (29.0, 91.0, Timbre::MusicBoxBell, 0.32),    // Bar 9 G6
+        (33.5, 88.0, Timbre::Celesta, -0.28),        // Bar 11 E6
+        (35.0, 84.0, Timbre::Celesta, 0.28),         // Bar 11 C6
+        (39.5, 84.0, Timbre::MusicBoxBell, 0.30),    // Bar 13 C6 (Fm6 sparkle!)
+        (41.0, 86.0, Timbre::Celesta, -0.30),        // Bar 13 D6 (Fm6 6th!)
+        (44.0, 88.0, Timbre::Celesta, 0.26),         // Bar 14 E6
+        (46.5, 86.0, Timbre::MusicBoxBell, -0.24),   // Bar 15 D6
     ] {
         push_note(
             &mut notes,
@@ -3332,40 +4785,104 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
     let bars: &[(f32, [f32; 3], [f32; 6])] = &[
         // --- Chapter A (Bars 0..3): Dancing Snowflakes ---
         // Bar 0: Emaj7 (E G# B D#)
-        (52.0, [56.0, 59.0, 63.0], [52.0, 59.0, 64.0, 68.0, 71.0, 68.0]),
+        (
+            52.0,
+            [56.0, 59.0, 63.0],
+            [52.0, 59.0, 64.0, 68.0, 71.0, 68.0],
+        ),
         // Bar 1: B/D# (D# F# B)
-        (51.0, [54.0, 59.0, 63.0], [51.0, 59.0, 66.0, 71.0, 75.0, 71.0]),
+        (
+            51.0,
+            [54.0, 59.0, 63.0],
+            [51.0, 59.0, 66.0, 71.0, 75.0, 71.0],
+        ),
         // Bar 2: C#m7 (C# E G# B)
-        (49.0, [56.0, 59.0, 64.0], [49.0, 56.0, 64.0, 68.0, 71.0, 68.0]),
+        (
+            49.0,
+            [56.0, 59.0, 64.0],
+            [49.0, 56.0, 64.0, 68.0, 71.0, 68.0],
+        ),
         // Bar 3: G#m7/B (B D# F# G#)
-        (47.0, [56.0, 59.0, 63.0], [47.0, 54.0, 63.0, 68.0, 71.0, 68.0]),
+        (
+            47.0,
+            [56.0, 59.0, 63.0],
+            [47.0, 54.0, 63.0, 68.0, 71.0, 68.0],
+        ),
         // --- Chapter A' (Bars 4..7): Warm Igloo Hearth ---
         // Bar 4: Amaj7 (A C# E G#)
-        (45.0, [57.0, 61.0, 64.0], [45.0, 57.0, 64.0, 68.0, 73.0, 68.0]),
+        (
+            45.0,
+            [57.0, 61.0, 64.0],
+            [45.0, 57.0, 64.0, 68.0, 73.0, 68.0],
+        ),
         // Bar 5: E/G# (G# B E)
-        (44.0, [56.0, 59.0, 64.0], [44.0, 56.0, 64.0, 68.0, 71.0, 68.0]),
+        (
+            44.0,
+            [56.0, 59.0, 64.0],
+            [44.0, 56.0, 64.0, 68.0, 71.0, 68.0],
+        ),
         // Bar 6: F#m9 (F# A C# E G#)
-        (42.0, [57.0, 61.0, 64.0], [54.0, 61.0, 64.0, 68.0, 73.0, 68.0]),
+        (
+            42.0,
+            [57.0, 61.0, 64.0],
+            [54.0, 61.0, 64.0, 68.0, 73.0, 68.0],
+        ),
         // Bar 7: B9sus4 -> B7 (neutral F#-B-A pad avoids E/D# rub)
-        (47.0, [54.0, 59.0, 69.0], [47.0, 54.0, 64.0, 69.0, 63.0, 71.0]),
+        (
+            47.0,
+            [54.0, 59.0, 69.0],
+            [47.0, 54.0, 64.0, 69.0, 63.0, 71.0],
+        ),
         // --- Chapter B (Bars 8..11): Aurora Borealis Dance (Climax!) ---
         // Bar 8: Amaj7(#11) (A C# E G# D#)
-        (45.0, [57.0, 61.0, 64.0], [57.0, 64.0, 68.0, 73.0, 76.0, 73.0]),
+        (
+            45.0,
+            [57.0, 61.0, 64.0],
+            [57.0, 64.0, 68.0, 73.0, 76.0, 73.0],
+        ),
         // Bar 9: B6 (B D# F# G#)
-        (47.0, [59.0, 63.0, 66.0], [59.0, 66.0, 71.0, 75.0, 78.0, 75.0]),
+        (
+            47.0,
+            [59.0, 63.0, 66.0],
+            [59.0, 66.0, 71.0, 75.0, 78.0, 75.0],
+        ),
         // Bar 10: G#m7 (eighths 0..4) -> G#7/B# (eighths 4..6; neutral G#-D#-F# pad avoids B/C rub)
-        (44.0, [56.0, 63.0, 66.0], [56.0, 63.0, 68.0, 71.0, 60.0, 72.0]),
+        (
+            44.0,
+            [56.0, 63.0, 66.0],
+            [56.0, 63.0, 68.0, 71.0, 60.0, 72.0],
+        ),
         // Bar 11: C#m9 (C# E G# B D#)
-        (49.0, [56.0, 61.0, 64.0], [61.0, 68.0, 71.0, 75.0, 76.0, 80.0]),
+        (
+            49.0,
+            [56.0, 61.0, 64.0],
+            [61.0, 68.0, 71.0, 75.0, 76.0, 80.0],
+        ),
         // --- Chapter C (Bars 12..15): Starlit Polar Night ---
         // Bar 12: F#m7/A (pedal bass A!)
-        (45.0, [54.0, 61.0, 64.0], [57.0, 61.0, 64.0, 66.0, 69.0, 73.0]),
+        (
+            45.0,
+            [54.0, 61.0, 64.0],
+            [57.0, 61.0, 64.0, 66.0, 69.0, 73.0],
+        ),
         // Bar 13: Am6 (magical polar starlight color: A C E F#!)
-        (45.0, [57.0, 60.0, 64.0], [57.0, 64.0, 66.0, 69.0, 72.0, 76.0]),
+        (
+            45.0,
+            [57.0, 60.0, 64.0],
+            [57.0, 64.0, 66.0, 69.0, 72.0, 76.0],
+        ),
         // Bar 14: E/B (serene crystalline resolution)
-        (47.0, [56.0, 59.0, 64.0], [59.0, 64.0, 68.0, 71.0, 76.0, 71.0]),
+        (
+            47.0,
+            [56.0, 59.0, 64.0],
+            [59.0, 64.0, 68.0, 71.0, 76.0, 71.0],
+        ),
         // Bar 15: B9sus4 -> B7 (delicate turnaround into Emaj7)
-        (47.0, [54.0, 59.0, 69.0], [47.0, 59.0, 66.0, 69.0, 66.0, 75.0]),
+        (
+            47.0,
+            [54.0, 59.0, 69.0],
+            [47.0, 59.0, 66.0, 69.0, 66.0, 75.0],
+        ),
     ];
 
     for (bar_idx, &(bass, pad, arp)) in bars.iter().enumerate() {
@@ -3385,21 +4902,81 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         let pad_dur = if bar_idx == 15 { 5.0 } else { 5.75 };
         for (i, &c) in pad.iter().enumerate() {
             let pan = -0.36 + i as f32 * 0.36;
-            push_note(&mut notes, LoopVoiceRole::Pad, e, pad_dur, c, pad_vel, Timbre::WarmPad, pan, 0.64);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Pad,
+                e,
+                pad_dur,
+                c,
+                pad_vel,
+                Timbre::WarmPad,
+                pan,
+                0.64,
+            );
         }
 
         // 2. Buoyant 6/8 pizzicato SoftBass (beats 0 & 3, plus expressive passing bass in B).
         let bass_vel = if is_climax { 0.225 } else { 0.185 };
         if bar_idx == 10 {
-            push_note(&mut notes, LoopVoiceRole::Bass, e, 3.6, bass, bass_vel, Timbre::SoftBass, -0.05, 0.16);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                e,
+                3.6,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.05,
+                0.16,
+            );
             // B# (= C3, midi 48) leading smoothly up to C#3 (49)!
-            push_note(&mut notes, LoopVoiceRole::Bass, e + 4.0, 1.85, 48.0, bass_vel * 0.94, Timbre::SoftBass, 0.05, 0.18);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                e + 4.0,
+                1.85,
+                48.0,
+                bass_vel * 0.94,
+                Timbre::SoftBass,
+                0.05,
+                0.18,
+            );
         } else if bar_idx == 11 {
-            push_note(&mut notes, LoopVoiceRole::Bass, e, 3.6, bass, bass_vel, Timbre::SoftBass, -0.05, 0.16);
-            push_note(&mut notes, LoopVoiceRole::Bass, e + 4.0, 1.85, 47.0, bass_vel * 0.86, Timbre::SoftBass, 0.05, 0.16);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                e,
+                3.6,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.05,
+                0.16,
+            );
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                e + 4.0,
+                1.85,
+                47.0,
+                bass_vel * 0.86,
+                Timbre::SoftBass,
+                0.05,
+                0.16,
+            );
         } else {
             let dur = if bar_idx == 15 { 4.5 } else { 3.2 };
-            push_note(&mut notes, LoopVoiceRole::Bass, e, dur, bass, bass_vel, Timbre::SoftBass, -0.05, 0.16);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Bass,
+                e,
+                dur,
+                bass,
+                bass_vel,
+                Timbre::SoftBass,
+                -0.05,
+                0.16,
+            );
             if bar_idx != 15 {
                 push_note(
                     &mut notes,
@@ -3459,7 +5036,11 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
                     2.1,
                     if use_harp && step_i >= 2 { m + 12.0 } else { m },
                     (if use_harp { 0.092 } else { 0.082 }) * accent,
-                    if use_harp { Timbre::HarpPluck } else { Timbre::FeltPiano },
+                    if use_harp {
+                        Timbre::HarpPluck
+                    } else {
+                        Timbre::FeltPiano
+                    },
                     pan,
                     0.54,
                 );
@@ -3475,9 +5056,29 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
             } else {
                 0.042
             };
-            push_note(&mut notes, LoopVoiceRole::Percussion, e, 0.55, 45.0, p_vel, Timbre::FrameDrum, 0.0, 0.22);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Percussion,
+                e,
+                0.55,
+                45.0,
+                p_vel,
+                Timbre::FrameDrum,
+                0.0,
+                0.22,
+            );
             if is_climax || bar_idx == 5 || bar_idx == 7 || bar_idx == 13 {
-                push_note(&mut notes, LoopVoiceRole::Percussion, e + 3.0, 0.45, 52.0, p_vel * 0.56, Timbre::FrameDrum, 0.14, 0.24);
+                push_note(
+                    &mut notes,
+                    LoopVoiceRole::Percussion,
+                    e + 3.0,
+                    0.45,
+                    52.0,
+                    p_vel * 0.56,
+                    Timbre::FrameDrum,
+                    0.14,
+                    0.24,
+                );
             }
         }
     }
@@ -3486,11 +5087,11 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
     // 5. CHAPTER A (Bars 0..3, eighths 0..24): Crystalline Celesta & MusicBoxBell Snowflakes
     // -------------------------------------------------------------------------
     let celesta_a: &[(f32, f32, f32, f32)] = &[
-        (0.0, 2.8, 80.0, 0.165), // G#5
-        (3.0, 1.0, 83.0, 0.155), // B5
-        (4.0, 2.0, 88.0, 0.180), // E6 (sparkling lift!)
-        (6.0, 2.8, 87.0, 0.172), // D#6
-        (9.0, 1.0, 85.0, 0.150), // C#6
+        (0.0, 2.8, 80.0, 0.165),  // G#5
+        (3.0, 1.0, 83.0, 0.155),  // B5
+        (4.0, 2.0, 88.0, 0.180),  // E6 (sparkling lift!)
+        (6.0, 2.8, 87.0, 0.172),  // D#6
+        (9.0, 1.0, 85.0, 0.150),  // C#6
         (10.0, 2.0, 83.0, 0.162), // B5
         (12.0, 2.0, 80.0, 0.160), // G#5
         (14.0, 2.0, 83.0, 0.168), // B5
@@ -3500,9 +5101,29 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (23.0, 1.0, 83.0, 0.158), // B5 pickup into A'
     ];
     for (i, &(pos, dur, midi, vel)) in celesta_a.iter().enumerate() {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::Celesta, -0.14, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Celesta,
+            -0.14,
+            0.58,
+        );
         if i % 3 == 0 {
-            push_note(&mut notes, LoopVoiceRole::Sparkle, pos + 0.08, dur * 0.9, midi, vel * 0.42, Timbre::MusicBoxBell, 0.24, 0.68);
+            push_note(
+                &mut notes,
+                LoopVoiceRole::Sparkle,
+                pos + 0.08,
+                dur * 0.9,
+                midi,
+                vel * 0.42,
+                Timbre::MusicBoxBell,
+                0.24,
+                0.68,
+            );
         }
     }
 
@@ -3511,7 +5132,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (12.0, 5.6, 68.0_f32, 0.066_f32), // G#4
         (18.0, 5.6, 71.0, 0.072),         // B4
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.22, 0.60);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.22,
+            0.60,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3530,7 +5161,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (46.0, 2.0, 83.0, 0.155), // B5
     ];
     for &(pos, dur, midi, vel) in celesta_ap {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::Celesta, -0.18, 0.56);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Celesta,
+            -0.18,
+            0.56,
+        );
     }
 
     let flute_ap: &[(f32, f32, f32, f32)] = &[
@@ -3547,7 +5188,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (46.0, 2.0, 87.0, 0.188), // D#6 lifting into Aurora Climax!
     ];
     for &(pos, dur, midi, vel) in flute_ap {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::DesertFlute, 0.18, 0.56);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            0.18,
+            0.56,
+        );
     }
 
     // Lush ChamberStrings rising inner voice across A'
@@ -3558,7 +5209,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (42.0, 3.8, 76.0, 0.092),         // E5 (B9sus4)
         (46.0, 2.0, 75.0, 0.098),         // D#5 (B7 resolution!)
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.0, 0.60);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.0,
+            0.60,
+        );
     }
 
     // Bar 7 ascending Arctic Harp glissando launching into the Aurora Climax!
@@ -3595,7 +5256,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (70.0, 2.0, 85.0, 0.180), // C#6
     ];
     for &(pos, dur, midi, vel) in climax_melody {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::DesertFlute, 0.15, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            0.15,
+            0.58,
+        );
         push_note(
             &mut notes,
             LoopVoiceRole::Melody,
@@ -3620,7 +5291,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (66.0, 3.6, 76.0, 0.122),         // E5
         (70.0, 2.0, 80.0, 0.115),         // G#5
     ] {
-        push_note(&mut notes, LoopVoiceRole::Ostinato, pos, dur, midi, vel, Timbre::Celesta, -0.24, 0.56);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Ostinato,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Celesta,
+            -0.24,
+            0.56,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3642,7 +5323,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (95.0, 1.0, 78.0, 0.148), // F#5 -> silky step to G#5 at eighth 0.0!
     ];
     for &(pos, dur, midi, vel) in celesta_c {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::Celesta, -0.14, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Celesta,
+            -0.14,
+            0.58,
+        );
     }
 
     // Pure DesertFlute tender lullaby echo in Chapter C
@@ -3655,7 +5346,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (90.0, 2.8, 83.0, 0.126),         // B5
         (93.0, 2.4, 78.0, 0.115),         // F#5 soft fade into Bar 0
     ] {
-        push_note(&mut notes, LoopVoiceRole::Melody, pos, dur, midi, vel, Timbre::DesertFlute, 0.18, 0.58);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Melody,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::DesertFlute,
+            0.18,
+            0.58,
+        );
     }
 
     // Warm fading ChamberStrings glow on Am6 -> E/B
@@ -3664,7 +5365,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (78.0, 5.6, 72.0, 0.088),         // C5 (heart-melting Am6 suspension!)
         (84.0, 5.6, 71.0, 0.078),         // B4
     ] {
-        push_note(&mut notes, LoopVoiceRole::Pad, pos, dur, midi, vel, Timbre::ChamberStrings, 0.0, 0.64);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Pad,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::ChamberStrings,
+            0.0,
+            0.64,
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -3672,14 +5383,24 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
     //    and Bar-15 silky Harp turnaround leading straight into Bar 0!
     // -------------------------------------------------------------------------
     for &(pos, dur, midi, vel, pan) in &[
-        (8.0, 3.6, 78.0_f32, 0.085_f32, -0.32_f32),  // Bar 1 F#5
-        (32.0, 3.6, 76.0, 0.088, 0.30),              // Bar 5 E5
-        (50.0, 3.8, 80.0, 0.092, -0.28),             // Bar 8 G#5
-        (68.0, 3.8, 80.0, 0.092, 0.28),              // Bar 11 G#5
-        (80.0, 3.6, 76.0, 0.090, -0.30),             // Bar 13 E5 (Am6)
-        (86.0, 3.6, 83.0, 0.088, 0.30),              // Bar 14 B5
+        (8.0, 3.6, 78.0_f32, 0.085_f32, -0.32_f32), // Bar 1 F#5
+        (32.0, 3.6, 76.0, 0.088, 0.30),             // Bar 5 E5
+        (50.0, 3.8, 80.0, 0.092, -0.28),            // Bar 8 G#5
+        (68.0, 3.8, 80.0, 0.092, 0.28),             // Bar 11 G#5
+        (80.0, 3.6, 76.0, 0.090, -0.30),            // Bar 13 E5 (Am6)
+        (86.0, 3.6, 83.0, 0.088, 0.30),             // Bar 14 B5
     ] {
-        push_note(&mut notes, LoopVoiceRole::Sparkle, pos, dur, midi, vel, Timbre::Vibraphone, pan, 0.62);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Sparkle,
+            pos,
+            dur,
+            midi,
+            vel,
+            Timbre::Vibraphone,
+            pan,
+            0.62,
+        );
     }
 
     // Ice-crystal glints on CrystalChime & MusicBoxBell placed strictly on chord tones!
@@ -3700,7 +5421,17 @@ fn build_north_pole_rich_loop() -> RichMusicLoop {
         (88.0, 92.0, Timbre::CrystalChime, 0.26),         // Bar 14 G#6
         (93.0, 90.0, Timbre::MusicBoxBell, -0.24),        // Bar 15 F#6
     ] {
-        push_note(&mut notes, LoopVoiceRole::Sparkle, pos, 2.8, midi, 0.084, timbre, pan, 0.70);
+        push_note(
+            &mut notes,
+            LoopVoiceRole::Sparkle,
+            pos,
+            2.8,
+            midi,
+            0.084,
+            timbre,
+            pan,
+            0.70,
+        );
     }
 
     // Bar 15 shimmering Harp turnaround glissando (B7 -> Emaj7 at 0.0 s)
@@ -3749,8 +5480,24 @@ fn build_north_pole_victory_march() -> Vec<ScheduledNote> {
         (1.24, 0.92, 88.0), // E6 crystalline apex!
     ];
     for (i, &(t, dur, m)) in melody.iter().enumerate() {
-        notes.push(ScheduledNote::new(t, dur * 1.05, m, 0.40, Timbre::Celesta, -0.16, 0.56));
-        notes.push(ScheduledNote::new(t + 0.015, dur * 1.05, m, 0.36, Timbre::DesertFlute, 0.16, 0.54));
+        notes.push(ScheduledNote::new(
+            t,
+            dur * 1.05,
+            m,
+            0.40,
+            Timbre::Celesta,
+            -0.16,
+            0.56,
+        ));
+        notes.push(ScheduledNote::new(
+            t + 0.015,
+            dur * 1.05,
+            m,
+            0.36,
+            Timbre::DesertFlute,
+            0.16,
+            0.54,
+        ));
         if i >= 2 {
             notes.push(ScheduledNote::new(
                 t + 0.02,
@@ -3774,9 +5521,33 @@ fn build_north_pole_victory_march() -> Vec<ScheduledNote> {
     }
 
     // Warm FeltPiano & SoftBass foundation (E -> B -> Emaj9)
-    notes.push(ScheduledNote::new(0.06, 0.42, 52.0, 0.38, Timbre::SoftBass, -0.05, 0.18));
-    notes.push(ScheduledNote::new(0.78, 0.40, 47.0, 0.38, Timbre::SoftBass, 0.05, 0.18));
-    notes.push(ScheduledNote::new(1.24, 0.94, 52.0, 0.44, Timbre::SoftBass, 0.0, 0.20));
+    notes.push(ScheduledNote::new(
+        0.06,
+        0.42,
+        52.0,
+        0.38,
+        Timbre::SoftBass,
+        -0.05,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        0.78,
+        0.40,
+        47.0,
+        0.38,
+        Timbre::SoftBass,
+        0.05,
+        0.18,
+    ));
+    notes.push(ScheduledNote::new(
+        1.24,
+        0.94,
+        52.0,
+        0.44,
+        Timbre::SoftBass,
+        0.0,
+        0.20,
+    ));
 
     for (i, &m) in [64.0_f32, 68.0, 71.0, 78.0].iter().enumerate() {
         notes.push(ScheduledNote::new(
@@ -3789,9 +5560,33 @@ fn build_north_pole_victory_march() -> Vec<ScheduledNote> {
             0.54,
         ));
     }
-    notes.push(ScheduledNote::new(1.28, 0.98, 92.0, 0.26, Timbre::CrystalChime, 0.28, 0.70));
-    notes.push(ScheduledNote::new(1.34, 0.98, 95.0, 0.22, Timbre::MusicBoxBell, -0.28, 0.70));
-    notes.push(ScheduledNote::new(0.06, 2.05, 64.0, 0.18, Timbre::WarmPad, 0.0, 0.56));
+    notes.push(ScheduledNote::new(
+        1.28,
+        0.98,
+        92.0,
+        0.26,
+        Timbre::CrystalChime,
+        0.28,
+        0.70,
+    ));
+    notes.push(ScheduledNote::new(
+        1.34,
+        0.98,
+        95.0,
+        0.22,
+        Timbre::MusicBoxBell,
+        -0.28,
+        0.70,
+    ));
+    notes.push(ScheduledNote::new(
+        0.06,
+        2.05,
+        64.0,
+        0.18,
+        Timbre::WarmPad,
+        0.0,
+        0.56,
+    ));
 
     notes
 }
@@ -3813,6 +5608,3 @@ fn build_north_pole_sad_melody() -> Vec<ScheduledNote> {
         ScheduledNote::new(0.64, 1.05, 57.0, 0.16, Timbre::ChamberStrings, 0.0, 0.58),
     ]
 }
-
-
-

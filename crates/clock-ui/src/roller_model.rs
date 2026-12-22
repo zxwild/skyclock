@@ -183,7 +183,8 @@ impl RollerWheel {
         }
         self.is_dragging = true;
         let nf = n as f32;
-        self.continuous_pos = (self.continuous_pos - delta_y_px / self.pixels_per_step).rem_euclid(nf);
+        self.continuous_pos =
+            (self.continuous_pos - delta_y_px / self.pixels_per_step).rem_euclid(nf);
         let nearest = (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
         if nearest != self.selected_index {
             self.selected_index = nearest;
@@ -197,7 +198,8 @@ impl RollerWheel {
     pub fn end_drag(&mut self) {
         let n = self.values.len();
         if n > 0 {
-            self.selected_index = (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
+            self.selected_index =
+                (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
         }
         self.is_dragging = false;
     }

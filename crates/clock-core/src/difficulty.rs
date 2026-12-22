@@ -155,7 +155,9 @@ impl DifficultyStage {
         }
         if self.minute_roller_step == 0
             || !60_u8.is_multiple_of(self.minute_roller_step)
-            || !self.minute_precision.is_multiple_of(self.minute_roller_step)
+            || !self
+                .minute_precision
+                .is_multiple_of(self.minute_roller_step)
         {
             return Err(CoreError::InvalidConfig(format!(
                 "minute_roller_step ({}) must divide minute_precision ({}) and 60",
@@ -173,7 +175,9 @@ impl DifficultyStage {
             }
             if self.second_roller_step == 0
                 || !60_u8.is_multiple_of(self.second_roller_step)
-                || !self.second_precision.is_multiple_of(self.second_roller_step)
+                || !self
+                    .second_precision
+                    .is_multiple_of(self.second_roller_step)
             {
                 return Err(CoreError::InvalidConfig(format!(
                     "second_roller_step ({}) must divide second_precision ({}) and 60",

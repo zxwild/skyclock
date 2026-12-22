@@ -53,7 +53,9 @@ fn fast_test_config() -> GameConfig {
 fn build_headless_app(config: GameConfig, initial_scene: &str, win_w: u32, win_h: u32) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>();
@@ -132,7 +134,9 @@ fn window_enforces_minimum_4_to_3_aspect_ratio() {
     let mut app = build_headless_app(fast_test_config(), "base_sky", 600, 800);
     step_frames(&mut app, 2);
 
-    let mut q = app.world_mut().query_filtered::<&Window, With<PrimaryWindow>>();
+    let mut q = app
+        .world_mut()
+        .query_filtered::<&Window, With<PrimaryWindow>>();
     let win = q.single(app.world()).unwrap();
     let ratio = win.resolution.width() / win.resolution.height();
     assert!(
@@ -153,21 +157,33 @@ fn cameras_apply_symmetric_60_40_viewport_with_constant_clock_scale() {
     app.update();
 
     let scale_closed = {
-        let mut q = app.world_mut().query_filtered::<&Transform, With<ClockRigRoot>>();
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClockRigRoot>>();
         q.single(app.world()).unwrap().scale.x
     };
     {
         let mut cam2d = app
             .world_mut()
             .query_filtered::<&Camera, With<Scene2dCamera>>();
-        let vp2d = cam2d.single(app.world()).unwrap().viewport.as_ref().unwrap();
+        let vp2d = cam2d
+            .single(app.world())
+            .unwrap()
+            .viewport
+            .as_ref()
+            .unwrap();
         assert_eq!(vp2d.physical_position, UVec2::ZERO);
         assert_eq!(vp2d.physical_size, UVec2::new(1280, 720));
 
         let mut cam3d = app
             .world_mut()
             .query_filtered::<&Camera, With<Clock3dCamera>>();
-        let vp3d = cam3d.single(app.world()).unwrap().viewport.as_ref().unwrap();
+        let vp3d = cam3d
+            .single(app.world())
+            .unwrap()
+            .viewport
+            .as_ref()
+            .unwrap();
         assert_eq!(vp3d.physical_size, UVec2::new(1280, 720));
     }
 
@@ -176,7 +192,9 @@ fn cameras_apply_symmetric_60_40_viewport_with_constant_clock_scale() {
     app.update();
 
     let scale_open = {
-        let mut q = app.world_mut().query_filtered::<&Transform, With<ClockRigRoot>>();
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClockRigRoot>>();
         q.single(app.world()).unwrap().scale.x
     };
     assert!(
@@ -187,21 +205,34 @@ fn cameras_apply_symmetric_60_40_viewport_with_constant_clock_scale() {
         let mut cam2d = app
             .world_mut()
             .query_filtered::<&Camera, With<Scene2dCamera>>();
-        let vp2d = cam2d.single(app.world()).unwrap().viewport.as_ref().unwrap();
+        let vp2d = cam2d
+            .single(app.world())
+            .unwrap()
+            .viewport
+            .as_ref()
+            .unwrap();
         assert_eq!(vp2d.physical_position, UVec2::ZERO);
         assert_eq!(vp2d.physical_size, UVec2::new(768, 720));
 
         let mut cam3d = app
             .world_mut()
             .query_filtered::<&Camera, With<Clock3dCamera>>();
-        let vp3d = cam3d.single(app.world()).unwrap().viewport.as_ref().unwrap();
+        let vp3d = cam3d
+            .single(app.world())
+            .unwrap()
+            .viewport
+            .as_ref()
+            .unwrap();
         assert_eq!(vp3d.physical_size, UVec2::new(768, 720));
     }
 
     // Compare 4:3 vs 16:9 safe clock scale (4:3 60% width is narrower than height, so scale shrinks to avoid clipping).
     let s_16_9 = compute_clock_world_scale(1280.0, 720.0, &cfg.layout);
     let s_4_3 = compute_clock_world_scale(800.0, 600.0, &cfg.layout);
-    assert!(s_4_3 < s_16_9, "4:3 clock scale ({s_4_3}) must shrink below 16:9 ({s_16_9})");
+    assert!(
+        s_4_3 < s_16_9,
+        "4:3 clock scale ({s_4_3}) must shrink below 16:9 ({s_16_9})"
+    );
 }
 
 #[test]
@@ -210,12 +241,25 @@ fn scene_plugins_register_and_swap_cleanly_behind_animated_curtain() {
     app.register_clock_scene(TestScenePlugin { id: "desert_test" });
     app.register_clock_scene(TestScenePlugin { id: "castle_test" });
 
-    assert!(app.world().resource::<SceneRegistryResource>().0.contains(&SceneId::new("desert_test")));
-    assert!(app.world().resource::<SceneRegistryResource>().0.contains(&SceneId::new("castle_test")));
+    assert!(
+        app.world()
+            .resource::<SceneRegistryResource>()
+            .0
+            .contains(&SceneId::new("desert_test"))
+    );
+    assert!(
+        app.world()
+            .resource::<SceneRegistryResource>()
+            .0
+            .contains(&SceneId::new("castle_test"))
+    );
 
     // First few frames: curtain opens and spawns desert_test behind closed curtain.
     step_frames(&mut app, 8);
-    assert_eq!(app.world().resource::<ActiveScene>().current, SceneId::new("desert_test"));
+    assert_eq!(
+        app.world().resource::<ActiveScene>().current,
+        SceneId::new("desert_test")
+    );
     assert!(app.world().resource::<CurtainState>().coverage < 0.05);
 
     {
@@ -228,11 +272,17 @@ fn scene_plugins_register_and_swap_cleanly_behind_animated_curtain() {
     app.world_mut()
         .write_message(SwitchSceneRequest(SceneId::new("castle_test")));
     app.update();
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::CurtainClosing);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::CurtainClosing
+    );
 
     // Advance until curtain closes, swaps scenes, and opens again.
     step_frames(&mut app, 12);
-    assert_eq!(app.world().resource::<ActiveScene>().current, SceneId::new("castle_test"));
+    assert_eq!(
+        app.world().resource::<ActiveScene>().current,
+        SceneId::new("castle_test")
+    );
     assert!(app.world().resource::<CurtainState>().coverage < 0.05);
 
     {
@@ -261,11 +311,19 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
 
     // 1. Curtain opens -> enters Spinning.
     step_frames(&mut app, 7);
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::Spinning);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::Spinning
+    );
 
     // Mid-spin: clock speed intensity > 0 and 3D gimbal is actively tilted.
     step_frames(&mut app, 3);
-    assert!(app.world().resource::<GameClockState>().spin_speed_intensity > 0.1);
+    assert!(
+        app.world()
+            .resource::<GameClockState>()
+            .spin_speed_intensity
+            > 0.1
+    );
     let mid_spin_rot = {
         let mut q = app
             .world_mut()
@@ -276,7 +334,10 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
 
     // 2. Finish spin -> PostStopPause -> PanelSlidingIn -> AwaitingAnswer.
     step_frames(&mut app, 16);
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::AwaitingAnswer);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::AwaitingAnswer
+    );
     assert!((app.world().resource::<LayoutState>().panel_reveal - 1.0).abs() < 1e-4);
 
     // Verify hands align with locked target time.
@@ -322,7 +383,10 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
             period: t12.period,
         }));
     app.update();
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::Celebrating);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::Celebrating
+    );
     assert!(
         app.world()
             .resource::<RecordedCues>()
@@ -332,16 +396,25 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
 
     // 4. After celebration -> PanelSlidingOut -> CurtainClosing -> CurtainOpening -> Spinning for round 2!
     step_frames(&mut app, 9);
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::CurtainClosing);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::CurtainClosing
+    );
     assert!(app.world().resource::<LayoutState>().panel_reveal < 1e-4);
 
     step_frames(&mut app, 10);
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::Spinning);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::Spinning
+    );
     assert!(app.world().resource::<GameLoopState>().round_number >= 2);
 
     // 5. Advance to AwaitingAnswer in round 2 and test wrong answer -> ShowingCorrection + SadMelody.
     step_frames(&mut app, 20);
-    assert_eq!(app.world().resource::<GameLoopState>().phase, GameLoopPhase::AwaitingAnswer);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::AwaitingAnswer
+    );
     let target2 = app.world().resource::<GameClockState>().target;
     let t12_2 = target2.to_12h(&cfg.day_periods);
     let wrong_hour = if t12_2.hour == 12 { 1 } else { t12_2.hour + 1 };
@@ -383,15 +456,23 @@ fn procedural_clock_adapts_ticks_numerals_hints_and_second_hand_to_difficulty() 
     // Stage 0: 60 ticks, 12 hour numerals, 12 minute numerals, hour sector ON, second hand OFF.
     let count_visible_ticks = |app: &mut App| {
         let mut q = app.world_mut().query::<(&ClockTickMark, &Visibility)>();
-        q.iter(app.world()).filter(|(_, v)| **v == Visibility::Visible).count()
+        q.iter(app.world())
+            .filter(|(_, v)| **v == Visibility::Visible)
+            .count()
     };
     let count_visible_hours = |app: &mut App| {
         let mut q = app.world_mut().query::<(&ClockHourNumeral, &Visibility)>();
-        q.iter(app.world()).filter(|(_, v)| **v == Visibility::Visible).count()
+        q.iter(app.world())
+            .filter(|(_, v)| **v == Visibility::Visible)
+            .count()
     };
     let count_visible_mins = |app: &mut App| {
-        let mut q = app.world_mut().query::<(&ClockMinuteNumeral, &Visibility)>();
-        q.iter(app.world()).filter(|(_, v)| **v == Visibility::Visible).count()
+        let mut q = app
+            .world_mut()
+            .query::<(&ClockMinuteNumeral, &Visibility)>();
+        q.iter(app.world())
+            .filter(|(_, v)| **v == Visibility::Visible)
+            .count()
     };
 
     assert_eq!(count_visible_ticks(&mut app), 60);
@@ -431,9 +512,7 @@ fn procedural_clock_adapts_ticks_numerals_hints_and_second_hand_to_difficulty() 
 
 #[test]
 fn adaptivity_matrix_from_4_3_to_21_9_and_hidpi() {
-    use clock_engine::viewport::{
-        BASE_CLOCK_DIAMETER, WORLD_HEIGHT, compute_responsive_ui_scale,
-    };
+    use clock_engine::viewport::{BASE_CLOCK_DIAMETER, WORLD_HEIGHT, compute_responsive_ui_scale};
 
     let resolutions: &[(&str, u32, u32, f32)] = &[
         ("4:3 min", 800, 600, 1.0),
@@ -454,7 +533,9 @@ fn adaptivity_matrix_from_4_3_to_21_9_and_hidpi() {
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
-            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                50,
+            )))
             .insert_resource(UiScale(1.0))
             .init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<StandardMaterial>>()
@@ -509,7 +590,10 @@ fn adaptivity_matrix_from_4_3_to_21_9_and_hidpi() {
                 .unwrap()
                 .clone();
 
-            assert_eq!(vp2d.physical_size, vp3d.physical_size, "{label} camera sync");
+            assert_eq!(
+                vp2d.physical_size, vp3d.physical_size,
+                "{label} camera sync"
+            );
             assert_eq!(vp2d.physical_size.y, phys_h, "{label} height");
             let expected_w = ((phys_w as f32) * (1.0 - 0.40 * reveal)).round() as u32;
             assert!(
@@ -520,7 +604,10 @@ fn adaptivity_matrix_from_4_3_to_21_9_and_hidpi() {
         }
 
         // Clock scale must remain identical across panel slide (no distortion / jumping).
-        assert!((scales[0] - scales[1]).abs() < 1e-5, "{label} mid-slide scale");
+        assert!(
+            (scales[0] - scales[1]).abs() < 1e-5,
+            "{label} mid-slide scale"
+        );
         assert!((scales[0] - scales[2]).abs() < 1e-5, "{label} open scale");
 
         // Clock world diameter must fit strictly inside the 60% scene world area (zero clipping).
@@ -624,7 +711,10 @@ fn sdf_numeral_atlas_has_smooth_antialiasing_embossed_relief_and_valid_quads() {
         }
     }
     assert!(face_opaque > 500, "glyphs must have solid interior pixels");
-    assert!(face_aa > 100, "glyphs must have smooth anti-aliased edge pixels");
+    assert!(
+        face_aa > 100,
+        "glyphs must have smooth anti-aliased edge pixels"
+    );
     assert!(
         max_relief_luma > min_relief_luma + 12,
         "subtle embossed relief should produce gentle highlight/shade contrast ({min_relief_luma}..{max_relief_luma})"
@@ -648,7 +738,11 @@ fn sdf_numeral_atlas_has_smooth_antialiasing_embossed_relief_and_valid_quads() {
 
     for idx in 0..labels.len() as u32 {
         let quad = build_atlas_quad_mesh(40.0, 32.0, idx, 0, atlas.cols, atlas.rows, 120, 96);
-        assert_eq!(quad.count_vertices(), 4, "each glyph quad must be 4 vertices (2 triangles)");
+        assert_eq!(
+            quad.count_vertices(),
+            4,
+            "each glyph quad must be 4 vertices (2 triangles)"
+        );
         assert_eq!(quad.indices().unwrap().len(), 6);
         if let Some(bevy::mesh::VertexAttributeValues::Float32x2(uvs)) =
             quad.attribute(Mesh::ATTRIBUTE_UV_0)
@@ -675,7 +769,9 @@ fn answer_clock_scale_keeps_full_size_while_spinning_and_scales_50_to_120_in_ans
     app.world_mut().resource_mut::<LayoutState>().panel_reveal = 0.0;
     app.update();
     let scale_spin = {
-        let mut q = app.world_mut().query_filtered::<&Transform, With<ClockRigRoot>>();
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClockRigRoot>>();
         q.single(app.world()).unwrap().scale.x
     };
     assert!(
@@ -687,7 +783,9 @@ fn answer_clock_scale_keeps_full_size_while_spinning_and_scales_50_to_120_in_ans
     app.world_mut().resource_mut::<LayoutState>().panel_reveal = 0.5;
     app.update();
     let scale_mid = {
-        let mut q = app.world_mut().query_filtered::<&Transform, With<ClockRigRoot>>();
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClockRigRoot>>();
         q.single(app.world()).unwrap().scale.x
     };
     assert!(
@@ -700,7 +798,9 @@ fn answer_clock_scale_keeps_full_size_while_spinning_and_scales_50_to_120_in_ans
     app.world_mut().resource_mut::<LayoutState>().panel_reveal = 1.0;
     app.update();
     let scale_70 = {
-        let mut q = app.world_mut().query_filtered::<&Transform, With<ClockRigRoot>>();
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClockRigRoot>>();
         q.single(app.world()).unwrap().scale.x
     };
     assert!(
@@ -856,6 +956,3 @@ fn window_size_auto_saves_on_resize_and_restores_clamped_on_relaunch() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
-
-
-

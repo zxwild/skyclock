@@ -21,7 +21,12 @@ pub struct NumeralAtlasTextures {
 ///
 /// Using an exact minimum Euclidean SDF across smooth high-resolution strokes eliminates all
 /// overlapping-segment artifacts and produces ultra-clean anti-aliased edges with only 2 triangles per glyph.
-pub fn build_numeral_atlas(labels: &[&str], cell_w: u32, cell_h: u32, stroke_ratio: f32) -> NumeralAtlasTextures {
+pub fn build_numeral_atlas(
+    labels: &[&str],
+    cell_w: u32,
+    cell_h: u32,
+    stroke_ratio: f32,
+) -> NumeralAtlasTextures {
     let cols = 4_u32;
     let rows = (labels.len() as u32).div_ceil(cols).max(1);
     let atlas_w = cols * cell_w;
@@ -285,15 +290,18 @@ fn digit_strokes_smooth(ch: char) -> Vec<Vec<(f32, f32)>> {
             sample_arc(0.48, 0.74, 0.36, 0.24, PI * 0.85, -FRAC_PI_2, 28),
             sample_arc(0.48, 0.26, 0.38, 0.25, FRAC_PI_2, -PI * 0.88, 30),
         ],
-        '4' => vec![vec![
-            (0.72, 0.02),
-            (0.72, 0.98),
-            (0.10, 0.34),
-            (0.90, 0.34),
-        ]],
+        '4' => vec![vec![(0.72, 0.02), (0.72, 0.98), (0.10, 0.34), (0.90, 0.34)]],
         '5' => {
             let mut s = vec![(0.84, 0.98), (0.18, 0.98), (0.16, 0.56)];
-            s.extend(sample_arc(0.48, 0.30, 0.38, 0.28, PI * 0.65, -PI * 0.85, 30));
+            s.extend(sample_arc(
+                0.48,
+                0.30,
+                0.38,
+                0.28,
+                PI * 0.65,
+                -PI * 0.85,
+                30,
+            ));
             vec![s]
         }
         '6' => {
@@ -385,7 +393,15 @@ pub fn build_number_mesh(text: &str, digit_height: f32, stroke_width: f32, depth
     mesh
 }
 
-fn sample_arc(cx: f32, cy: f32, rx: f32, ry: f32, start: f32, end: f32, steps: usize) -> Vec<(f32, f32)> {
+fn sample_arc(
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    start: f32,
+    end: f32,
+    steps: usize,
+) -> Vec<(f32, f32)> {
     (0..=steps)
         .map(|i| {
             let t = i as f32 / steps as f32;
@@ -413,9 +429,7 @@ fn digit_strokes(ch: char) -> Vec<Vec<(f32, f32)>> {
             sample_arc(0.48, 0.74, 0.36, 0.24, PI * 0.85, -FRAC_PI_2, 12),
             sample_arc(0.48, 0.26, 0.38, 0.25, FRAC_PI_2, -PI * 0.88, 14),
         ],
-        '4' => vec![
-            vec![(0.72, 0.02), (0.72, 0.98), (0.10, 0.34), (0.90, 0.34)],
-        ],
+        '4' => vec![vec![(0.72, 0.02), (0.72, 0.98), (0.10, 0.34), (0.90, 0.34)]],
         '5' => {
             let mut s = vec![(0.84, 0.98), (0.18, 0.98), (0.16, 0.56)];
             let belly = sample_arc(0.48, 0.30, 0.38, 0.28, PI * 0.65, -PI * 0.85, 14);

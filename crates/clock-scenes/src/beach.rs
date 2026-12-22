@@ -194,9 +194,7 @@ fn spawn_beach_scene(
         SceneRoot,
         BeachSunDisc,
         Mesh2d(meshes.add(Circle::new(42.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.96, 0.68,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.96, 0.68)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -206,9 +204,7 @@ fn spawn_beach_scene(
         SceneRoot,
         BeachMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.97, 0.98, 0.88,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.97, 0.98, 0.88)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -218,9 +214,7 @@ fn spawn_beach_scene(
         SceneRoot,
         BeachOceanBody,
         Mesh2d(meshes.add(Rectangle::new(SKY_W, 200.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.08, 0.56, 0.80,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.08, 0.56, 0.80)))),
         Transform::from_xyz(0.0, -170.0, -6.5),
         layer.clone(),
     ));
@@ -260,9 +254,7 @@ fn spawn_beach_scene(
         SceneRoot,
         BeachSandShore,
         Mesh2d(meshes.add(sand)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.85, 0.58,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.85, 0.58)))),
         Transform::from_xyz(0.0, 0.0, -4.5),
         layer.clone(),
     ));
@@ -272,9 +264,7 @@ fn spawn_beach_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(build_svg_polygon_mesh(trunk_svg, 10))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.52, 0.34, 0.20,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.52, 0.34, 0.20)))),
         Transform::from_xyz(-455.0, -275.0, -3.6),
         layer.clone(),
     ));
@@ -290,9 +280,9 @@ fn spawn_beach_scene(
                 sway_phase: idx as f32 * 0.8,
             },
             Mesh2d(frond_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.18, 0.62, 0.28,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.62, 0.28))),
+            ),
             Transform::from_xyz(-432.0, -12.0, -3.2).with_rotation(Quat::from_rotation_z(*angle)),
             layer.clone(),
         ));
@@ -302,9 +292,7 @@ fn spawn_beach_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(7.0, 96.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.84, 0.74, 0.56,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.84, 0.74, 0.56)))),
         Transform::from_xyz(-342.0, -236.0, -3.5).with_rotation(Quat::from_rotation_z(-0.14)),
         layer.clone(),
     ));
@@ -314,9 +302,7 @@ fn spawn_beach_scene(
             "M -64 0 Q -32 42 0 44 Q 32 42 64 0 Z",
             10,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.94, 0.28, 0.24,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.28, 0.24)))),
         Transform::from_xyz(-335.0, -196.0, -3.3).with_rotation(Quat::from_rotation_z(-0.14)),
         layer.clone(),
     ));
@@ -326,9 +312,7 @@ fn spawn_beach_scene(
             "M -22 0 Q -10 40 0 44 Q 10 40 22 0 Z",
             8,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.99, 0.96, 0.90,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.99, 0.96, 0.90)))),
         Transform::from_xyz(-335.0, -196.0, -3.2).with_rotation(Quat::from_rotation_z(-0.14)),
         layer.clone(),
     ));
@@ -339,9 +323,7 @@ fn spawn_beach_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Ellipse::new(78.0, 26.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.46, 0.44, 0.44,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.44, 0.44)))),
         Transform::from_xyz(lx, ly - 10.0, -3.8),
         layer.clone(),
     ));
@@ -368,18 +350,14 @@ fn spawn_beach_scene(
         SceneRoot,
         BeachLighthouseLamp,
         Mesh2d(meshes.add(Rectangle::new(28.0, 26.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.92, 0.46,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.92, 0.46)))),
         Transform::from_xyz(lx, ly + 174.0, -3.3),
         layer.clone(),
     ));
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(build_svg_polygon_mesh("M -22 0 Q 0 26 22 0 Z", 8))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.82, 0.20, 0.20,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.82, 0.20, 0.20)))),
         Transform::from_xyz(lx, ly + 186.0, -3.2),
         layer.clone(),
     ));
@@ -413,9 +391,9 @@ fn spawn_beach_scene(
                 phase,
             },
             Mesh2d(gull_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.98, 0.98, 0.98,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.98, 0.98))),
+            ),
             Transform::from_xyz(gx, gy, -4.0),
             layer.clone(),
         ));
@@ -433,15 +411,27 @@ fn animate_beach_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<BeachSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<BeachSunDisc>, Without<BeachSunCorona>, Without<BeachMoonCrescent>),
+        (
+            With<BeachSunDisc>,
+            Without<BeachSunCorona>,
+            Without<BeachMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<BeachSunCorona>, Without<BeachSunDisc>, Without<BeachMoonCrescent>),
+        (
+            With<BeachSunCorona>,
+            Without<BeachSunDisc>,
+            Without<BeachMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<BeachMoonCrescent>, Without<BeachSunDisc>, Without<BeachSunCorona>),
+        (
+            With<BeachMoonCrescent>,
+            Without<BeachSunDisc>,
+            Without<BeachSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != BEACH_SCENE_ID {
@@ -466,7 +456,10 @@ fn animate_beach_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -487,13 +480,22 @@ fn animate_beach_sky_and_celestials(
         tr.translation.x = sun_pos.x;
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.24);
-        tr.scale = Vec3::splat(1.0 + 0.08 * (elapsed * 2.4).sin() + 0.20 * ambient.celebration_aura);
+        tr.scale =
+            Vec3::splat(1.0 + 0.08 * (elapsed * 2.4).sin() + 0.20 * ambient.celebration_aura);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.88, 0.38, sun_vis * (0.40 + 0.28 * ambient.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.88,
+                0.38,
+                sun_vis * (0.40 + 0.28 * ambient.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -525,23 +527,50 @@ fn animate_beach_ocean_and_shore(
     >,
     mut surf_q: Query<
         (&BeachSurfWave, &mut Transform),
-        (Without<BeachWaterReflection>, Without<BeachPalmFrond>, Without<BeachLighthouseBeam>, Without<BeachSeagull>),
+        (
+            Without<BeachWaterReflection>,
+            Without<BeachPalmFrond>,
+            Without<BeachLighthouseBeam>,
+            Without<BeachSeagull>,
+        ),
     >,
     mut frond_q: Query<
         (&BeachPalmFrond, &mut Transform),
-        (Without<BeachWaterReflection>, Without<BeachSurfWave>, Without<BeachLighthouseBeam>, Without<BeachSeagull>),
+        (
+            Without<BeachWaterReflection>,
+            Without<BeachSurfWave>,
+            Without<BeachLighthouseBeam>,
+            Without<BeachSeagull>,
+        ),
     >,
     mut beam_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<BeachLighthouseBeam>, Without<BeachWaterReflection>, Without<BeachSurfWave>, Without<BeachPalmFrond>, Without<BeachSeagull>),
+        (
+            With<BeachLighthouseBeam>,
+            Without<BeachWaterReflection>,
+            Without<BeachSurfWave>,
+            Without<BeachPalmFrond>,
+            Without<BeachSeagull>,
+        ),
     >,
     lamp_q: Query<
         &MeshMaterial2d<ColorMaterial>,
-        (With<BeachLighthouseLamp>, Without<BeachOceanBody>, Without<BeachSandShore>, Without<BeachWaterReflection>, Without<BeachLighthouseBeam>),
+        (
+            With<BeachLighthouseLamp>,
+            Without<BeachOceanBody>,
+            Without<BeachSandShore>,
+            Without<BeachWaterReflection>,
+            Without<BeachLighthouseBeam>,
+        ),
     >,
     mut gull_q: Query<
         (&BeachSeagull, &mut Transform),
-        (Without<BeachWaterReflection>, Without<BeachSurfWave>, Without<BeachPalmFrond>, Without<BeachLighthouseBeam>),
+        (
+            Without<BeachWaterReflection>,
+            Without<BeachSurfWave>,
+            Without<BeachPalmFrond>,
+            Without<BeachLighthouseBeam>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != BEACH_SCENE_ID {
@@ -581,8 +610,16 @@ fn animate_beach_ocean_and_shore(
     // Water shimmer tracks whichever celestial body (Sun or Moon) is above the horizon.
     if let Ok((mut tr, mat_h)) = refl_q.single_mut() {
         let is_sun = d.sun.elevation >= d.moon.elevation;
-        let active_x = if is_sun { d.sun.azimuth_x } else { d.moon.azimuth_x } * ARC_RX;
-        let elev = if is_sun { d.sun.elevation } else { d.moon.elevation };
+        let active_x = if is_sun {
+            d.sun.azimuth_x
+        } else {
+            d.moon.azimuth_x
+        } * ARC_RX;
+        let elev = if is_sun {
+            d.sun.elevation
+        } else {
+            d.moon.elevation
+        };
         let vis = ((elev + 0.10) / 0.25).clamp(0.0, 1.0);
         tr.translation.x = active_x;
         tr.scale = Vec3::new(1.0 + 0.18 * (elapsed * 3.0).sin(), 1.0, 1.0);
@@ -646,7 +683,11 @@ fn emit_beach_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     ambient.celebration_aura += (target_aura - ambient.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Subtle sea-spray sparkles drifting above the breaking waves.

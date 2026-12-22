@@ -213,9 +213,7 @@ fn spawn_spaceport_scene(
         SceneRoot,
         SpaceSunDisc,
         Mesh2d(meshes.add(Circle::new(40.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.97, 0.80,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.80)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -225,9 +223,7 @@ fn spawn_spaceport_scene(
         SceneRoot,
         SpaceMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.94, 0.98, 1.0,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.98, 1.0)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -237,9 +233,7 @@ fn spawn_spaceport_scene(
         SceneRoot,
         LaunchpadGround,
         Mesh2d(meshes.add(Rectangle::new(SKY_W, 220.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.26, 0.30, 0.38,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.30, 0.38)))),
         Transform::from_xyz(0.0, -350.0, -5.2),
         layer.clone(),
     ));
@@ -265,9 +259,7 @@ fn spawn_spaceport_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(22.0, 235.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.44, 0.48, 0.56,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.44, 0.48, 0.56)))),
         Transform::from_xyz(pad_x - 46.0, pad_y + 118.0, -4.5),
         layer.clone(),
     ));
@@ -276,9 +268,9 @@ fn spawn_spaceport_scene(
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(Rectangle::new(42.0, 7.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.56, 0.60, 0.68,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.56, 0.60, 0.68))),
+            ),
             Transform::from_xyz(pad_x - 22.0, pad_y + dy, -4.4),
             layer.clone(),
         ));
@@ -321,10 +313,7 @@ fn spawn_spaceport_scene(
             // Engine thruster flame (visible during launch!)
             r.spawn((
                 RocketEngineFlame,
-                Mesh2d(meshes.add(build_svg_polygon_mesh(
-                    "M -14 0 L 0 -64 L 14 0 Z",
-                    2,
-                ))),
+                Mesh2d(meshes.add(build_svg_polygon_mesh("M -14 0 L 0 -64 L 14 0 Z", 2))),
                 MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
                     1.0, 0.64, 0.16, 0.0,
                 )))),
@@ -337,36 +326,39 @@ fn spawn_spaceport_scene(
                     "M -30 0 L -14 52 L 14 52 L 30 0 L 16 10 L -16 10 Z",
                     2,
                 ))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.92, 0.28, 0.22,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.28, 0.22))),
+                ),
                 Transform::from_xyz(0.0, 4.0, 0.0),
                 layer.clone(),
             ));
             // White aerospace fuselage
             r.spawn((
                 Mesh2d(meshes.add(Rectangle::new(32.0, 140.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.94, 0.96, 0.99,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.96, 0.99))),
+                ),
                 Transform::from_xyz(0.0, 82.0, 0.05),
                 layer.clone(),
             ));
             // Pointed nosecone fairing
             r.spawn((
-                Mesh2d(meshes.add(build_svg_polygon_mesh("M -16 0 Q -12 34 0 54 Q 12 34 16 0 Z", 6))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.92, 0.28, 0.22,
-                )))),
+                Mesh2d(meshes.add(build_svg_polygon_mesh(
+                    "M -16 0 Q -12 34 0 54 Q 12 34 16 0 Z",
+                    6,
+                ))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.28, 0.22))),
+                ),
                 Transform::from_xyz(0.0, 152.0, 0.06),
                 layer.clone(),
             ));
             // Glowing cockpit porthole
             r.spawn((
                 Mesh2d(meshes.add(Circle::new(8.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.26, 0.88, 1.0,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.88, 1.0))),
+                ),
                 Transform::from_xyz(0.0, 118.0, 0.12),
                 layer.clone(),
             ));
@@ -379,9 +371,7 @@ fn spawn_spaceport_scene(
             "M -74 0 Q -68 68 0 72 Q 68 68 74 0 Z",
             10,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.34, 0.42, 0.56,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.42, 0.56)))),
         Transform::from_xyz(435.0, pad_y, -4.2),
         layer.clone(),
     ));
@@ -389,15 +379,16 @@ fn spawn_spaceport_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(96.0, 10.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.28, 0.92, 1.0,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.28, 0.92, 1.0)))),
         Transform::from_xyz(435.0, pad_y + 26.0, -4.0),
         layer.clone(),
     ));
 
     // 6. Hovering delivery drones zipping across the spaceport + high-orbit night satellite!
-    for &(dx, dy, spd, ph) in &[(-220.0_f32, 170.0_f32, 72.0_f32, 0.0_f32), (240.0, -150.0, -58.0, 2.3)] {
+    for &(dx, dy, spd, ph) in &[
+        (-220.0_f32, 170.0_f32, 72.0_f32, 0.0_f32),
+        (240.0, -150.0, -58.0, 2.3),
+    ] {
         commands
             .spawn((
                 SceneRoot,
@@ -413,17 +404,17 @@ fn spawn_spaceport_scene(
             .with_children(|d| {
                 d.spawn((
                     Mesh2d(meshes.add(Rectangle::new(28.0, 10.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.84, 0.90, 0.96,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.84, 0.90, 0.96))),
+                    ),
                     Transform::from_xyz(0.0, 0.0, 0.0),
                     layer.clone(),
                 ));
                 d.spawn((
                     Mesh2d(meshes.add(Circle::new(4.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.26, 0.96, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.96, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, -6.0, 0.05),
                     layer.clone(),
                 ));
@@ -460,15 +451,27 @@ fn animate_spaceport_sky_and_neon(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<SpaceSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<SpaceSunDisc>, Without<SpaceSunCorona>, Without<SpaceMoonCrescent>),
+        (
+            With<SpaceSunDisc>,
+            Without<SpaceSunCorona>,
+            Without<SpaceMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<SpaceSunCorona>, Without<SpaceSunDisc>, Without<SpaceMoonCrescent>),
+        (
+            With<SpaceSunCorona>,
+            Without<SpaceSunDisc>,
+            Without<SpaceMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<SpaceMoonCrescent>, Without<SpaceSunDisc>, Without<SpaceSunCorona>),
+        (
+            With<SpaceMoonCrescent>,
+            Without<SpaceSunDisc>,
+            Without<SpaceSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != SPACEPORT_SCENE_ID {
@@ -506,7 +509,10 @@ fn animate_spaceport_sky_and_neon(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -520,11 +526,19 @@ fn animate_spaceport_sky_and_neon(
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.24);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.90, 0.54, sun_vis * (0.40 + 0.28 * state.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.90,
+                0.54,
+                sun_vis * (0.40 + 0.28 * state.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -545,13 +559,64 @@ fn animate_spaceport_rocket_drones_and_lights(
     mut state: ResMut<SpaceportState>,
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     ground_q: Query<&MeshMaterial2d<ColorMaterial>, With<LaunchpadGround>>,
-    mut rocket_q: Query<&mut Transform, (With<RocketVehicleRoot>, Without<DeliveryDrone>, Without<OrbitSatellite>)>,
-    flame_q: Query<&MeshMaterial2d<ColorMaterial>, (With<RocketEngineFlame>, Without<LaunchpadGround>)>,
-    flood_q: Query<&MeshMaterial2d<ColorMaterial>, (With<TowerFloodlightBeam>, Without<LaunchpadGround>, Without<RocketEngineFlame>)>,
-    runway_q: Query<(&RunwayChaseLight, &MeshMaterial2d<ColorMaterial>), (Without<LaunchpadGround>, Without<RocketEngineFlame>, Without<TowerFloodlightBeam>)>,
-    beacon_q: Query<&MeshMaterial2d<ColorMaterial>, (With<CautionBeaconLight>, Without<LaunchpadGround>, Without<RocketEngineFlame>, Without<TowerFloodlightBeam>, Without<RunwayChaseLight>)>,
-    mut drone_q: Query<(&DeliveryDrone, &mut Transform), (Without<RocketVehicleRoot>, Without<OrbitSatellite>)>,
-    mut sat_q: Query<(&OrbitSatellite, &mut Transform, &MeshMaterial2d<ColorMaterial>), (Without<RocketVehicleRoot>, Without<DeliveryDrone>, Without<LaunchpadGround>, Without<RocketEngineFlame>, Without<TowerFloodlightBeam>, Without<RunwayChaseLight>, Without<CautionBeaconLight>)>,
+    mut rocket_q: Query<
+        &mut Transform,
+        (
+            With<RocketVehicleRoot>,
+            Without<DeliveryDrone>,
+            Without<OrbitSatellite>,
+        ),
+    >,
+    flame_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (With<RocketEngineFlame>, Without<LaunchpadGround>),
+    >,
+    flood_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (
+            With<TowerFloodlightBeam>,
+            Without<LaunchpadGround>,
+            Without<RocketEngineFlame>,
+        ),
+    >,
+    runway_q: Query<
+        (&RunwayChaseLight, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<LaunchpadGround>,
+            Without<RocketEngineFlame>,
+            Without<TowerFloodlightBeam>,
+        ),
+    >,
+    beacon_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (
+            With<CautionBeaconLight>,
+            Without<LaunchpadGround>,
+            Without<RocketEngineFlame>,
+            Without<TowerFloodlightBeam>,
+            Without<RunwayChaseLight>,
+        ),
+    >,
+    mut drone_q: Query<
+        (&DeliveryDrone, &mut Transform),
+        (Without<RocketVehicleRoot>, Without<OrbitSatellite>),
+    >,
+    mut sat_q: Query<
+        (
+            &OrbitSatellite,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
+        (
+            Without<RocketVehicleRoot>,
+            Without<DeliveryDrone>,
+            Without<LaunchpadGround>,
+            Without<RocketEngineFlame>,
+            Without<TowerFloodlightBeam>,
+            Without<RunwayChaseLight>,
+            Without<CautionBeaconLight>,
+        ),
+    >,
 ) {
     if active_scene.current.as_str() != SPACEPORT_SCENE_ID {
         return;
@@ -593,7 +658,13 @@ fn animate_spaceport_rocket_drones_and_lights(
     if let Ok(mat_h) = ground_q.single()
         && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
     {
-        mat.color = blend_phase_color(w, [0.34, 0.34, 0.44], [0.28, 0.34, 0.44], [0.26, 0.20, 0.34], [0.10, 0.13, 0.20]);
+        mat.color = blend_phase_color(
+            w,
+            [0.34, 0.34, 0.44],
+            [0.28, 0.34, 0.44],
+            [0.26, 0.20, 0.34],
+            [0.10, 0.13, 0.20],
+        );
     }
 
     let night_lights = ((night_factor - 0.14) / 0.44).clamp(0.0, 1.0);
@@ -607,7 +678,8 @@ fn animate_spaceport_rocket_drones_and_lights(
     let chase_pos = (elapsed * 7.5) % 12.0;
     for (rl, mat_h) in &runway_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            let d_idx = ((rl.index as f32 - chase_pos).rem_euclid(12.0)).min(12.0 - (rl.index as f32 - chase_pos).rem_euclid(12.0));
+            let d_idx = ((rl.index as f32 - chase_pos).rem_euclid(12.0))
+                .min(12.0 - (rl.index as f32 - chase_pos).rem_euclid(12.0));
             let pulse = (1.0 - d_idx / 2.2).clamp(0.18, 1.0);
             let vis = 0.25 + 0.75 * night_lights;
             mat.color = Color::srgba(0.24, 0.92, 1.0, pulse * vis);
@@ -662,7 +734,11 @@ fn emit_spaceport_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Cryogenic cooling vapor drifting from rocket base while standing on the pad.

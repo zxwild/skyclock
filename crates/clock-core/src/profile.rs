@@ -305,14 +305,18 @@ impl<S: ProfileStorage> ProfileManager<S> {
 
     /// Returns the saved answer-mode clock scale percentage clamped to `50..=120`.
     pub fn answer_clock_scale_percent(&self) -> u16 {
-        self.data
-            .answer_clock_scale_percent
-            .clamp(MIN_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_CLOCK_SCALE_PERCENT)
+        self.data.answer_clock_scale_percent.clamp(
+            MIN_ANSWER_CLOCK_SCALE_PERCENT,
+            MAX_ANSWER_CLOCK_SCALE_PERCENT,
+        )
     }
 
     /// Updates the saved answer-mode clock scale percentage (`50..=120`) and auto-saves.
     pub fn set_answer_clock_scale_percent(&mut self, percent: u16) -> CoreResult<u16> {
-        let clamped = percent.clamp(MIN_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_CLOCK_SCALE_PERCENT);
+        let clamped = percent.clamp(
+            MIN_ANSWER_CLOCK_SCALE_PERCENT,
+            MAX_ANSWER_CLOCK_SCALE_PERCENT,
+        );
         self.data.answer_clock_scale_percent = clamped;
         self.save()?;
         Ok(clamped)
@@ -327,7 +331,11 @@ impl<S: ProfileStorage> ProfileManager<S> {
     }
 
     /// Updates the persisted logical window size and auto-saves if changed.
-    pub fn set_saved_window_size(&mut self, width: u32, height: u32) -> CoreResult<SavedWindowSize> {
+    pub fn set_saved_window_size(
+        &mut self,
+        width: u32,
+        height: u32,
+    ) -> CoreResult<SavedWindowSize> {
         let clamped = SavedWindowSize {
             width: width.clamp(400, 8192),
             height: height.clamp(300, 8192),

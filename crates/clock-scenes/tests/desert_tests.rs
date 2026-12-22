@@ -41,8 +41,7 @@ fn fast_config() -> GameConfig {
 
 #[test]
 fn svg_path_tessellation_and_procedural_meshes_are_valid() {
-    let crescent_svg =
-        "M 18 34 C -8 34 -26 16 -26 0 C -26 -16 -8 -34 18 -34 C 2 -24 -4 -12 -4 0 C -4 12 2 24 18 34 Z";
+    let crescent_svg = "M 18 34 C -8 34 -26 16 -26 0 C -26 -16 -8 -34 18 -34 C 2 -24 -4 -12 -4 0 C -4 12 2 24 18 34 Z";
     let pts = parse_svg_path_points(crescent_svg, 8);
     assert!(pts.len() >= 16);
 
@@ -72,7 +71,10 @@ fn svg_path_tessellation_and_procedural_meshes_are_valid() {
         let vcount = mesh.count_vertices();
         assert!(vcount >= 3, "{name} must have vertices");
         let indices = mesh.indices().expect("mesh must be indexed");
-        assert!(indices.len() >= 3 && indices.len() % 3 == 0, "{name} triangles");
+        assert!(
+            indices.len() >= 3 && indices.len() % 3 == 0,
+            "{name} triangles"
+        );
         for idx in indices.iter() {
             assert!(idx < vcount, "{name} index out of bounds");
         }
@@ -94,9 +96,8 @@ fn desert_wgsl_sky_palette_tracks_diurnal_day_and_night() {
 
     let u_noon =
         DESERT_SKY_PALETTE.evaluate_uniform(&noon, 1.0, 0.0, 2400.0, 1080.0, 345.0, 270.0, -18.0);
-    let u_night = DESERT_SKY_PALETTE.evaluate_uniform(
-        &midnight, 1.0, 0.75, 2400.0, 1080.0, 345.0, 270.0, -18.0,
-    );
+    let u_night = DESERT_SKY_PALETTE
+        .evaluate_uniform(&midnight, 1.0, 0.75, 2400.0, 1080.0, 345.0, 270.0, -18.0);
 
     // Daytime sky is significantly brighter than night sky.
     assert!(u_noon.zenith_color.blue > u_night.zenith_color.blue * 4.0);
@@ -152,7 +153,9 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -178,7 +181,10 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
     // Registry contains Desert metadata with "desert" music profile.
     {
         let reg = app.world().resource::<SceneRegistryResource>();
-        let meta = reg.0.get(&SceneId::new(DESERT_SCENE_ID)).expect("desert registered");
+        let meta = reg
+            .0
+            .get(&SceneId::new(DESERT_SCENE_ID))
+            .expect("desert registered");
         assert_eq!(meta.music_profile_id, "desert");
     }
 
@@ -208,7 +214,9 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
 
     // Verify all 4 custom Desert WGSL materials are spawned (3 pyramids = 6 faces, 4 dunes, 1 water, 1 moon).
     assert_eq!(
-        app.world().resource::<Assets<DesertPyramidMaterial>>().len(),
+        app.world()
+            .resource::<Assets<DesertPyramidMaterial>>()
+            .len(),
         6,
         "Expected 3 two-faced WGSL pyramids"
     );

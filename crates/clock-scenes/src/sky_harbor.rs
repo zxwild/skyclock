@@ -284,7 +284,10 @@ pub fn build_balloon_envelope_mesh(width: f32, height: f32, cols: usize, rows: u
         }
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -332,7 +335,10 @@ pub fn build_airship_hull_mesh(length: f32, height: f32, cols: usize, rows: usiz
         }
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -388,7 +394,10 @@ pub fn build_floating_island_mesh(
         }
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -423,7 +432,10 @@ pub fn build_radial_glow_mesh(radius: f32, segments: usize) -> Mesh {
         indices.extend_from_slice(&[0, i + 1, i + 2]);
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -465,7 +477,10 @@ pub fn build_rainbow_arc_mesh(inner_r: f32, outer_r: f32, segments: usize) -> Me
         indices.extend_from_slice(&[b, b + 2, b + 1, b + 1, b + 2, b + 3]);
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -622,9 +637,9 @@ fn spawn_sky_harbor_scene(
             root.spawn((
                 HarborSunDisc,
                 Mesh2d(meshes.add(Circle::new(38.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.97, 0.78,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.78))),
+                ),
                 Transform::from_xyz(0.0, 240.0, -8.1),
                 layer.clone(),
             ));
@@ -683,18 +698,20 @@ fn spawn_sky_harbor_scene(
                     // Grass cap + tiny distant trees
                     isl.spawn((
                         Mesh2d(grass_cap_mesh.clone()),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.32, 0.68, 0.44,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.32, 0.68, 0.44))),
+                        ),
                         Transform::from_xyz(0.0, 2.0, 0.1).with_scale(Vec3::new(0.56, 0.65, 1.0)),
                         layer.clone(),
                     ));
                     for &(bx, bs) in &[(-24.0_f32, 0.62_f32), (8.0, 0.78), (30.0, 0.52)] {
                         isl.spawn((
                             Mesh2d(bush_mesh.clone()),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
-                                Color::srgb(0.24, 0.58, 0.38),
-                            ))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.24, 0.58, 0.38))),
+                            ),
                             Transform::from_xyz(bx, 10.0, 0.14).with_scale(Vec3::splat(bs)),
                             layer.clone(),
                         ));
@@ -717,7 +734,8 @@ fn spawn_sky_harbor_scene(
                         MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
                             0.88, 0.96, 1.0, 0.48,
                         )))),
-                        Transform::from_xyz(wf_x, -124.0, 0.22).with_scale(Vec3::new(26.0, 14.0, 1.0)),
+                        Transform::from_xyz(wf_x, -124.0, 0.22)
+                            .with_scale(Vec3::new(26.0, 14.0, 1.0)),
                         layer.clone(),
                     ));
                 });
@@ -757,7 +775,9 @@ fn spawn_sky_harbor_scene(
 
             // Two infinite billowing cloud-sea horizons across the entire bottom of the frame.
             for &(cy, ch, z, seed, opacity, scroll) in &[
-                (-282.0_f32, 235.0_f32, -5.4_f32, 2.3_f32, 0.88_f32, 0.055_f32),
+                (
+                    -282.0_f32, 235.0_f32, -5.4_f32, 2.3_f32, 0.88_f32, 0.055_f32,
+                ),
                 (-322.0, 240.0, -2.5, 6.8, 0.95, 0.085),
             ] {
                 let sea_mat = cloud_mats.add(SkyCloudMaterial {
@@ -808,17 +828,17 @@ fn spawn_sky_harbor_scene(
                 // Tail rudder fins
                 ship.spawn((
                     Mesh2d(fin_top_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.82, 0.26, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.82, 0.26, 0.22))),
+                    ),
                     Transform::from_xyz(-74.0, 18.0, -0.05),
                     layer.clone(),
                 ));
                 ship.spawn((
                     Mesh2d(fin_top_mesh),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.72, 0.22, 0.20,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.72, 0.22, 0.20))),
+                    ),
                     Transform::from_xyz(-74.0, -18.0, -0.05).with_scale(Vec3::new(1.0, -1.0, 1.0)),
                     layer.clone(),
                 ));
@@ -842,26 +862,27 @@ fn spawn_sky_harbor_scene(
                 for gx in [-22.0_f32, 0.0, 22.0] {
                     ship.spawn((
                         Mesh2d(meshes.add(Rectangle::new(1.8, 18.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.36, 0.26, 0.18,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.36, 0.26, 0.18))),
+                        ),
                         Transform::from_xyz(gx, -34.0, 0.02),
                         layer.clone(),
                     ));
                 }
                 ship.spawn((
                     Mesh2d(meshes.add(Rectangle::new(64.0, 18.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.46, 0.28, 0.16,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.28, 0.16))),
+                    ),
                     Transform::from_xyz(0.0, -45.0, 0.08),
                     layer.clone(),
                 ));
                 ship.spawn((
                     Mesh2d(meshes.add(Rectangle::new(68.0, 3.2))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.90, 0.72, 0.28,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.90, 0.72, 0.28))),
+                    ),
                     Transform::from_xyz(0.0, -37.0, 0.10),
                     layer.clone(),
                 ));
@@ -872,9 +893,9 @@ fn spawn_sky_harbor_scene(
                             phase: i as f32 * 0.9,
                         },
                         Mesh2d(meshes.add(Circle::new(3.6))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            1.0, 0.86, 0.44,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.86, 0.44))),
+                        ),
                         Transform::from_xyz(wx, -45.0, 0.12),
                         layer.clone(),
                     ));
@@ -889,17 +910,19 @@ fn spawn_sky_harbor_scene(
                 .with_children(|prop| {
                     prop.spawn((
                         Mesh2d(meshes.add(Rectangle::new(3.6, 20.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.92, 0.74, 0.30,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.92, 0.74, 0.30))),
+                        ),
                         Transform::default(),
                         layer.clone(),
                     ));
                     prop.spawn((
                         Mesh2d(meshes.add(Circle::new(3.4))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.74, 0.54, 0.20,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.74, 0.54, 0.20))),
+                        ),
                         Transform::from_xyz(0.0, 0.0, 0.02),
                         layer.clone(),
                     ));
@@ -947,9 +970,9 @@ fn spawn_sky_harbor_scene(
                 // Lush meadow grass cap, bushes & tiny wildflowers
                 isl.spawn((
                     Mesh2d(grass_cap_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.30, 0.68, 0.36,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.30, 0.68, 0.36))),
+                    ),
                     Transform::from_xyz(0.0, 4.0, 0.08),
                     layer.clone(),
                 ));
@@ -1003,18 +1026,18 @@ fn spawn_sky_harbor_scene(
                 // Lighthouse gallery, glass lantern room, brass dome roof & sweeping night beam!
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(40.0, 6.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.84, 0.64, 0.26,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.84, 0.64, 0.26))),
+                    ),
                     Transform::from_xyz(lh_x, 126.0, 0.18),
                     layer.clone(),
                 ));
                 isl.spawn((
                     HarborWindowGlow { phase: 0.0 },
                     Mesh2d(meshes.add(Rectangle::new(24.0, 22.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.92, 0.56,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.92, 0.56))),
+                    ),
                     Transform::from_xyz(lh_x, 140.0, 0.16),
                     layer.clone(),
                 ));
@@ -1042,9 +1065,9 @@ fn spawn_sky_harbor_scene(
                 ));
                 isl.spawn((
                     Mesh2d(meshes.add(build_svg_polygon_mesh("M -18 0 Q 0 26 18 0 Z", 8))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.82, 0.24, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.82, 0.24, 0.22))),
+                    ),
                     Transform::from_xyz(lh_x, 151.0, 0.18),
                     layer.clone(),
                 ));
@@ -1052,9 +1075,9 @@ fn spawn_sky_harbor_scene(
                 isl.spawn((
                     HarborWindowGlow { phase: 1.5 },
                     Mesh2d(meshes.add(Circle::new(5.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.86, 0.42,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.86, 0.42))),
+                    ),
                     Transform::from_xyz(lh_x, 70.0, 0.18),
                     layer.clone(),
                 ));
@@ -1076,36 +1099,37 @@ fn spawn_sky_harbor_scene(
                 for px in [52.0_f32, 82.0, 112.0, 142.0] {
                     isl.spawn((
                         Mesh2d(meshes.add(Rectangle::new(5.0, 26.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.46, 0.28, 0.16,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.46, 0.28, 0.16))),
+                        ),
                         Transform::from_xyz(px, 28.0, 0.16),
                         layer.clone(),
                     ));
                 }
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(96.0, 3.6))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.58, 0.38, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.58, 0.38, 0.22))),
+                    ),
                     Transform::from_xyz(96.0, 34.0, 0.17),
                     layer.clone(),
                 ));
                 // Hanging warm pier lantern at the end of the dock
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(4.0, 44.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.32, 0.24, 0.18,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.32, 0.24, 0.18))),
+                    ),
                     Transform::from_xyz(144.0, 40.0, 0.18),
                     layer.clone(),
                 ));
                 isl.spawn((
                     HarborWindowGlow { phase: 2.3 },
                     Mesh2d(meshes.add(Circle::new(5.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.88, 0.44,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.88, 0.44))),
+                    ),
                     Transform::from_xyz(152.0, 56.0, 0.20),
                     layer.clone(),
                 ));
@@ -1125,18 +1149,18 @@ fn spawn_sky_harbor_scene(
                 // Aviation red-and-white fluttering windsock near the lighthouse!
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(3.5, 58.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.76, 0.78, 0.82,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.78, 0.82))),
+                    ),
                     Transform::from_xyz(24.0, 44.0, 0.18),
                     layer.clone(),
                 ));
                 isl.spawn((
                     WindsockFlag { phase: 0.6 },
                     Mesh2d(windsock_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.96, 0.36, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.36, 0.22))),
+                    ),
                     Transform::from_xyz(25.0, 70.0, 0.20),
                     layer.clone(),
                 ));
@@ -1181,9 +1205,9 @@ fn spawn_sky_harbor_scene(
                 ));
                 isl.spawn((
                     Mesh2d(grass_cap_mesh),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.32, 0.70, 0.38,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.32, 0.70, 0.38))),
+                    ),
                     Transform::from_xyz(0.0, 4.0, 0.08).with_scale(Vec3::new(0.96, 1.0, 1.0)),
                     layer.clone(),
                 ));
@@ -1201,26 +1225,26 @@ fn spawn_sky_harbor_scene(
                 // Cozy Aviator Harbor Cottage with sunlit slate roof & warm glowing windows!
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(66.0, 46.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.96, 0.90, 0.78,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.90, 0.78))),
+                    ),
                     Transform::from_xyz(24.0, 34.0, 0.14),
                     layer.clone(),
                 ));
                 isl.spawn((
                     Mesh2d(meshes.add(build_svg_polygon_mesh("M -44 0 L 0 34 L 44 0 Z", 4))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.22, 0.46, 0.72,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.46, 0.72))),
+                    ),
                     Transform::from_xyz(24.0, 56.0, 0.16),
                     layer.clone(),
                 ));
                 // Cozy arched timber door & 2 glowing cottage windows
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(14.0, 22.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.48, 0.28, 0.16,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.48, 0.28, 0.16))),
+                    ),
                     Transform::from_xyz(12.0, 22.0, 0.16),
                     layer.clone(),
                 ));
@@ -1230,9 +1254,9 @@ fn spawn_sky_harbor_scene(
                             phase: 3.1 + i as f32,
                         },
                         Mesh2d(meshes.add(Rectangle::new(10.0, 12.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            1.0, 0.86, 0.42,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.86, 0.42))),
+                        ),
                         Transform::from_xyz(wx, 38.0, 0.18),
                         layer.clone(),
                     ));
@@ -1252,13 +1276,12 @@ fn spawn_sky_harbor_scene(
 
                 // Whimsical Windmill Tower & Spinning Pinwheel Blades!
                 isl.spawn((
-                    Mesh2d(meshes.add(build_svg_polygon_mesh(
-                        "M -15 0 L -9 72 L 9 72 L 15 0 Z",
-                        4,
-                    ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.72, 0.52, 0.32,
-                    )))),
+                    Mesh2d(
+                        meshes.add(build_svg_polygon_mesh("M -15 0 L -9 72 L 9 72 L 15 0 Z", 4)),
+                    ),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.72, 0.52, 0.32))),
+                    ),
                     Transform::from_xyz(86.0, 12.0, 0.14),
                     layer.clone(),
                 ));
@@ -1285,9 +1308,10 @@ fn spawn_sky_harbor_scene(
                     }
                     hub.spawn((
                         Mesh2d(meshes.add(Circle::new(6.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.88, 0.66, 0.24,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.88, 0.66, 0.24))),
+                        ),
                         Transform::from_xyz(0.0, 0.0, 0.02),
                         layer.clone(),
                     ));
@@ -1308,18 +1332,18 @@ fn spawn_sky_harbor_scene(
                 ));
                 isl.spawn((
                     Mesh2d(meshes.add(Rectangle::new(4.0, 44.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.32, 0.24, 0.18,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.32, 0.24, 0.18))),
+                    ),
                     Transform::from_xyz(-142.0, 40.0, 0.18),
                     layer.clone(),
                 ));
                 isl.spawn((
                     HarborWindowGlow { phase: 4.7 },
                     Mesh2d(meshes.add(Circle::new(5.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.88, 0.44,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.88, 0.44))),
+                    ),
                     Transform::from_xyz(-150.0, 56.0, 0.20),
                     layer.clone(),
                 ));
@@ -1351,9 +1375,9 @@ fn spawn_sky_harbor_scene(
                     let fy = 58.0 + frac * 10.0 - sag;
                     isl.spawn((
                         Mesh2d(pennant_mesh.clone()),
-                        MeshMaterial2d(
-                            color_mats.add(ColorMaterial::from_color(flag_colors[i % flag_colors.len()])),
-                        ),
+                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
+                            flag_colors[i % flag_colors.len()],
+                        ))),
                         Transform::from_xyz(fx, fy, 0.19),
                         layer.clone(),
                     ));
@@ -1447,13 +1471,21 @@ fn spawn_sky_harbor_scene(
             for spec in balloons {
                 let b_mat = balloon_mats.add(SkyBalloonMaterial {
                     data: SkyBalloonUniform {
-                        primary_color: LinearRgba::rgb(spec.primary[0], spec.primary[1], spec.primary[2]),
+                        primary_color: LinearRgba::rgb(
+                            spec.primary[0],
+                            spec.primary[1],
+                            spec.primary[2],
+                        ),
                         secondary_color: LinearRgba::rgb(
                             spec.secondary[0],
                             spec.secondary[1],
                             spec.secondary[2],
                         ),
-                        accent_color: LinearRgba::rgb(spec.accent[0], spec.accent[1], spec.accent[2]),
+                        accent_color: LinearRgba::rgb(
+                            spec.accent[0],
+                            spec.accent[1],
+                            spec.accent[2],
+                        ),
                         burner_color: LinearRgba::rgb(1.0, 0.76, 0.24),
                         params: Vec4::new(0.0, 1.0, 0.0, 0.0),
                         style: Vec4::new(spec.pattern_mode, spec.stripes, 0.0, spec.phase),
@@ -1490,9 +1522,10 @@ fn spawn_sky_harbor_scene(
                     // Brass crown finial on top
                     b.spawn((
                         Mesh2d(meshes.add(Circle::new(4.5))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.94, 0.76, 0.30,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.94, 0.76, 0.30))),
+                        ),
                         Transform::from_xyz(0.0, 118.0, 0.05),
                         layer.clone(),
                     ));
@@ -1520,12 +1553,18 @@ fn spawn_sky_harbor_scene(
                         layer.clone(),
                     ));
                     // 4 angled rigging ropes
-                    for &(rx, rot_z) in &[(-9.0_f32, -0.10_f32), (-3.5, -0.03), (3.5, 0.03), (9.0, 0.10)] {
+                    for &(rx, rot_z) in &[
+                        (-9.0_f32, -0.10_f32),
+                        (-3.5, -0.03),
+                        (3.5, 0.03),
+                        (9.0, 0.10),
+                    ] {
                         b.spawn((
                             Mesh2d(meshes.add(Rectangle::new(1.6, 24.0))),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
-                                Color::srgb(0.40, 0.28, 0.18),
-                            ))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.40, 0.28, 0.18))),
+                            ),
                             Transform::from_xyz(rx, -11.0, 0.06)
                                 .with_rotation(Quat::from_rotation_z(rot_z)),
                             layer.clone(),
@@ -1534,26 +1573,29 @@ fn spawn_sky_harbor_scene(
                     // Woven wicker basket with brass rim & tiny sandbags!
                     b.spawn((
                         Mesh2d(meshes.add(Rectangle::new(26.0, 19.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.64, 0.42, 0.22,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.64, 0.42, 0.22))),
+                        ),
                         Transform::from_xyz(0.0, -28.0, 0.10),
                         layer.clone(),
                     ));
                     b.spawn((
                         Mesh2d(meshes.add(Rectangle::new(28.0, 4.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.84, 0.62, 0.28,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.84, 0.62, 0.28))),
+                        ),
                         Transform::from_xyz(0.0, -19.5, 0.12),
                         layer.clone(),
                     ));
                     for sx in [-14.0_f32, 14.0] {
                         b.spawn((
                             Mesh2d(meshes.add(Circle::new(3.2))),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                                0.86, 0.76, 0.56,
-                            )))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.86, 0.76, 0.56))),
+                            ),
                             Transform::from_xyz(sx, -24.0, 0.11),
                             layer.clone(),
                         ));
@@ -1577,25 +1619,25 @@ fn spawn_sky_harbor_scene(
             .with_children(|k| {
                 k.spawn((
                     Mesh2d(kite_mesh),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.42, 0.54,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.42, 0.54))),
+                    ),
                     Transform::default(),
                     layer.clone(),
                 ));
                 k.spawn((
                     Mesh2d(meshes.add(Rectangle::new(2.0, 48.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.92, 0.52,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.92, 0.52))),
+                    ),
                     Transform::from_xyz(0.0, 0.0, 0.02),
                     layer.clone(),
                 ));
                 k.spawn((
                     Mesh2d(meshes.add(Rectangle::new(34.0, 2.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.92, 0.52,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.92, 0.52))),
+                    ),
                     Transform::from_xyz(0.0, 4.0, 0.02),
                     layer.clone(),
                 ));
@@ -1658,9 +1700,9 @@ fn spawn_sky_harbor_scene(
                         phase: ph,
                     },
                     Mesh2d(bird_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.98, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.98, 1.0))),
+                    ),
                     Transform::from_xyz(bx, by, -4.1),
                     layer.clone(),
                 ));
@@ -1747,7 +1789,10 @@ fn animate_sky_harbor_celestials_and_sky(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -1785,20 +1830,29 @@ fn animate_sky_harbor_celestials_and_sky(
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
         tr.translation.y = moon_pos.y;
         if let Some(mut mat) = moon_mats.get_mut(&mat_h.0) {
-            mat.data.params = Vec4::new(moon_vis, elapsed, d.daylight_factor, state.celebration_aura);
+            mat.data.params =
+                Vec4::new(moon_vis, elapsed, d.daylight_factor, state.celebration_aura);
         }
     }
 
     for (band, mat_h) in &rainbow_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             let a = band.max_alpha * state.rainbow_fade;
-            mat.color = Color::srgba(band.base_color[0], band.base_color[1], band.base_color[2], a);
+            mat.color = Color::srgba(
+                band.base_color[0],
+                band.base_color[1],
+                band.base_color[2],
+                a,
+            );
         }
     }
 }
@@ -1823,7 +1877,11 @@ fn animate_sky_harbor_shaders_and_lights(
     >,
     mut beam_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<LighthouseBeam>, Without<HarborWindowGlow>, Without<HarborLanternGlow>),
+        (
+            With<LighthouseBeam>,
+            Without<HarborWindowGlow>,
+            Without<HarborLanternGlow>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != SKY_HARBOR_SCENE_ID {
@@ -1959,7 +2017,11 @@ fn animate_sky_harbor_shaders_and_lights(
             mat.data.style = Vec4::new(
                 if surf.is_timber { 1.0 } else { 0.0 },
                 surf.detail_scale,
-                if surf.near_lantern { lantern_level } else { 0.0 },
+                if surf.near_lantern {
+                    lantern_level
+                } else {
+                    0.0
+                },
                 surf.moss_or_rivet,
             );
         }
@@ -2022,7 +2084,11 @@ fn animate_sky_harbor_aircraft_and_clouds(
         ),
     >,
     mut flame_q: Query<
-        (&BalloonFlame, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &BalloonFlame,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<HarborCloudQuad>,
             Without<HotAirBalloon>,
@@ -2090,14 +2156,17 @@ fn animate_sky_harbor_aircraft_and_clouds(
         let gust = (elapsed * 4.0 + b.phase).sin() * state.wind_sway;
         tr.translation.x = b.base_x + gust * 18.0 + (elapsed * 0.42 + b.phase).cos() * 7.0;
         tr.translation.y = b.base_y + bob + state.lift_boost;
-        tr.rotation =
-            Quat::from_rotation_z(gust * 0.14 + (elapsed * 0.72 + b.phase).cos() * 0.035);
+        tr.rotation = Quat::from_rotation_z(gust * 0.14 + (elapsed * 0.72 + b.phase).cos() * 0.035);
     }
 
     for (flame, mut tr, mat_h) in &mut flame_q {
         let pulse = 0.76 + 0.24 * (elapsed * 9.5 + flame.phase * 2.1).sin();
         let boost = 0.55 + 0.45 * night_factor + 0.45 * state.celebration_aura;
-        tr.scale = Vec3::new(0.85 + 0.18 * pulse, (0.72 + 0.46 * pulse) * boost.min(1.35), 1.0);
+        tr.scale = Vec3::new(
+            0.85 + 0.18 * pulse,
+            (0.72 + 0.46 * pulse) * boost.min(1.35),
+            1.0,
+        );
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = Color::srgba(
                 1.0,
@@ -2284,19 +2353,29 @@ fn emit_sky_harbor_particles_and_feedback(
                     },
                     38.0,
                 ),
-                vec![Color::srgba(1.0, 0.84, 0.34, 0.80), Color::srgba(1.0, 0.66, 0.24, 0.72)],
+                vec![
+                    Color::srgba(1.0, 0.84, 0.34, 0.80),
+                    Color::srgba(1.0, 0.66, 0.24, 0.72),
+                ],
                 ParticleShape::Star,
             )
         } else {
             (
                 Vec2::new(0.0, 120.0),
-                vec![Color::srgba(1.0, 0.96, 0.78, 0.55), Color::srgba(0.84, 0.95, 1.0, 0.52)],
+                vec![
+                    Color::srgba(1.0, 0.96, 0.78, 0.55),
+                    Color::srgba(0.84, 0.95, 1.0, 0.52),
+                ],
                 ParticleShape::Circle,
             )
         };
         bursts.write(ParticleBurstMessage {
             origin,
-            spread: if is_night { Vec2::new(26.0, 18.0) } else { Vec2::new(540.0, 200.0) },
+            spread: if is_night {
+                Vec2::new(26.0, 18.0)
+            } else {
+                Vec2::new(540.0, 200.0)
+            },
             count: 2,
             shape,
             colors,

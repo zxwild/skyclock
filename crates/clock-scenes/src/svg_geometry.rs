@@ -205,7 +205,11 @@ pub fn build_star_mesh(points: usize, outer_r: f32, inner_r: f32) -> Mesh {
 
     for i in 0..total {
         let angle = (i as f32 / total as f32) * TAU;
-        let r = if i.is_multiple_of(2) { outer_r } else { inner_r };
+        let r = if i.is_multiple_of(2) {
+            outer_r
+        } else {
+            inner_r
+        };
         let x = angle.cos() * r;
         let y = angle.sin() * r;
         positions.push([x, y, 0.0]);
@@ -242,7 +246,11 @@ fn tokenize_svg_path(data: &str) -> Vec<String> {
             if !current.is_empty() {
                 out.push(std::mem::take(&mut current));
             }
-        } else if ch == '-' && !current.is_empty() && !current.ends_with('e') && !current.ends_with('E') {
+        } else if ch == '-'
+            && !current.is_empty()
+            && !current.ends_with('e')
+            && !current.ends_with('E')
+        {
             out.push(std::mem::take(&mut current));
             current.push(ch);
         } else {

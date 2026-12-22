@@ -31,7 +31,10 @@ pub fn create_ui_icons(images: &mut Assets<Image>) -> UiIcons {
     let gear = images.add(build_gear_icon(64));
     let mut avatars = BTreeMap::new();
     for &avatar_id in DEFAULT_AVATARS {
-        avatars.insert(avatar_id.to_string(), images.add(build_avatar_icon(avatar_id, 64)));
+        avatars.insert(
+            avatar_id.to_string(),
+            images.add(build_avatar_icon(avatar_id, 64)),
+        );
     }
     UiIcons {
         sun,
@@ -80,7 +83,12 @@ pub fn build_moon_icon(size: u32) -> Image {
         let cut_a = smooth_edge(d_cut - 0.60, 0.05);
         let crescent_a = outer_a * cut_a;
 
-        let mut col = [0.76, 0.86, 1.0, ((0.88 - d_outer) / 0.4).clamp(0.0, 1.0) * 0.18];
+        let mut col = [
+            0.76,
+            0.86,
+            1.0,
+            ((0.88 - d_outer) / 0.4).clamp(0.0, 1.0) * 0.18,
+        ];
         let moon_col = [0.96, 0.96, 0.80, crescent_a];
         col = alpha_over(col, moon_col);
 
@@ -242,7 +250,11 @@ pub fn build_avatar_icon(avatar_id: &str, size: u32) -> Image {
                 col = alpha_over(col, [1.0, 0.96, 0.86, ring_a]);
             }
             let pupil_a = smooth_edge(0.085 - ed, 0.03);
-            let pupil_c = if is_panda { [1.0, 1.0, 1.0] } else { [0.12, 0.12, 0.16] };
+            let pupil_c = if is_panda {
+                [1.0, 1.0, 1.0]
+            } else {
+                [0.12, 0.12, 0.16]
+            };
             col = alpha_over(col, [pupil_c[0], pupil_c[1], pupil_c[2], pupil_a]);
 
             let glint_d = ((nx - (ex - 0.025)).powi(2) + (ny - (ey + 0.025)).powi(2)).sqrt();
@@ -253,11 +265,7 @@ pub fn build_avatar_icon(avatar_id: &str, size: u32) -> Image {
         // Nose or owl beak.
         let nose_d = ((nx / 0.11).powi(2) + ((ny + 0.14) / 0.08).powi(2)).sqrt();
         let na = smooth_edge(1.0 - nose_d, 0.16);
-        let nose_c = if is_owl {
-            accent
-        } else {
-            [0.20, 0.16, 0.18]
-        };
+        let nose_c = if is_owl { accent } else { [0.20, 0.16, 0.18] };
         col = alpha_over(col, [nose_c[0], nose_c[1], nose_c[2], na]);
 
         col

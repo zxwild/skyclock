@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 use bevy::text::{FontSize, FontSource, FontWeight};
 
-const UI_FONT_FAMILIES: &str =
-    "Helvetica Neue, Arial, Segoe UI, Noto Sans, DejaVu Sans, PingFang SC, Hiragino Sans, sans-serif";
+const UI_FONT_FAMILIES: &str = "Helvetica Neue, Arial, Segoe UI, Noto Sans, DejaVu Sans, PingFang SC, Hiragino Sans, sans-serif";
 
 /// Shared child-friendly font stack supporting Latin, Cyrillic, CJK, and European scripts
 /// across Linux, Windows, and macOS via Bevy 0.20's Parley text shaping.

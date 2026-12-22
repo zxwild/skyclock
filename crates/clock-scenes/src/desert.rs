@@ -277,15 +277,19 @@ fn spawn_desert_scene(
     let water_mat = water_mats.add(DesertWaterMaterial::default());
 
     let sun_core_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.96, 0.70)));
-    let sun_corona_outer_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(1.0, 0.84, 0.34, 0.30)));
-    let sun_corona_inner_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(1.0, 0.92, 0.56, 0.44)));
+    let sun_corona_outer_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.84, 0.34, 0.30,
+    )));
+    let sun_corona_inner_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.92, 0.56, 0.44,
+    )));
 
-    let celeb_ray_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(1.0, 0.90, 0.46, 0.0)));
-    let sand_veil_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(0.86, 0.72, 0.52, 0.0)));
+    let celeb_ray_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.90, 0.46, 0.0,
+    )));
+    let sand_veil_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        0.86, 0.72, 0.52, 0.0,
+    )));
 
     let monument_lit_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.84, 0.66, 0.40)));
     let monument_shade_mat =
@@ -301,12 +305,16 @@ fn spawn_desert_scene(
     let frond_front_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.24, 0.58, 0.26)));
     let frond_back_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.14, 0.38, 0.20)));
     let grass_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.48, 0.22)));
-    let bird_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(0.22, 0.16, 0.12, 0.88)));
+    let bird_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        0.22, 0.16, 0.12, 0.88,
+    )));
 
-    let torch_flame_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(1.0, 0.82, 0.28, 0.0)));
-    let torch_glow_mat =
-        color_mats.add(ColorMaterial::from_color(Color::srgba(1.0, 0.58, 0.16, 0.0)));
+    let torch_flame_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.82, 0.28, 0.0,
+    )));
+    let torch_glow_mat = color_mats.add(ColorMaterial::from_color(Color::srgba(
+        1.0, 0.58, 0.16, 0.0,
+    )));
 
     // Detailed SVG silhouettes for desert flora, monuments, birds, and grass.
     let trunk_mesh = meshes.add(build_svg_polygon_mesh(
@@ -472,7 +480,9 @@ fn spawn_desert_scene(
             // 6. Three Monumental Limestone Pyramids with WGSL Masonry, Gold Pyramidion & Aerial Haze.
             // Positioned inside the safe 60% viewport zone so they remain iconic even with panel open!
             for &(px, py, pz, width, height, courses, haze) in &[
-                (-162.0_f32, -164.0_f32, -38.5_f32, 138.0_f32, 104.0_f32, 20.0_f32, 0.34_f32),
+                (
+                    -162.0_f32, -164.0_f32, -38.5_f32, 138.0_f32, 104.0_f32, 20.0_f32, 0.34_f32,
+                ),
                 (-268.0, -168.0, -36.0, 206.0, 150.0, 28.0, 0.22),
                 (264.0, -168.0, -36.5, 182.0, 130.0, 24.0, 0.26),
             ] {
@@ -610,10 +620,7 @@ fn spawn_desert_scene(
                     layer.clone(),
                 ));
                 root.spawn((
-                    Mesh2d(meshes.add(build_svg_polygon_mesh(
-                        "M -9 0 L -6 -7 L 6 -7 L 9 0 Z",
-                        2,
-                    ))),
+                    Mesh2d(meshes.add(build_svg_polygon_mesh("M -9 0 L -6 -7 L 6 -7 L 9 0 Z", 2))),
                     MeshMaterial2d(gold_cap_mat.clone()),
                     Transform::from_xyz(tx, ty + 2.0, -12.6),
                     layer.clone(),
@@ -647,11 +654,16 @@ fn spawn_desert_scene(
                 (428.0, -338.0, -1.0, 1.06, -9.8),
             ] {
                 root.spawn((
-                    DesertPalmTrunkPart { is_highlight: false },
+                    DesertPalmTrunkPart {
+                        is_highlight: false,
+                    },
                     Mesh2d(trunk_mesh.clone()),
                     MeshMaterial2d(trunk_shade_mat.clone()),
-                    Transform::from_xyz(tree_x, tree_y, z_pos)
-                        .with_scale(Vec3::new(flip_x * tree_scale, tree_scale, 1.0)),
+                    Transform::from_xyz(tree_x, tree_y, z_pos).with_scale(Vec3::new(
+                        flip_x * tree_scale,
+                        tree_scale,
+                        1.0,
+                    )),
                     layer.clone(),
                 ))
                 .with_children(|palm| {
@@ -866,7 +878,10 @@ fn animate_desert_sky_and_celestials(
             Without<DesertMoonDisc>,
         ),
     >,
-    veil_q: Query<&MeshMaterial2d<ColorMaterial>, (With<DesertSandHazeVeil>, Without<DesertCelebrationRay>)>,
+    veil_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (With<DesertSandHazeVeil>, Without<DesertCelebrationRay>),
+    >,
 ) {
     let dt = time.delta_secs();
     let t = time.elapsed_secs();
@@ -944,8 +959,8 @@ fn animate_desert_sky_and_celestials(
     } else {
         Visibility::Hidden
     };
-    let moon_opacity = ((moon_elev + 0.24) / 0.35).clamp(0.0, 1.0)
-        * (1.0 - clock.diurnal.daylight_factor * 0.55);
+    let moon_opacity =
+        ((moon_elev + 0.24) / 0.35).clamp(0.0, 1.0) * (1.0 - clock.diurnal.daylight_factor * 0.55);
 
     for (mut tr, mut vis, mat_h) in &mut moon_q {
         tr.translation = moon_pos;
@@ -1064,7 +1079,11 @@ fn animate_desert_pyramids_dunes_and_oasis(
     .to_linear();
 
     for (face, mat_h) in &pyr_q {
-        let lit = if face.is_left_face { left_lit } else { right_lit };
+        let lit = if face.is_left_face {
+            left_lit
+        } else {
+            right_lit
+        };
         if let Some(mut mat) = pyr_mats.get_mut(&mat_h.0) {
             mat.data = DesertPyramidUniform {
                 lit_color: pyr_lit,
@@ -1088,21 +1107,70 @@ fn animate_desert_pyramids_dunes_and_oasis(
     }
 
     // 2. Update WGSL Sculpted Dunes (warm sunlit windward + violet-blue day / indigo night leeward).
-    let night_torch = ((1.0 - daylight).powf(1.4) + ambient.celebration_aura * 0.45).clamp(0.0, 1.2);
+    let night_torch =
+        ((1.0 - daylight).powf(1.4) + ambient.celebration_aura * 0.45).clamp(0.0, 1.2);
     let torch_flicker = 0.86 + 0.14 * (t * 11.4).sin() * (t * 7.3).cos();
     let torch_u = 0.5 + 224.0 / SKY_W;
 
     let dune_lit_pal = [
-        blend_phase_color(w, [0.92, 0.66, 0.42], [0.94, 0.76, 0.44], [0.82, 0.42, 0.28], [0.19, 0.22, 0.36]),
-        blend_phase_color(w, [0.95, 0.68, 0.38], [0.96, 0.78, 0.40], [0.84, 0.44, 0.24], [0.16, 0.19, 0.32]),
-        blend_phase_color(w, [0.88, 0.58, 0.34], [0.92, 0.70, 0.34], [0.74, 0.36, 0.22], [0.13, 0.15, 0.27]),
-        blend_phase_color(w, [0.80, 0.50, 0.28], [0.86, 0.62, 0.28], [0.64, 0.28, 0.18], [0.10, 0.12, 0.22]),
+        blend_phase_color(
+            w,
+            [0.92, 0.66, 0.42],
+            [0.94, 0.76, 0.44],
+            [0.82, 0.42, 0.28],
+            [0.19, 0.22, 0.36],
+        ),
+        blend_phase_color(
+            w,
+            [0.95, 0.68, 0.38],
+            [0.96, 0.78, 0.40],
+            [0.84, 0.44, 0.24],
+            [0.16, 0.19, 0.32],
+        ),
+        blend_phase_color(
+            w,
+            [0.88, 0.58, 0.34],
+            [0.92, 0.70, 0.34],
+            [0.74, 0.36, 0.22],
+            [0.13, 0.15, 0.27],
+        ),
+        blend_phase_color(
+            w,
+            [0.80, 0.50, 0.28],
+            [0.86, 0.62, 0.28],
+            [0.64, 0.28, 0.18],
+            [0.10, 0.12, 0.22],
+        ),
     ];
     let dune_shadow_pal = [
-        blend_phase_color(w, [0.56, 0.42, 0.48], [0.54, 0.44, 0.52], [0.40, 0.24, 0.34], [0.09, 0.10, 0.22]),
-        blend_phase_color(w, [0.52, 0.38, 0.46], [0.50, 0.40, 0.50], [0.36, 0.20, 0.32], [0.07, 0.08, 0.19]),
-        blend_phase_color(w, [0.46, 0.32, 0.40], [0.44, 0.34, 0.44], [0.30, 0.16, 0.28], [0.06, 0.07, 0.16]),
-        blend_phase_color(w, [0.38, 0.26, 0.34], [0.38, 0.28, 0.38], [0.24, 0.14, 0.22], [0.04, 0.05, 0.13]),
+        blend_phase_color(
+            w,
+            [0.56, 0.42, 0.48],
+            [0.54, 0.44, 0.52],
+            [0.40, 0.24, 0.34],
+            [0.09, 0.10, 0.22],
+        ),
+        blend_phase_color(
+            w,
+            [0.52, 0.38, 0.46],
+            [0.50, 0.40, 0.50],
+            [0.36, 0.20, 0.32],
+            [0.07, 0.08, 0.19],
+        ),
+        blend_phase_color(
+            w,
+            [0.46, 0.32, 0.40],
+            [0.44, 0.34, 0.44],
+            [0.30, 0.16, 0.28],
+            [0.06, 0.07, 0.16],
+        ),
+        blend_phase_color(
+            w,
+            [0.38, 0.26, 0.34],
+            [0.38, 0.28, 0.38],
+            [0.24, 0.14, 0.22],
+            [0.04, 0.05, 0.13],
+        ),
     ];
     let crest_rim = blend_phase_color(
         w,
@@ -1183,10 +1251,34 @@ fn animate_desert_pyramids_dunes_and_oasis(
     }
 
     // 4. Update carved stone monuments, Sphinx, obelisk, and foreground ruins.
-    let bg_lit = blend_phase_color(w, [0.90, 0.66, 0.42], [0.90, 0.74, 0.46], [0.78, 0.40, 0.26], [0.20, 0.23, 0.36]);
-    let bg_shade = blend_phase_color(w, [0.52, 0.38, 0.34], [0.54, 0.42, 0.34], [0.36, 0.20, 0.24], [0.08, 0.10, 0.20]);
-    let fg_lit = blend_phase_color(w, [0.80, 0.56, 0.34], [0.82, 0.62, 0.34], [0.64, 0.32, 0.20], [0.14, 0.16, 0.26]);
-    let fg_shade = blend_phase_color(w, [0.44, 0.28, 0.24], [0.44, 0.30, 0.24], [0.28, 0.14, 0.16], [0.06, 0.07, 0.14]);
+    let bg_lit = blend_phase_color(
+        w,
+        [0.90, 0.66, 0.42],
+        [0.90, 0.74, 0.46],
+        [0.78, 0.40, 0.26],
+        [0.20, 0.23, 0.36],
+    );
+    let bg_shade = blend_phase_color(
+        w,
+        [0.52, 0.38, 0.34],
+        [0.54, 0.42, 0.34],
+        [0.36, 0.20, 0.24],
+        [0.08, 0.10, 0.20],
+    );
+    let fg_lit = blend_phase_color(
+        w,
+        [0.80, 0.56, 0.34],
+        [0.82, 0.62, 0.34],
+        [0.64, 0.32, 0.20],
+        [0.14, 0.16, 0.26],
+    );
+    let fg_shade = blend_phase_color(
+        w,
+        [0.44, 0.28, 0.24],
+        [0.44, 0.30, 0.24],
+        [0.28, 0.14, 0.16],
+        [0.06, 0.07, 0.14],
+    );
 
     for (mon, mat_h) in &monument_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
@@ -1209,7 +1301,11 @@ fn animate_desert_flora_birds_and_torches(
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     trunk_q: Query<(&DesertPalmTrunkPart, &MeshMaterial2d<ColorMaterial>)>,
     mut frond_q: Query<
-        (&DesertPalmFrond, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &DesertPalmFrond,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<DesertGrassTuft>,
             Without<DesertBird>,
@@ -1218,7 +1314,11 @@ fn animate_desert_flora_birds_and_torches(
         ),
     >,
     mut grass_q: Query<
-        (&DesertGrassTuft, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &DesertGrassTuft,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<DesertPalmFrond>,
             Without<DesertBird>,
@@ -1236,7 +1336,11 @@ fn animate_desert_flora_birds_and_torches(
         ),
     >,
     mut flame_q: Query<
-        (&OasisTorchFlame, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &OasisTorchFlame,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<DesertPalmFrond>,
             Without<DesertGrassTuft>,
@@ -1245,7 +1349,11 @@ fn animate_desert_flora_birds_and_torches(
         ),
     >,
     mut glow_q: Query<
-        (&OasisTorchGlow, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &OasisTorchGlow,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<DesertPalmFrond>,
             Without<DesertGrassTuft>,
@@ -1260,11 +1368,27 @@ fn animate_desert_flora_birds_and_torches(
     let daylight = clock.diurnal.daylight_factor;
 
     // 1. Palm trunks & multi-layered swaying fronds.
-    let trunk_shade = blend_phase_color(w, [0.36, 0.22, 0.16], [0.38, 0.24, 0.14], [0.28, 0.14, 0.12], [0.08, 0.08, 0.15]);
-    let trunk_lit = blend_phase_color(w, [0.58, 0.38, 0.22], [0.60, 0.42, 0.22], [0.46, 0.24, 0.16], [0.14, 0.14, 0.24]);
+    let trunk_shade = blend_phase_color(
+        w,
+        [0.36, 0.22, 0.16],
+        [0.38, 0.24, 0.14],
+        [0.28, 0.14, 0.12],
+        [0.08, 0.08, 0.15],
+    );
+    let trunk_lit = blend_phase_color(
+        w,
+        [0.58, 0.38, 0.22],
+        [0.60, 0.42, 0.22],
+        [0.46, 0.24, 0.16],
+        [0.14, 0.14, 0.24],
+    );
     for (part, mat_h) in &trunk_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = if part.is_highlight { trunk_lit } else { trunk_shade };
+            mat.color = if part.is_highlight {
+                trunk_lit
+            } else {
+                trunk_shade
+            };
         }
     }
 
@@ -1273,8 +1397,20 @@ fn animate_desert_flora_birds_and_torches(
         GameLoopPhase::ShowingCorrection => (1.1, 0.45, -0.12),
         _ => (1.85, 1.0, 0.0),
     };
-    let frond_front = blend_phase_color(w, [0.24, 0.54, 0.28], [0.22, 0.60, 0.26], [0.26, 0.34, 0.20], [0.08, 0.17, 0.17]);
-    let frond_back = blend_phase_color(w, [0.15, 0.36, 0.22], [0.14, 0.42, 0.20], [0.16, 0.22, 0.16], [0.05, 0.11, 0.13]);
+    let frond_front = blend_phase_color(
+        w,
+        [0.24, 0.54, 0.28],
+        [0.22, 0.60, 0.26],
+        [0.26, 0.34, 0.20],
+        [0.08, 0.17, 0.17],
+    );
+    let frond_back = blend_phase_color(
+        w,
+        [0.15, 0.36, 0.22],
+        [0.14, 0.42, 0.20],
+        [0.16, 0.22, 0.16],
+        [0.05, 0.11, 0.13],
+    );
     for (frond, mut tr, mat_h) in &mut frond_q {
         let sway = (t * sway_speed + frond.sway_phase).sin() * frond.sway_amp * sway_mult;
         tr.rotation = Quat::from_rotation_z(frond.base_angle + sway + droop_offset);
@@ -1288,7 +1424,13 @@ fn animate_desert_flora_birds_and_torches(
     }
 
     // 2. Foreground desert grass tufts swaying gently.
-    let grass_col = blend_phase_color(w, [0.34, 0.46, 0.22], [0.36, 0.52, 0.22], [0.30, 0.28, 0.16], [0.07, 0.11, 0.13]);
+    let grass_col = blend_phase_color(
+        w,
+        [0.34, 0.46, 0.22],
+        [0.36, 0.52, 0.22],
+        [0.30, 0.28, 0.16],
+        [0.07, 0.11, 0.13],
+    );
     for (grass, mut tr, mat_h) in &mut grass_q {
         let sway = (t * 2.4 + grass.phase).sin() * 0.08 * sway_mult;
         tr.rotation = Quat::from_rotation_z(grass.base_angle + sway);
@@ -1298,7 +1440,8 @@ fn animate_desert_flora_birds_and_torches(
     }
 
     // 3. Ambient daytime soaring birds + celebratory soaring flock.
-    let is_celebrating = loop_state.phase == GameLoopPhase::Celebrating || ambient.celebration_aura > 0.15;
+    let is_celebrating =
+        loop_state.phase == GameLoopPhase::Celebrating || ambient.celebration_aura > 0.15;
     let show_ambient_birds = daylight > 0.32;
     for (bird, mut tr, mut vis) in &mut bird_q {
         let visible = if bird.celebration_only {
@@ -1313,7 +1456,11 @@ fn animate_desert_flora_birds_and_torches(
         };
         if visible {
             let span = 1850.0;
-            let boost = if is_celebrating && !bird.celebration_only { 1.9 } else { 1.0 };
+            let boost = if is_celebrating && !bird.celebration_only {
+                1.9
+            } else {
+                1.0
+            };
             let x = ((tr.translation.x + bird.speed * boost * dt + span * 0.5).rem_euclid(span))
                 - span * 0.5;
             let y = bird.base_y + (t * 2.5 + bird.phase).sin() * 14.0;
@@ -1478,10 +1625,7 @@ fn emit_desert_particles_and_feedback(
                     spread: Vec2::new(16.0, 12.0),
                     count: 14,
                     shape: ParticleShape::Diamond,
-                    colors: vec![
-                        Color::srgb(1.0, 0.90, 0.32),
-                        Color::srgb(1.0, 0.98, 0.78),
-                    ],
+                    colors: vec![Color::srgb(1.0, 0.90, 0.32), Color::srgb(1.0, 0.98, 0.78)],
                     speed_min: 80.0,
                     speed_max: 195.0,
                     angle_min_rad: PI * 0.25,

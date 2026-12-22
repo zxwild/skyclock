@@ -79,9 +79,14 @@ impl Plugin for ClockAudioPlugin {
     fn build(&self, app: &mut App) {
         let headless = self.headless;
         app.init_resource::<PendingMusicProfiles>()
-            .add_systems(Startup, move |commands: Commands, config: Res<GameConfigResource>, pending: ResMut<PendingMusicProfiles>| {
-                init_audio_backend(commands, config, pending, headless);
-            })
+            .add_systems(
+                Startup,
+                move |commands: Commands,
+                      config: Res<GameConfigResource>,
+                      pending: ResMut<PendingMusicProfiles>| {
+                    init_audio_backend(commands, config, pending, headless);
+                },
+            )
             .add_systems(
                 PostUpdate,
                 (
@@ -148,7 +153,9 @@ fn sync_scene_music_and_diurnal_mood(
     let daylight = clock.diurnal.daylight_factor;
     if (daylight - audio.last_daylight_sent).abs() >= 0.02 {
         audio.last_daylight_sent = daylight;
-        audio.backend.send(AudioCommand::SetDaylightFactor(daylight));
+        audio
+            .backend
+            .send(AudioCommand::SetDaylightFactor(daylight));
     }
 }
 

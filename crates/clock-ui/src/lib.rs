@@ -26,8 +26,11 @@ pub struct ClockUiPlugin;
 
 impl Plugin for ClockUiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, init_ui_icons)
-            .add_plugins((AnswerPanelUiPlugin, HudPlugin, ModalScreensPlugin));
+        app.add_systems(Startup, init_ui_icons).add_plugins((
+            AnswerPanelUiPlugin,
+            HudPlugin,
+            ModalScreensPlugin,
+        ));
     }
 }
 

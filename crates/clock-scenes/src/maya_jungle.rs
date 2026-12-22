@@ -192,9 +192,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaSunDisc,
         Mesh2d(meshes.add(Circle::new(40.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.94, 0.62,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.94, 0.62)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -204,9 +202,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.97, 0.86,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.97, 0.86)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -219,9 +215,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaCanopyLayer(0),
         Mesh2d(meshes.add(far_jungle)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.16, 0.44, 0.36,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.44, 0.36)))),
         Transform::from_xyz(0.0, 0.0, -6.5),
         layer.clone(),
     ));
@@ -233,9 +227,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaCanopyLayer(1),
         Mesh2d(meshes.add(mid_jungle)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.12, 0.40, 0.28,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.12, 0.40, 0.28)))),
         Transform::from_xyz(0.0, 0.0, -5.0),
         layer.clone(),
     ));
@@ -256,9 +248,9 @@ fn spawn_maya_scene(
             SceneRoot,
             MayaStoneElement { is_accent: false },
             Mesh2d(meshes.add(Rectangle::new(w, h))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.76, 0.72, 0.58,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.72, 0.58))),
+            ),
             Transform::from_xyz(px, base_y + dy + h * 0.5, -4.4),
             layer.clone(),
         ));
@@ -267,9 +259,9 @@ fn spawn_maya_scene(
             SceneRoot,
             MayaStoneElement { is_accent: true },
             Mesh2d(meshes.add(Rectangle::new(w + 6.0, 5.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.52, 0.50, 0.40,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.52, 0.50, 0.40))),
+            ),
             Transform::from_xyz(px, base_y + dy + h - 2.0, -4.2),
             layer.clone(),
         ));
@@ -279,9 +271,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaStoneElement { is_accent: false },
         Mesh2d(meshes.add(Rectangle::new(56.0, 34.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.78, 0.74, 0.60,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.78, 0.74, 0.60)))),
         Transform::from_xyz(px, base_y + 167.0, -4.3),
         layer.clone(),
     ));
@@ -289,9 +279,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaStoneElement { is_accent: true },
         Mesh2d(meshes.add(Rectangle::new(20.0, 22.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.16, 0.14, 0.14,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.14, 0.14)))),
         Transform::from_xyz(px, base_y + 161.0, -4.1),
         layer.clone(),
     ));
@@ -300,9 +288,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaStoneElement { is_accent: true },
         Mesh2d(meshes.add(Rectangle::new(34.0, 152.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.60, 0.57, 0.45,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.60, 0.57, 0.45)))),
         Transform::from_xyz(px, base_y + 76.0, -4.0),
         layer.clone(),
     ));
@@ -343,9 +329,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaStoneElement { is_accent: false },
         Mesh2d(meshes.add(Rectangle::new(56.0, 175.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.68, 0.68, 0.56,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.68, 0.68, 0.56)))),
         Transform::from_xyz(420.0, -195.0, -4.3),
         layer.clone(),
     ));
@@ -353,9 +337,7 @@ fn spawn_maya_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(build_star_mesh(6, 18.0, 11.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.16, 0.74, 0.58,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.74, 0.58)))),
         Transform::from_xyz(420.0, -155.0, -4.1),
         layer.clone(),
     ));
@@ -368,9 +350,7 @@ fn spawn_maya_scene(
         SceneRoot,
         MayaCanopyLayer(2),
         Mesh2d(meshes.add(fore_jungle)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.10, 0.34, 0.20,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.10, 0.34, 0.20)))),
         Transform::from_xyz(0.0, 0.0, -3.2),
         layer.clone(),
     ));
@@ -425,9 +405,9 @@ fn spawn_maya_scene(
                 sway_amp: 0.055,
             },
             Mesh2d(vine_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.12, 0.46, 0.24,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.12, 0.46, 0.24))),
+            ),
             Transform::from_xyz(vx, 395.0, -2.2),
             layer.clone(),
         ));
@@ -470,15 +450,27 @@ fn animate_maya_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<MayaSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MayaSunDisc>, Without<MayaSunCorona>, Without<MayaMoonCrescent>),
+        (
+            With<MayaSunDisc>,
+            Without<MayaSunCorona>,
+            Without<MayaMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MayaSunCorona>, Without<MayaSunDisc>, Without<MayaMoonCrescent>),
+        (
+            With<MayaSunCorona>,
+            Without<MayaSunDisc>,
+            Without<MayaMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MayaMoonCrescent>, Without<MayaSunDisc>, Without<MayaSunCorona>),
+        (
+            With<MayaMoonCrescent>,
+            Without<MayaSunDisc>,
+            Without<MayaSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != MAYA_JUNGLE_SCENE_ID {
@@ -503,7 +495,10 @@ fn animate_maya_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -528,11 +523,19 @@ fn animate_maya_sky_and_celestials(
         let pulse = 1.0 + 0.08 * (elapsed * 2.4).sin() + 0.20 * ambient.celebration_aura;
         tr.scale = Vec3::splat(pulse);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.84, 0.32, sun_vis * (0.36 + 0.30 * ambient.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.84,
+                0.32,
+                sun_vis * (0.36 + 0.30 * ambient.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -555,12 +558,28 @@ fn animate_maya_scenery_and_lighting(
     mut foliage_q: Query<(&MayaSwayingFoliage, &mut Transform), Without<MayaParrot>>,
     mut parrot_q: Query<(&MayaParrot, &mut Transform), Without<MayaSwayingFoliage>>,
     mut flame_q: Query<
-        (&MayaTempleFlame, &mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (Without<MayaSwayingFoliage>, Without<MayaParrot>, Without<MayaTempleGlow>),
+        (
+            &MayaTempleFlame,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
+        (
+            Without<MayaSwayingFoliage>,
+            Without<MayaParrot>,
+            Without<MayaTempleGlow>,
+        ),
     >,
     mut glow_q: Query<
-        (&MayaTempleGlow, &mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (Without<MayaSwayingFoliage>, Without<MayaParrot>, Without<MayaTempleFlame>),
+        (
+            &MayaTempleGlow,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
+        (
+            Without<MayaSwayingFoliage>,
+            Without<MayaParrot>,
+            Without<MayaTempleFlame>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != MAYA_JUNGLE_SCENE_ID {
@@ -575,9 +594,27 @@ fn animate_maya_scenery_and_lighting(
     for (layer, mat_h) in &canopy_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = match layer.0 {
-                0 => blend_phase_color(w, [0.22, 0.44, 0.38], [0.16, 0.48, 0.36], [0.24, 0.24, 0.32], [0.05, 0.14, 0.16]),
-                1 => blend_phase_color(w, [0.18, 0.42, 0.28], [0.12, 0.44, 0.26], [0.18, 0.22, 0.22], [0.04, 0.12, 0.12]),
-                _ => blend_phase_color(w, [0.14, 0.34, 0.20], [0.10, 0.38, 0.20], [0.14, 0.18, 0.16], [0.03, 0.10, 0.09]),
+                0 => blend_phase_color(
+                    w,
+                    [0.22, 0.44, 0.38],
+                    [0.16, 0.48, 0.36],
+                    [0.24, 0.24, 0.32],
+                    [0.05, 0.14, 0.16],
+                ),
+                1 => blend_phase_color(
+                    w,
+                    [0.18, 0.42, 0.28],
+                    [0.12, 0.44, 0.26],
+                    [0.18, 0.22, 0.22],
+                    [0.04, 0.12, 0.12],
+                ),
+                _ => blend_phase_color(
+                    w,
+                    [0.14, 0.34, 0.20],
+                    [0.10, 0.38, 0.20],
+                    [0.14, 0.18, 0.16],
+                    [0.03, 0.10, 0.09],
+                ),
             };
         }
     }
@@ -585,9 +622,21 @@ fn animate_maya_scenery_and_lighting(
     for (stone, mat_h) in &stone_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = if stone.is_accent {
-                blend_phase_color(w, [0.54, 0.48, 0.38], [0.52, 0.50, 0.40], [0.46, 0.32, 0.32], [0.14, 0.18, 0.22])
+                blend_phase_color(
+                    w,
+                    [0.54, 0.48, 0.38],
+                    [0.52, 0.50, 0.40],
+                    [0.46, 0.32, 0.32],
+                    [0.14, 0.18, 0.22],
+                )
             } else {
-                blend_phase_color(w, [0.82, 0.72, 0.56], [0.78, 0.74, 0.60], [0.68, 0.46, 0.40], [0.22, 0.26, 0.32])
+                blend_phase_color(
+                    w,
+                    [0.82, 0.72, 0.56],
+                    [0.78, 0.74, 0.60],
+                    [0.68, 0.46, 0.40],
+                    [0.22, 0.26, 0.32],
+                )
             };
         }
     }
@@ -638,7 +687,11 @@ fn emit_maya_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     ambient.celebration_aura += (target_aura - ambient.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Ambient rainforest fireflies at dusk/night or sunlit floating petals by day.

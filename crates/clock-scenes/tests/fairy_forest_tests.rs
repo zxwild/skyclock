@@ -40,9 +40,18 @@ fn fast_config() -> GameConfig {
 #[test]
 fn fairy_forest_procedural_meshes_and_wgsl_shaders_are_valid() {
     for (name, mesh) in [
-        ("gnarled_oak_trunk", build_gnarled_trunk_mesh(96.0, 680.0, 22.0)),
-        ("mushroom_cap_wide", build_mushroom_cap_mesh(54.0, 32.0, 0.22, 24)),
-        ("mushroom_cap_bell", build_mushroom_cap_mesh(38.0, 38.0, 0.34, 24)),
+        (
+            "gnarled_oak_trunk",
+            build_gnarled_trunk_mesh(96.0, 680.0, 22.0),
+        ),
+        (
+            "mushroom_cap_wide",
+            build_mushroom_cap_mesh(54.0, 32.0, 0.22, 24),
+        ),
+        (
+            "mushroom_cap_bell",
+            build_mushroom_cap_mesh(38.0, 38.0, 0.34, 24),
+        ),
     ] {
         let vcount = mesh.count_vertices();
         assert!(vcount >= 12, "{name} must have smooth vertices");
@@ -96,7 +105,10 @@ fn fairy_forest_procedural_meshes_and_wgsl_shaders_are_valid() {
         assert!(wgsl.contains("@group(2) @binding(0)"), "{name} bind group");
         assert!(wgsl.contains("@fragment"), "{name} fragment entry");
         assert!(wgsl.contains(struct_name), "{name} uniform struct");
-        assert!(!wgsl.contains("pow("), "{name} should stay Metal-safe without pow()");
+        assert!(
+            !wgsl.contains("pow("),
+            "{name} should stay Metal-safe without pow()"
+        );
     }
 }
 
@@ -114,7 +126,9 @@ fn fairy_forest_scene_spawns_oak_woodland_clock_shaders_and_celebration_vortex()
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -173,9 +187,22 @@ fn fairy_forest_scene_spawns_oak_woodland_clock_shaders_and_celebration_vortex()
     assert!(app.world().resource::<Assets<ForestBarkMaterial>>().len() >= 4);
     assert!(app.world().resource::<Assets<ForestGladeMaterial>>().len() >= 2);
     assert!(app.world().resource::<Assets<ForestMistMaterial>>().len() >= 2);
-    assert!(app.world().resource::<Assets<ForestMushroomMaterial>>().len() >= 9);
-    assert!(!app.world().resource::<Assets<DesertMoonMaterial>>().is_empty());
-    assert!(!app.world().resource::<Assets<DesertWaterMaterial>>().is_empty());
+    assert!(
+        app.world()
+            .resource::<Assets<ForestMushroomMaterial>>()
+            .len()
+            >= 9
+    );
+    assert!(
+        !app.world()
+            .resource::<Assets<DesertMoonMaterial>>()
+            .is_empty()
+    );
+    assert!(
+        !app.world()
+            .resource::<Assets<DesertWaterMaterial>>()
+            .is_empty()
+    );
 
     let scene_roots = app
         .world_mut()

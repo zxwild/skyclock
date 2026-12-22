@@ -87,7 +87,11 @@ impl Plugin for SceneParticlesPlugin {
             .add_systems(Startup, init_particle_meshes)
             .add_systems(
                 PostUpdate,
-                (spawn_particle_bursts.in_set(ParticleSpawnSet), update_scene_particles).chain(),
+                (
+                    spawn_particle_bursts.in_set(ParticleSpawnSet),
+                    update_scene_particles,
+                )
+                    .chain(),
             );
     }
 }
@@ -132,13 +136,15 @@ fn spawn_particle_bursts(
             let angle = p_meshes.range(burst.angle_min_rad, burst.angle_max_rad);
             let speed = p_meshes.range(burst.speed_min, burst.speed_max);
             let vel = Vec2::new(angle.cos() * speed, angle.sin() * speed);
-            let lifetime = p_meshes.range(burst.lifetime_min, burst.lifetime_max).max(0.1);
+            let lifetime = p_meshes
+                .range(burst.lifetime_min, burst.lifetime_max)
+                .max(0.1);
             let spin = p_meshes.range(-4.5, 4.5);
             let color = if burst.colors.is_empty() {
                 Color::srgb(1.0, 0.88, 0.40)
             } else {
-                let ci = (p_meshes.next_f32() * burst.colors.len() as f32) as usize
-                    % burst.colors.len();
+                let ci =
+                    (p_meshes.next_f32() * burst.colors.len() as f32) as usize % burst.colors.len();
                 burst.colors[ci]
             };
 

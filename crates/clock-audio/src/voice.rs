@@ -301,7 +301,8 @@ impl Voice {
         self.phase2 = 0.0;
         self.mod_phase = 0.0;
         self.envelope = Envelope::new(
-            trig.custom_adsr.unwrap_or_else(|| trig.timbre.default_adsr()),
+            trig.custom_adsr
+                .unwrap_or_else(|| trig.timbre.default_adsr()),
             trig.duration_sec,
         );
         self.filter = StateVariableFilter::default();
@@ -346,9 +347,8 @@ impl Voice {
                 self.phase2 = (self.phase2 + (freq * 1.0018) * dt * TAU).rem_euclid(TAU);
                 let bright = (-self.age_sec * 6.0).exp();
                 let body = 0.24 * self.phase.sin();
-                let exc = 0.56 * warm_additive_saw(self.phase)
-                    + 0.34 * soft_triangle(self.phase2)
-                    + body;
+                let exc =
+                    0.56 * warm_additive_saw(self.phase) + 0.34 * soft_triangle(self.phase2) + body;
                 let cutoff = 680.0 + 3900.0 * bright;
                 let (lp, _, _) = self.filter.process(exc, cutoff, 0.20, sample_rate);
                 lp * 1.05
@@ -399,16 +399,20 @@ impl Voice {
                     + 0.32 * self.phase2.sin()
                     + 0.26 * self.mod_phase.sin())
                     * ring;
-                let (_, bp_shimmer, _) =
-                    self.filter
-                        .process(noise.next_sample(), (base_f * 1.6).min(11_000.0), 0.45, sample_rate);
+                let (_, bp_shimmer, _) = self.filter.process(
+                    noise.next_sample(),
+                    (base_f * 1.6).min(11_000.0),
+                    0.45,
+                    sample_rate,
+                );
                 (zills * 0.65 + bp_shimmer * 0.55 * (-self.age_sec * 34.0).exp()) * 0.95
             }
             Timbre::LutePluck => {
                 // Warm medieval harp/lute string with soft resonant body.
                 self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
                 let bright = (-self.age_sec * 5.0).exp();
-                let raw_str = 0.60 * soft_triangle(self.phase) + 0.40 * warm_additive_saw(self.phase);
+                let raw_str =
+                    0.60 * soft_triangle(self.phase) + 0.40 * warm_additive_saw(self.phase);
                 let (lp, _, _) =
                     self.filter
                         .process(raw_str, 550.0 + 3200.0 * bright, 0.12, sample_rate);
@@ -419,7 +423,8 @@ impl Voice {
                 self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
                 self.phase2 = (self.phase2 + (freq * 1.004) * dt * TAU).rem_euclid(TAU);
                 let swell = (self.age_sec / 0.065).clamp(0.0, 1.0);
-                let osc = 0.55 * warm_additive_saw(self.phase) + 0.45 * warm_additive_saw(self.phase2);
+                let osc =
+                    0.55 * warm_additive_saw(self.phase) + 0.45 * warm_additive_saw(self.phase2);
                 let cutoff = 650.0 + 2600.0 * swell * env;
                 let (lp, _, _) = self.filter.process(osc, cutoff, 0.22, sample_rate);
                 lp * 0.95
@@ -442,7 +447,9 @@ impl Voice {
                 self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
                 let snap = noise.next_sample() * (-self.age_sec * 140.0).exp();
                 let wood = self.phase.sin() * (-self.age_sec * 65.0).exp();
-                let (_, bp, _) = self.filter.process(snap + wood * 0.9, freq, 0.55, sample_rate);
+                let (_, bp, _) = self
+                    .filter
+                    .process(snap + wood * 0.9, freq, 0.55, sample_rate);
                 (bp * 1.4 + wood * 0.55).clamp(-1.0, 1.0)
             }
             Timbre::FrameDrum => {
@@ -495,7 +502,9 @@ impl Voice {
                 let bar = 0.78 * self.phase.sin()
                     + 0.14 * (2.0 * self.phase).sin() * (-self.age_sec * 3.8).exp()
                     + 0.18 * mallet * self.mod_phase.sin();
-                let (lp, _, _) = self.filter.process(bar * tremolo, 2400.0, 0.14, sample_rate);
+                let (lp, _, _) = self
+                    .filter
+                    .process(bar * tremolo, 2400.0, 0.14, sample_rate);
                 lp * 1.06
             }
             Timbre::Accordion => {
@@ -519,8 +528,8 @@ impl Voice {
                 let bend = 1.0 + 0.012 * (-self.age_sec * 24.0).exp();
                 self.phase = (self.phase + freq * bend * dt * TAU).rem_euclid(TAU);
                 let bright = (-self.age_sec * 8.0).exp();
-                let string = 0.58 * warm_additive_saw(self.phase)
-                    + 0.42 * (2.0 * self.phase).sin() * bright;
+                let string =
+                    0.58 * warm_additive_saw(self.phase) + 0.42 * (2.0 * self.phase).sin() * bright;
                 let (lp, _, _) =
                     self.filter
                         .process(string, 620.0 + 4200.0 * bright, 0.20, sample_rate);
@@ -530,8 +539,11 @@ impl Voice {
                 // Lively twangy banjo: snappy resonant drum-skin brightness + brisk decay.
                 self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
                 let twang = (-self.age_sec * 12.0).exp();
-                let pluck = 0.65 * warm_additive_saw(self.phase) + 0.35 * soft_triangle(2.0 * self.phase);
-                let (lp, bp, _) = self.filter.process(pluck, 950.0 + 3400.0 * twang, 0.36, sample_rate);
+                let pluck =
+                    0.65 * warm_additive_saw(self.phase) + 0.35 * soft_triangle(2.0 * self.phase);
+                let (lp, bp, _) =
+                    self.filter
+                        .process(pluck, 950.0 + 3400.0 * twang, 0.36, sample_rate);
                 (lp * 0.72 + bp * 0.48) * 1.02
             }
             Timbre::SynthLead => {

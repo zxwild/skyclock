@@ -374,4 +374,3 @@ fn persist_window_size_on_resize(
         }
     }
 }
-

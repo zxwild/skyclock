@@ -109,7 +109,10 @@ fn day_period_12h_conversion_is_bijection_for_every_valid_boundary_offset() {
             assert!((1..=12).contains(&t12.hour));
             let roundtrip =
                 GameTime::from_12h(t12.hour, t12.minute, t12.second, t12.period, &periods).unwrap();
-            assert_eq!(roundtrip, t, "failed round-trip for night_start={night_start}, h24={h24}");
+            assert_eq!(
+                roundtrip, t,
+                "failed round-trip for night_start={night_start}, h24={h24}"
+            );
         }
     }
 }
@@ -119,7 +122,10 @@ fn diurnal_cycle_and_celestial_positions_are_exact_and_continuous() {
     let diurnal = DiurnalConfig::default();
 
     // Midnight (00:00): Moon at zenith, Sun at nadir, Night phase.
-    let mid = GameTime::new(0, 0, 0).unwrap().to_continuous().diurnal_state(&diurnal);
+    let mid = GameTime::new(0, 0, 0)
+        .unwrap()
+        .to_continuous()
+        .diurnal_state(&diurnal);
     assert_eq!(mid.phase, TimeOfDayPhase::Night);
     assert_approx(f64::from(mid.sun.elevation), -1.0, 1e-5);
     assert_approx(f64::from(mid.moon.elevation), 1.0, 1e-5);
@@ -128,14 +134,20 @@ fn diurnal_cycle_and_celestial_positions_are_exact_and_continuous() {
     assert_approx(f64::from(mid.daylight_factor), 0.0, 1e-5);
 
     // Sunrise (06:00): Sun rising on east (-1, 0), Moon setting on west (+1, 0), Morning phase.
-    let sunrise = GameTime::new(6, 0, 0).unwrap().to_continuous().diurnal_state(&diurnal);
+    let sunrise = GameTime::new(6, 0, 0)
+        .unwrap()
+        .to_continuous()
+        .diurnal_state(&diurnal);
     assert_eq!(sunrise.phase, TimeOfDayPhase::Morning);
     assert_approx(f64::from(sunrise.sun.azimuth_x), -1.0, 1e-5);
     assert_approx(f64::from(sunrise.sun.elevation), 0.0, 1e-5);
     assert_approx(f64::from(sunrise.moon.azimuth_x), 1.0, 1e-5);
 
     // Noon (12:00): Sun at zenith (0, +1), Moon at nadir (0, -1), Day phase.
-    let noon = GameTime::new(12, 0, 0).unwrap().to_continuous().diurnal_state(&diurnal);
+    let noon = GameTime::new(12, 0, 0)
+        .unwrap()
+        .to_continuous()
+        .diurnal_state(&diurnal);
     assert_eq!(noon.phase, TimeOfDayPhase::Day);
     assert_approx(f64::from(noon.sun.azimuth_x), 0.0, 1e-5);
     assert_approx(f64::from(noon.sun.elevation), 1.0, 1e-5);
@@ -143,7 +155,10 @@ fn diurnal_cycle_and_celestial_positions_are_exact_and_continuous() {
     assert_approx(f64::from(noon.daylight_factor), 1.0, 1e-5);
 
     // Sunset (18:00): Sun setting on west (+1, 0), Evening phase.
-    let sunset = GameTime::new(18, 0, 0).unwrap().to_continuous().diurnal_state(&diurnal);
+    let sunset = GameTime::new(18, 0, 0)
+        .unwrap()
+        .to_continuous()
+        .diurnal_state(&diurnal);
     assert_eq!(sunset.phase, TimeOfDayPhase::Evening);
     assert_approx(f64::from(sunset.sun.azimuth_x), 1.0, 1e-5);
     assert_approx(f64::from(sunset.sun.elevation), 0.0, 1e-5);
@@ -153,13 +168,12 @@ fn diurnal_cycle_and_celestial_positions_are_exact_and_continuous() {
     for mins in (0..1440).step_by(10) {
         let t = ContinuousGameTime::new(f64::from(mins * 60));
         let state = t.diurnal_state(&diurnal);
-        let sum = state.weights.morning
-            + state.weights.day
-            + state.weights.evening
-            + state.weights.night;
+        let sum =
+            state.weights.morning + state.weights.day + state.weights.evening + state.weights.night;
         assert_approx(f64::from(sum), 1.0, 1e-4);
         for &(px, py) in &sun_positions {
-            let dist = ((state.sun.azimuth_x - px).powi(2) + (state.sun.elevation - py).powi(2)).sqrt();
+            let dist =
+                ((state.sun.azimuth_x - px).powi(2) + (state.sun.elevation - py).powi(2)).sqrt();
             assert!(dist > 1e-3, "duplicate celestial position at minute {mins}");
         }
         sun_positions.push((state.sun.azimuth_x, state.sun.elevation));
@@ -202,8 +216,16 @@ fn clock_hand_angles_are_mathematically_coupled() {
     // Exact gear ratios for arbitrary continuous time spanning multiple days.
     let cont = ContinuousGameTime::new(193_456.75);
     let ac = HandAngles::from_continuous(cont);
-    assert_approx(ac.minute_unwrapped_cw_rad / ac.hour_unwrapped_cw_rad, 12.0, 1e-9);
-    assert_approx(ac.second_unwrapped_cw_rad / ac.minute_unwrapped_cw_rad, 60.0, 1e-9);
+    assert_approx(
+        ac.minute_unwrapped_cw_rad / ac.hour_unwrapped_cw_rad,
+        12.0,
+        1e-9,
+    );
+    assert_approx(
+        ac.second_unwrapped_cw_rad / ac.minute_unwrapped_cw_rad,
+        60.0,
+        1e-9,
+    );
 
     // Unit direction checks: 12 -> (0,1), 3 -> (1,0), 6 -> (0,-1), 9 -> (-1,0).
     let (x12, y12) = HandAngles::cw_to_unit_vec2(tick_angle_cw_rad(0, 12));
@@ -251,7 +273,10 @@ fn spin_trajectory_is_monotonic_and_lands_on_exact_target() {
         peak_speed = peak_speed.max(sample.speed_intensity);
     }
 
-    assert!(peak_speed > 0.98, "expected peak speed near 1.0, got {peak_speed}");
+    assert!(
+        peak_speed > 0.98,
+        "expected peak speed near 1.0, got {peak_speed}"
+    );
 
     let start_sample = traj.sample(0.0);
     assert_approx(f64::from(start_sample.speed_intensity), 0.0, 1e-5);
@@ -264,9 +289,21 @@ fn spin_trajectory_is_monotonic_and_lands_on_exact_target() {
 
     // Verify hands at end match exact target angles.
     let expected_angles = HandAngles::from_game_time(target);
-    assert_approx(end_sample.angles.hour_cw_rad, expected_angles.hour_cw_rad, 1e-9);
-    assert_approx(end_sample.angles.minute_cw_rad, expected_angles.minute_cw_rad, 1e-9);
-    assert_approx(end_sample.angles.second_cw_rad, expected_angles.second_cw_rad, 1e-9);
+    assert_approx(
+        end_sample.angles.hour_cw_rad,
+        expected_angles.hour_cw_rad,
+        1e-9,
+    );
+    assert_approx(
+        end_sample.angles.minute_cw_rad,
+        expected_angles.minute_cw_rad,
+        1e-9,
+    );
+    assert_approx(
+        end_sample.angles.second_cw_rad,
+        expected_angles.second_cw_rad,
+        1e-9,
+    );
     assert!(end_sample.angles.hour_unwrapped_cw_rad > TAU * 2.0);
 }
 
@@ -279,10 +316,10 @@ fn layout_computes_symmetric_60_40_split_and_safe_clock_diameter() {
     let cfg = LayoutConfig::default();
 
     for (w, h) in [
-        (800.0_f32, 600.0_f32),   // 4:3
-        (1280.0, 800.0),          // 16:10
-        (1920.0, 1080.0),         // 16:9
-        (2560.0, 1080.0),         // 21:9
+        (800.0_f32, 600.0_f32), // 4:3
+        (1280.0, 800.0),        // 16:10
+        (1920.0, 1080.0),       // 16:9
+        (2560.0, 1080.0),       // 21:9
     ] {
         let closed = FrameLayout::compute(w, h, 0.0, &cfg);
         let open = FrameLayout::compute(w, h, 1.0, &cfg);
@@ -291,9 +328,21 @@ fn layout_computes_symmetric_60_40_split_and_safe_clock_diameter() {
         assert_approx(f64::from(closed.scene_viewport.width), f64::from(w), 1e-3);
         assert_approx(f64::from(closed.answer_panel.width), 0.0, 1e-3);
 
-        assert_approx(f64::from(open.scene_viewport.width), f64::from(w * 0.60), 1e-2);
-        assert_approx(f64::from(open.answer_panel.width), f64::from(w * 0.40), 1e-2);
-        assert_approx(f64::from(open.symmetric_horizontal_crop_each_side), 0.20, 1e-4);
+        assert_approx(
+            f64::from(open.scene_viewport.width),
+            f64::from(w * 0.60),
+            1e-2,
+        );
+        assert_approx(
+            f64::from(open.answer_panel.width),
+            f64::from(w * 0.40),
+            1e-2,
+        );
+        assert_approx(
+            f64::from(open.symmetric_horizontal_crop_each_side),
+            0.20,
+            1e-4,
+        );
 
         // Clock diameter stays constant across panel reveal and fits inside 60% viewport.
         assert_approx(
@@ -869,8 +918,12 @@ fn localization_loads_all_world_languages_and_plural_declensions() {
 
     // Verify 12h formatting uses Day/Night (never AM/PM).
     let periods = DayPeriodConfig::default();
-    let midnight_ru =
-        i18n.format_time_display(GameTime::new(0, 0, 0).unwrap(), TimeFormat::TwelveHour, false, &periods);
+    let midnight_ru = i18n.format_time_display(
+        GameTime::new(0, 0, 0).unwrap(),
+        TimeFormat::TwelveHour,
+        false,
+        &periods,
+    );
     assert_eq!(midnight_ru, "12:00 (Ночь и утро)");
     assert!(!midnight_ru.contains("AM") && !midnight_ru.contains("PM"));
 
@@ -879,8 +932,16 @@ fn localization_loads_all_world_languages_and_plural_declensions() {
         i18n.set_locale(&loc.code).unwrap();
         let day = i18n.period_label(DayPeriod::Day);
         let night = i18n.period_label(DayPeriod::Night);
-        assert!(!day.contains("AM") && !day.contains("PM"), "AM/PM found in {}", loc.code);
-        assert!(!night.contains("AM") && !night.contains("PM"), "AM/PM found in {}", loc.code);
+        assert!(
+            !day.contains("AM") && !day.contains("PM"),
+            "AM/PM found in {}",
+            loc.code
+        );
+        assert!(
+            !night.contains("AM") && !night.contains("PM"),
+            "AM/PM found in {}",
+            loc.code
+        );
     }
 }
 
@@ -1003,7 +1064,11 @@ fn edge_cases_same_target_spin_stage_clamping_and_stale_active_profile() {
     let raw = fs::read_to_string(paths.profiles_file()).unwrap();
     let mut json: serde_json::Value = serde_json::from_str(&raw).unwrap();
     json["active_profile_id"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string());
-    fs::write(paths.profiles_file(), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+    fs::write(
+        paths.profiles_file(),
+        serde_json::to_string_pretty(&json).unwrap(),
+    )
+    .unwrap();
 
     let reloaded = ProfileManager::load_or_init(JsonFileStorage::new(paths), "en").unwrap();
     assert_eq!(reloaded.active_profile_id(), Some(p_id));
@@ -1101,9 +1166,11 @@ fn all_bundled_locales_have_complete_key_parity() {
             i18n.format_streak(4),
         ] {
             assert!(!sample.is_empty());
-            assert!(!sample.contains("{ $"), "unresolved placeholder in '{}': {sample}", loc.code);
+            assert!(
+                !sample.contains("{ $"),
+                "unresolved placeholder in '{}': {sample}",
+                loc.code
+            );
         }
     }
 }
-
-

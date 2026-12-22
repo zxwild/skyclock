@@ -9,8 +9,7 @@ use clock_core::{GameLoopPhase, HandAngles, HourSector, TickMarks, tick_angle_cw
 use crate::game_loop::GameLoopState;
 use crate::numerals::{build_atlas_quad_mesh, build_numeral_atlas};
 use crate::resources::{
-    ActiveDifficulty, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
-    GameClockState,
+    ActiveDifficulty, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras, GameClockState,
 };
 use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
@@ -189,7 +188,9 @@ fn spawn_procedural_clock(
     let layer = RenderLayers::layer(CLOCK_3D_LAYER);
 
     // Build ultra-clean analytical SDF numeral & soft-shadow atlases once at startup (~2 triangles per glyph!).
-    const HOUR_LABELS: [&str; 12] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+    const HOUR_LABELS: [&str; 12] = [
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+    ];
     const MINUTE_LABELS: [&str; 12] = [
         "00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55",
     ];
@@ -345,7 +346,12 @@ fn spawn_procedural_clock(
         )),
     };
 
-    let bezel_mesh = meshes.add(build_bezel_ring_mesh(FACE_RADIUS * 0.98, CLOCK_RADIUS, 26.0, 72));
+    let bezel_mesh = meshes.add(build_bezel_ring_mesh(
+        FACE_RADIUS * 0.98,
+        CLOCK_RADIUS,
+        26.0,
+        72,
+    ));
     let face_mesh = meshes.add(Cylinder::new(FACE_RADIUS, 12.0));
     let inner_ring_mesh = meshes.add(build_annular_wedge_mesh(
         FACE_RADIUS * 0.56,
@@ -458,8 +464,11 @@ fn spawn_procedural_clock(
         ..default()
     });
 
-    let style_meshes =
-        build_all_hand_style_meshes(&mut meshes, hour_hand_mesh.clone(), minute_hand_mesh.clone());
+    let style_meshes = build_all_hand_style_meshes(
+        &mut meshes,
+        hour_hand_mesh.clone(),
+        minute_hand_mesh.clone(),
+    );
     let second_hand_shadow_mesh = meshes.add(build_soft_hand_shadow_mesh(
         &[
             (-FACE_RADIUS * 0.22, 1.8),
@@ -665,21 +674,11 @@ fn spawn_procedural_clock(
         72,
     ));
     let aqua_hour_collar_mesh = meshes.add(build_symmetric_hand_mesh(
-        &[
-            (-28.0, 4.2),
-            (0.0, 3.2),
-            (hl * 0.72, 2.4),
-            (hl * 0.88, 1.0),
-        ],
+        &[(-28.0, 4.2), (0.0, 3.2), (hl * 0.72, 2.4), (hl * 0.88, 1.0)],
         2.4,
     ));
     let aqua_min_stripe_mesh = meshes.add(build_symmetric_hand_mesh(
-        &[
-            (-18.0, 1.2),
-            (0.0, 1.6),
-            (ml * 0.82, 1.4),
-            (ml * 0.94, 0.6),
-        ],
+        &[(-18.0, 1.2), (0.0, 1.6), (ml * 0.82, 1.4), (ml * 0.94, 0.6)],
         2.2,
     ));
 
@@ -1205,7 +1204,11 @@ fn spawn_procedural_clock(
 
                 // CastleRoyal warm parchment vignette + recessed wrought-iron rim shadow ring.
                 for (name, ring_mesh, z_off) in [
-                    ("CastleParchmentVignette", castle_vignette_ring_mesh, 0.22_f32),
+                    (
+                        "CastleParchmentVignette",
+                        castle_vignette_ring_mesh,
+                        0.22_f32,
+                    ),
                     ("CastleInnerBezelShadow", recessed_shadow_mesh.clone(), 0.52),
                 ] {
                     dial.spawn((
@@ -1222,7 +1225,11 @@ fn spawn_procedural_clock(
                 // SkyHarborBrass airy sky-porcelain vignette + recessed brass rim shadow ring.
                 for (name, ring_mesh, z_off) in [
                     ("SkyHarborSkyVignette", sky_vignette_ring_mesh, 0.22_f32),
-                    ("SkyHarborInnerBezelShadow", recessed_shadow_mesh.clone(), 0.52),
+                    (
+                        "SkyHarborInnerBezelShadow",
+                        recessed_shadow_mesh.clone(),
+                        0.52,
+                    ),
                 ] {
                     dial.spawn((
                         Name::new(name),
@@ -1327,8 +1334,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::DesertCarved),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(cardinal_border_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1336,8 +1347,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::DesertCarved),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(brushed_gold_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1346,8 +1361,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::OakWoodland),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(oak_cardinal_border_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1355,8 +1374,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::OakWoodland),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(oak_amber_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1365,8 +1388,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::AquariumPearl),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(aqua_cardinal_border_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1374,8 +1401,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::AquariumPearl),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(aqua_cardinal_gold_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1384,8 +1415,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::CastleRoyal),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(castle_sapphire_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1393,8 +1428,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::CastleRoyal),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(castle_gold_bevel_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1403,8 +1442,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::SkyHarborBrass),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(sky_compass_navy_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1412,8 +1455,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::SkyHarborBrass),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(sky_brass_bevel_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1422,8 +1469,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::FrostCrystal),
                             Mesh3d(cardinal_frame_mesh.clone()),
                             MeshMaterial3d(frost_sapphire_step_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 3.3)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                3.3,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1431,8 +1482,12 @@ fn spawn_procedural_clock(
                             DialStyleOrnament(ClockDialStyle::FrostCrystal),
                             Mesh3d(cardinal_gold_mesh.clone()),
                             MeshMaterial3d(frost_aurora_mint_mat.clone()),
-                            Transform::from_xyz(ux * (FACE_RADIUS * 0.886), uy * (FACE_RADIUS * 0.886), 4.0)
-                                .with_rotation(rot),
+                            Transform::from_xyz(
+                                ux * (FACE_RADIUS * 0.886),
+                                uy * (FACE_RADIUS * 0.886),
+                                4.0,
+                            )
+                            .with_rotation(rot),
                             Visibility::Hidden,
                             layer.clone(),
                         ));
@@ -1822,12 +1877,69 @@ fn sync_clock_theme_and_difficulty(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut hour_mesh_q: Query<&mut Mesh3d, (With<HourHandEntity>, Without<MinuteHandEntity>)>,
     mut min_mesh_q: Query<&mut Mesh3d, (With<MinuteHandEntity>, Without<HourHandEntity>)>,
-    mut tick_q: Query<(&ClockTickMark, &mut Visibility), (Without<ClockHourNumeral>, Without<ClockMinuteNumeral>, Without<SecondHandEntity>, Without<HourSectorOverlay>, Without<MinuteArcOverlay>)>,
-    mut hour_num_q: Query<(&ClockHourNumeral, &mut Visibility), (Without<ClockTickMark>, Without<ClockMinuteNumeral>, Without<SecondHandEntity>, Without<HourSectorOverlay>, Without<MinuteArcOverlay>)>,
-    mut min_num_q: Query<(&ClockMinuteNumeral, &mut Visibility), (Without<ClockTickMark>, Without<ClockHourNumeral>, Without<SecondHandEntity>, Without<HourSectorOverlay>, Without<MinuteArcOverlay>)>,
-    mut sec_hand_q: Query<&mut Visibility, (With<SecondHandEntity>, Without<ClockTickMark>, Without<ClockHourNumeral>, Without<ClockMinuteNumeral>, Without<HourSectorOverlay>, Without<MinuteArcOverlay>)>,
-    mut sector_q: Query<&mut Visibility, (With<HourSectorOverlay>, Without<ClockTickMark>, Without<ClockHourNumeral>, Without<ClockMinuteNumeral>, Without<SecondHandEntity>, Without<MinuteArcOverlay>)>,
-    mut arc_q: Query<&mut Visibility, (With<MinuteArcOverlay>, Without<ClockTickMark>, Without<ClockHourNumeral>, Without<ClockMinuteNumeral>, Without<SecondHandEntity>, Without<HourSectorOverlay>)>,
+    mut tick_q: Query<
+        (&ClockTickMark, &mut Visibility),
+        (
+            Without<ClockHourNumeral>,
+            Without<ClockMinuteNumeral>,
+            Without<SecondHandEntity>,
+            Without<HourSectorOverlay>,
+            Without<MinuteArcOverlay>,
+        ),
+    >,
+    mut hour_num_q: Query<
+        (&ClockHourNumeral, &mut Visibility),
+        (
+            Without<ClockTickMark>,
+            Without<ClockMinuteNumeral>,
+            Without<SecondHandEntity>,
+            Without<HourSectorOverlay>,
+            Without<MinuteArcOverlay>,
+        ),
+    >,
+    mut min_num_q: Query<
+        (&ClockMinuteNumeral, &mut Visibility),
+        (
+            Without<ClockTickMark>,
+            Without<ClockHourNumeral>,
+            Without<SecondHandEntity>,
+            Without<HourSectorOverlay>,
+            Without<MinuteArcOverlay>,
+        ),
+    >,
+    mut sec_hand_q: Query<
+        &mut Visibility,
+        (
+            With<SecondHandEntity>,
+            Without<ClockTickMark>,
+            Without<ClockHourNumeral>,
+            Without<ClockMinuteNumeral>,
+            Without<HourSectorOverlay>,
+            Without<MinuteArcOverlay>,
+        ),
+    >,
+    mut sector_q: Query<
+        &mut Visibility,
+        (
+            With<HourSectorOverlay>,
+            Without<ClockTickMark>,
+            Without<ClockHourNumeral>,
+            Without<ClockMinuteNumeral>,
+            Without<SecondHandEntity>,
+            Without<MinuteArcOverlay>,
+        ),
+    >,
+    mut arc_q: Query<
+        &mut Visibility,
+        (
+            With<MinuteArcOverlay>,
+            Without<ClockTickMark>,
+            Without<ClockHourNumeral>,
+            Without<ClockMinuteNumeral>,
+            Without<SecondHandEntity>,
+            Without<HourSectorOverlay>,
+        ),
+    >,
 ) {
     let stage = &difficulty.stage;
 
@@ -2233,7 +2345,10 @@ fn animate_clock_3d_spin_and_feedback(
     clock: Res<GameClockState>,
     loop_state: Res<GameLoopState>,
     mut gimbal_q: Query<&mut Transform, (With<ClockDialGimbal>, Without<SpinGlintRing>)>,
-    mut glint_q: Query<(&mut Transform, &mut Visibility), (With<SpinGlintRing>, Without<ClockDialGimbal>)>,
+    mut glint_q: Query<
+        (&mut Transform, &mut Visibility),
+        (With<SpinGlintRing>, Without<ClockDialGimbal>),
+    >,
 ) {
     let t = time.elapsed_secs();
     let intensity = clock.spin_speed_intensity;
@@ -2308,11 +2423,7 @@ fn sync_clock_diurnal_lighting(
         480.0,
     );
 
-    let key_color = Color::srgb(
-        0.86 + 0.14 * d,
-        0.90 + 0.08 * d,
-        0.99 - 0.04 * d,
-    );
+    let key_color = Color::srgb(0.86 + 0.14 * d, 0.90 + 0.08 * d, 0.99 - 0.04 * d);
     let key_lux = 2_300.0 + 1_100.0 * d;
 
     for (mut light, mut tr) in &mut key_light_q {

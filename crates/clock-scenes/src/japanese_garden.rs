@@ -200,9 +200,7 @@ fn spawn_japanese_garden_scene(
         SceneRoot,
         GardenSunDisc,
         Mesh2d(meshes.add(Circle::new(42.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.94, 0.78,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.94, 0.78)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -212,9 +210,7 @@ fn spawn_japanese_garden_scene(
         SceneRoot,
         GardenMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.97, 0.98, 0.92,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.97, 0.98, 0.92)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -227,9 +223,7 @@ fn spawn_japanese_garden_scene(
             "M -360 0 Q -140 85 -46 215 L 46 215 Q 140 85 360 0 Z",
             10,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.34, 0.42, 0.60,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.42, 0.60)))),
         Transform::from_xyz(-280.0, -205.0, -6.6),
         layer.clone(),
     ));
@@ -240,9 +234,7 @@ fn spawn_japanese_garden_scene(
             "M -92 152 L -46 215 L 46 215 L 92 152 L 48 166 L 0 148 L -48 166 Z",
             4,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.97, 1.0,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.97, 1.0)))),
         Transform::from_xyz(-280.0, -205.0, -6.4),
         layer.clone(),
     ));
@@ -259,19 +251,23 @@ fn spawn_japanese_garden_scene(
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(Rectangle::new(wall_w, 28.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.76, 0.22, 0.20,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.22, 0.20))),
+            ),
             Transform::from_xyz(px, ty + 14.0, -5.2),
             layer.clone(),
         ));
-        let roof_svg = format!("M {neg_r} 0 Q 0 10 {half_r} 0 L {} 20 L {} 20 Z", half_r * 0.68, -half_r * 0.68);
+        let roof_svg = format!(
+            "M {neg_r} 0 Q 0 10 {half_r} 0 L {} 20 L {} 20 Z",
+            half_r * 0.68,
+            -half_r * 0.68
+        );
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(build_svg_polygon_mesh(&roof_svg, 6))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.18, 0.20, 0.26,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.20, 0.26))),
+            ),
             Transform::from_xyz(px, ty + 26.0, -5.1),
             layer.clone(),
         ));
@@ -280,9 +276,7 @@ fn spawn_japanese_garden_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(5.0, 36.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.92, 0.74, 0.28,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.74, 0.28)))),
         Transform::from_xyz(px, py + 196.0, -5.0),
         layer.clone(),
     ));
@@ -292,9 +286,7 @@ fn spawn_japanese_garden_scene(
         SceneRoot,
         KoiPondWater,
         Mesh2d(meshes.add(Rectangle::new(SKY_W, 240.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.16, 0.44, 0.56,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.44, 0.56)))),
         Transform::from_xyz(0.0, -320.0, -4.6),
         layer.clone(),
     ));
@@ -304,8 +296,22 @@ fn spawn_japanese_garden_scene(
         6,
     ));
     for &(kx, ky, spd, dir, ph, col) in &[
-        (-280.0_f32, -265.0_f32, 34.0_f32, 1.0_f32, 0.0_f32, Color::srgb(0.98, 0.42, 0.16)),
-        (190.0, -305.0, 28.0, -1.0, 1.8, Color::srgb(0.98, 0.94, 0.90)),
+        (
+            -280.0_f32,
+            -265.0_f32,
+            34.0_f32,
+            1.0_f32,
+            0.0_f32,
+            Color::srgb(0.98, 0.42, 0.16),
+        ),
+        (
+            190.0,
+            -305.0,
+            28.0,
+            -1.0,
+            1.8,
+            Color::srgb(0.98, 0.94, 0.90),
+        ),
         (-80.0, -325.0, 38.0, 1.0, 3.6, Color::srgb(0.96, 0.28, 0.18)),
     ] {
         commands.spawn((
@@ -324,7 +330,10 @@ fn spawn_japanese_garden_scene(
     }
 
     // Concentric expanding ripples on the koi pond surface.
-    for (idx, &(rx, ry)) in [(-220.0_f32, -270.0_f32), (160.0, -302.0), (-40.0, -318.0)].iter().enumerate() {
+    for (idx, &(rx, ry)) in [(-220.0_f32, -270.0_f32), (160.0, -302.0), (-40.0, -318.0)]
+        .iter()
+        .enumerate()
+    {
         commands.spawn((
             SceneRoot,
             PondRipple {
@@ -346,18 +355,18 @@ fn spawn_japanese_garden_scene(
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(Rectangle::new(16.0, 44.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.56, 0.56, 0.54,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.56, 0.56, 0.54))),
+            ),
             Transform::from_xyz(*lx, ly + 22.0, -3.6),
             layer.clone(),
         ));
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(build_svg_polygon_mesh("M -26 0 L 0 18 L 26 0 Z", 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.48, 0.48, 0.46,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.48, 0.48, 0.46))),
+            ),
             Transform::from_xyz(*lx, ly + 56.0, -3.4),
             layer.clone(),
         ));
@@ -394,7 +403,12 @@ fn spawn_japanese_garden_scene(
         "M -3 0 Q 8 -75 -4 -155 Q 6 -210 -2 -255 L 4 -255 Q 12 -210 2 -155 Q 14 -75 3 0 Z",
         8,
     ));
-    for &(wx, ph) in &[(-510.0_f32, 0.2_f32), (-450.0, 1.5), (465.0, 2.4), (520.0, 0.9)] {
+    for &(wx, ph) in &[
+        (-510.0_f32, 0.2_f32),
+        (-450.0, 1.5),
+        (465.0, 2.4),
+        (520.0, 0.9),
+    ] {
         commands.spawn((
             SceneRoot,
             WillowBranch {
@@ -402,9 +416,9 @@ fn spawn_japanese_garden_scene(
                 phase: ph,
             },
             Mesh2d(willow_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.28, 0.56, 0.32,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.28, 0.56, 0.32))),
+            ),
             Transform::from_xyz(wx, 395.0, -2.8),
             layer.clone(),
         ));
@@ -412,7 +426,12 @@ fn spawn_japanese_garden_scene(
 
     // Pink cherry-blossom clouds on far left/right upper framing.
     for &(sx, sy, r, col) in &[
-        (-485.0_f32, 245.0_f32, 74.0_f32, Color::srgba(1.0, 0.76, 0.84, 0.92)),
+        (
+            -485.0_f32,
+            245.0_f32,
+            74.0_f32,
+            Color::srgba(1.0, 0.76, 0.84, 0.92),
+        ),
         (-420.0, 285.0, 58.0, Color::srgba(1.0, 0.84, 0.90, 0.90)),
         (490.0, 255.0, 70.0, Color::srgba(1.0, 0.76, 0.84, 0.92)),
         (430.0, 290.0, 54.0, Color::srgba(1.0, 0.86, 0.92, 0.90)),
@@ -438,15 +457,27 @@ fn animate_garden_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<GardenSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<GardenSunDisc>, Without<GardenSunCorona>, Without<GardenMoonCrescent>),
+        (
+            With<GardenSunDisc>,
+            Without<GardenSunCorona>,
+            Without<GardenMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<GardenSunCorona>, Without<GardenSunDisc>, Without<GardenMoonCrescent>),
+        (
+            With<GardenSunCorona>,
+            Without<GardenSunDisc>,
+            Without<GardenMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<GardenMoonCrescent>, Without<GardenSunDisc>, Without<GardenSunCorona>),
+        (
+            With<GardenMoonCrescent>,
+            Without<GardenSunDisc>,
+            Without<GardenSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != JAPANESE_GARDEN_SCENE_ID {
@@ -471,7 +502,10 @@ fn animate_garden_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -485,11 +519,19 @@ fn animate_garden_sky_and_celestials(
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.18);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.84, 0.66, sun_vis * (0.36 + 0.28 * state.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.84,
+                0.66,
+                sun_vis * (0.36 + 0.28 * state.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -510,10 +552,33 @@ fn animate_garden_pond_and_lanterns(
     fuji_q: Query<&MeshMaterial2d<ColorMaterial>, With<FujiMountain>>,
     pond_q: Query<&MeshMaterial2d<ColorMaterial>, (With<KoiPondWater>, Without<FujiMountain>)>,
     mut koi_q: Query<(&mut KoiFish, &mut Transform), (Without<PondRipple>, Without<WillowBranch>)>,
-    mut ripple_q: Query<(&PondRipple, &mut Transform, &MeshMaterial2d<ColorMaterial>), (Without<KoiFish>, Without<WillowBranch>, Without<FujiMountain>, Without<KoiPondWater>)>,
+    mut ripple_q: Query<
+        (&PondRipple, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<KoiFish>,
+            Without<WillowBranch>,
+            Without<FujiMountain>,
+            Without<KoiPondWater>,
+        ),
+    >,
     mut willow_q: Query<(&WillowBranch, &mut Transform), (Without<KoiFish>, Without<PondRipple>)>,
-    lantern_q: Query<(&StoneLanternGlow, &MeshMaterial2d<ColorMaterial>), (Without<FujiMountain>, Without<KoiPondWater>, Without<PondRipple>)>,
-    refl_q: Query<(&LanternPondReflection, &MeshMaterial2d<ColorMaterial>), (Without<FujiMountain>, Without<KoiPondWater>, Without<PondRipple>, Without<StoneLanternGlow>)>,
+    lantern_q: Query<
+        (&StoneLanternGlow, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<FujiMountain>,
+            Without<KoiPondWater>,
+            Without<PondRipple>,
+        ),
+    >,
+    refl_q: Query<
+        (&LanternPondReflection, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<FujiMountain>,
+            Without<KoiPondWater>,
+            Without<PondRipple>,
+            Without<StoneLanternGlow>,
+        ),
+    >,
 ) {
     if active_scene.current.as_str() != JAPANESE_GARDEN_SCENE_ID {
         return;
@@ -527,12 +592,24 @@ fn animate_garden_pond_and_lanterns(
     if let Ok(mat_h) = fuji_q.single()
         && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
     {
-        mat.color = blend_phase_color(w, [0.46, 0.44, 0.62], [0.34, 0.46, 0.68], [0.32, 0.22, 0.42], [0.10, 0.14, 0.26]);
+        mat.color = blend_phase_color(
+            w,
+            [0.46, 0.44, 0.62],
+            [0.34, 0.46, 0.68],
+            [0.32, 0.22, 0.42],
+            [0.10, 0.14, 0.26],
+        );
     }
     if let Ok(mat_h) = pond_q.single()
         && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
     {
-        mat.color = blend_phase_color(w, [0.24, 0.48, 0.60], [0.14, 0.46, 0.58], [0.28, 0.26, 0.44], [0.06, 0.12, 0.24]);
+        mat.color = blend_phase_color(
+            w,
+            [0.24, 0.48, 0.60],
+            [0.14, 0.46, 0.58],
+            [0.28, 0.26, 0.44],
+            [0.06, 0.12, 0.24],
+        );
     }
 
     for (mut koi, mut tr) in &mut koi_q {
@@ -555,7 +632,8 @@ fn animate_garden_pond_and_lanterns(
     }
 
     for (wil, mut tr) in &mut willow_q {
-        tr.rotation = Quat::from_rotation_z(wil.base_angle + (elapsed * 1.2 + wil.phase).sin() * 0.05);
+        tr.rotation =
+            Quat::from_rotation_z(wil.base_angle + (elapsed * 1.2 + wil.phase).sin() * 0.05);
     }
 
     let dusk_glow = ((night_factor - 0.14) / 0.46).clamp(0.0, 1.0);
@@ -586,7 +664,11 @@ fn emit_garden_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Gentle drifting pink sakura petals swirling across the garden.

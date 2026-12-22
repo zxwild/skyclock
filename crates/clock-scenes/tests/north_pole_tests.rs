@@ -49,7 +49,10 @@ fn north_pole_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
         ("polar_glow", build_polar_glow_mesh(96.0, 32)),
     ] {
         let vcount = mesh.count_vertices();
-        assert!(vcount >= 12, "{name} must have valid vertices, got {vcount}");
+        assert!(
+            vcount >= 12,
+            "{name} must have valid vertices, got {vcount}"
+        );
         let indices = mesh.indices().expect("mesh must be indexed");
         assert!(indices.len() >= 18 && indices.len().is_multiple_of(3));
         for idx in indices.iter() {
@@ -58,15 +61,30 @@ fn north_pole_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
     }
 
     let shaders = [
-        ("north_pole_aurora.wgsl", include_str!("../src/north_pole_aurora.wgsl")),
-        ("north_pole_ice.wgsl", include_str!("../src/north_pole_ice.wgsl")),
-        ("north_pole_water.wgsl", include_str!("../src/north_pole_water.wgsl")),
-        ("north_pole_snow.wgsl", include_str!("../src/north_pole_snow.wgsl")),
+        (
+            "north_pole_aurora.wgsl",
+            include_str!("../src/north_pole_aurora.wgsl"),
+        ),
+        (
+            "north_pole_ice.wgsl",
+            include_str!("../src/north_pole_ice.wgsl"),
+        ),
+        (
+            "north_pole_water.wgsl",
+            include_str!("../src/north_pole_water.wgsl"),
+        ),
+        (
+            "north_pole_snow.wgsl",
+            include_str!("../src/north_pole_snow.wgsl"),
+        ),
     ];
 
     for (name, src) in shaders {
         assert!(src.contains("@fragment"), "{name} missing @fragment");
-        assert!(src.contains("@group(2) @binding(0)"), "{name} missing uniform binding");
+        assert!(
+            src.contains("@group(2) @binding(0)"),
+            "{name} missing uniform binding"
+        );
         assert!(
             src.contains("@location(2) uv: vec2<f32>"),
             "{name} must declare explicit Bevy 0.20 VertexOutput uv"
@@ -120,7 +138,9 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -164,20 +184,37 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
         "FrostCrystal dial must enable night_face_backlight for kids' readability"
     );
 
-    assert!(!app.world().resource::<Assets<NorthPoleAuroraMaterial>>().is_empty());
+    assert!(
+        !app.world()
+            .resource::<Assets<NorthPoleAuroraMaterial>>()
+            .is_empty()
+    );
     assert!(
         app.world().resource::<Assets<NorthPoleIceMaterial>>().len() >= 6,
         "Expected 4 icebergs + igloo dome & tunnel materials"
     );
-    assert!(!app.world().resource::<Assets<NorthPoleWaterMaterial>>().is_empty());
-    assert!(app.world().resource::<Assets<NorthPoleSnowMaterial>>().len() >= 2);
-    assert!(!app.world().resource::<Assets<DesertMoonMaterial>>().is_empty());
+    assert!(
+        !app.world()
+            .resource::<Assets<NorthPoleWaterMaterial>>()
+            .is_empty()
+    );
+    assert!(
+        app.world()
+            .resource::<Assets<NorthPoleSnowMaterial>>()
+            .len()
+            >= 2
+    );
+    assert!(
+        !app.world()
+            .resource::<Assets<DesertMoonMaterial>>()
+            .is_empty()
+    );
 
     let root_names: Vec<String> = {
-        let mut q = app
-            .world_mut()
-            .query_filtered::<&Name, With<SceneRoot>>();
-        q.iter(app.world()).map(|n| n.as_str().to_string()).collect()
+        let mut q = app.world_mut().query_filtered::<&Name, With<SceneRoot>>();
+        q.iter(app.world())
+            .map(|n| n.as_str().to_string())
+            .collect()
     };
     assert!(root_names.contains(&"NorthPoleSceneRoot".to_string()));
 

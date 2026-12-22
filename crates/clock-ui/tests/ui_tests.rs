@@ -53,7 +53,9 @@ fn build_ui_test_app(tmp: &TempDir) -> App {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -70,7 +72,10 @@ fn build_ui_test_app(tmp: &TempDir) -> App {
         PrimaryWindow,
     ));
 
-    app.add_plugins((ClockEnginePlugin::new(cfg, i18n).with_seed(99), ClockUiPlugin));
+    app.add_plugins((
+        ClockEnginePlugin::new(cfg, i18n).with_seed(99),
+        ClockUiPlugin,
+    ));
     app
 }
 
@@ -85,7 +90,12 @@ fn procedural_sun_moon_and_avatar_icons_produce_valid_rgba_images() {
         assert_eq!(img.height(), 64, "{name} height");
         let bytes = img.data.as_ref().expect("image pixel buffer");
         assert_eq!(bytes.len(), 64 * 64 * 4);
-        let opaque_pixels = bytes.as_chunks::<4>().0.iter().filter(|px| px[3] > 200).count();
+        let opaque_pixels = bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[3] > 200)
+            .count();
         assert!(
             opaque_pixels > 400,
             "{name} should have visible opaque artwork (got {opaque_pixels})"
@@ -217,11 +227,16 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
         .write_message(UiProfileAction::SetLanguage("ru".to_string()));
     app.update();
     assert_eq!(
-        app.world().resource::<LocalizationResource>().0.active_locale(),
+        app.world()
+            .resource::<LocalizationResource>()
+            .0
+            .active_locale(),
         "ru"
     );
     {
-        let mut wq = app.world_mut().query_filtered::<&Window, With<PrimaryWindow>>();
+        let mut wq = app
+            .world_mut()
+            .query_filtered::<&Window, With<PrimaryWindow>>();
         assert_eq!(wq.single(app.world()).unwrap().title, "Солнечные часы");
     }
 
@@ -284,8 +299,7 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
     }
 
     // 6. Switch to Stage 17 (24-hour format + 5-second second hand) and verify rollers adapt!
-    *app.world_mut().resource_mut::<ActiveDifficulty>() =
-        ActiveDifficulty::from_config(&cfg, 17);
+    *app.world_mut().resource_mut::<ActiveDifficulty>() = ActiveDifficulty::from_config(&cfg, 17);
     app.update();
 
     let input = app.world().resource::<AnswerInputState>();

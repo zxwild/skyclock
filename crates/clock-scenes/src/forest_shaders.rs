@@ -171,7 +171,8 @@ impl Default for ForestMushroomMaterial {
 impl Material2d for ForestMushroomMaterial {
     fn fragment_shader() -> ShaderRef {
         ShaderRef::Path(
-            AssetPath::from_path_buf(embedded_path!("forest_mushroom.wgsl")).with_source("embedded"),
+            AssetPath::from_path_buf(embedded_path!("forest_mushroom.wgsl"))
+                .with_source("embedded"),
         )
     }
 }

@@ -251,8 +251,10 @@ impl Default for LayoutConfig {
 impl LayoutConfig {
     /// Returns the clamped answer-mode clock scale multiplier (`0.50..=1.20`).
     pub fn answer_clock_scale_ratio(&self) -> f32 {
-        self.answer_clock_scale_percent
-            .clamp(MIN_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_CLOCK_SCALE_PERCENT) as f32
+        self.answer_clock_scale_percent.clamp(
+            MIN_ANSWER_CLOCK_SCALE_PERCENT,
+            MAX_ANSWER_CLOCK_SCALE_PERCENT,
+        ) as f32
             / 100.0
     }
 

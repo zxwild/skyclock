@@ -211,63 +211,61 @@ fn spawn_answer_panel_ui(
 
     commands.entity(slot).with_children(|root| {
         // 1. Top header row: friendly large question title + compact Settings button on the right.
-        root.spawn((
-            Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(10.0),
-                padding: UiRect::top(Val::Px(4.0)),
-                ..default()
-            },
-        ))
-        .with_children(|hdr| {
-            hdr.spawn((
-                QuestionHeading,
-                Text::new(question),
-                ui_font(32.0),
-                TextColor(palette::INK_DARK),
-            ));
+        root.spawn((Node {
+            width: Val::Percent(100.0),
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::SpaceBetween,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(10.0),
+            padding: UiRect::top(Val::Px(4.0)),
+            ..default()
+        },))
+            .with_children(|hdr| {
+                hdr.spawn((
+                    QuestionHeading,
+                    Text::new(question),
+                    ui_font(32.0),
+                    TextColor(palette::INK_DARK),
+                ));
 
-            hdr.spawn((
-                Name::new("PanelSettingsButton"),
-                PanelSettingsButton,
-                Node {
-                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                    border: UiRect::all(Val::Px(2.0)),
-                    border_radius: BorderRadius::all(Val::Px(16.0)),
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: Val::Px(6.0),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-                BackgroundColor(palette::STEP_BTN_BG),
-                BorderColor::all(palette::CARD_BORDER),
-            ))
-            .observe(on_click_panel_settings)
-            .observe(on_hover_panel_settings)
-            .observe(on_out_panel_settings)
-            .with_children(|btn| {
-                btn.spawn((
-                    ImageNode::new(icons.gear.clone()),
+                hdr.spawn((
+                    Name::new("PanelSettingsButton"),
+                    PanelSettingsButton,
                     Node {
-                        width: Val::Px(24.0),
-                        height: Val::Px(24.0),
+                        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                        border: UiRect::all(Val::Px(2.0)),
+                        border_radius: BorderRadius::all(Val::Px(16.0)),
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(6.0),
+                        flex_shrink: 0.0,
                         ..default()
                     },
-                    Pickable::IGNORE,
-                ));
-                btn.spawn((
-                    PanelSettingsButtonLabel,
-                    Text::new(settings_lbl),
-                    ui_font(15.0),
-                    TextColor(palette::INK_DARK),
-                    Pickable::IGNORE,
-                ));
+                    BackgroundColor(palette::STEP_BTN_BG),
+                    BorderColor::all(palette::CARD_BORDER),
+                ))
+                .observe(on_click_panel_settings)
+                .observe(on_hover_panel_settings)
+                .observe(on_out_panel_settings)
+                .with_children(|btn| {
+                    btn.spawn((
+                        ImageNode::new(icons.gear.clone()),
+                        Node {
+                            width: Val::Px(24.0),
+                            height: Val::Px(24.0),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ));
+                    btn.spawn((
+                        PanelSettingsButtonLabel,
+                        Text::new(settings_lbl),
+                        ui_font(15.0),
+                        TextColor(palette::INK_DARK),
+                        Pickable::IGNORE,
+                    ));
+                });
             });
-        });
 
         // 2. Volumetric digital rollers row (Hour : Minute [: Second]).
         root.spawn((
@@ -412,21 +410,19 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind, labe
         .observe(on_scroll_roller)
         .with_children(|col| {
             // Column unit label (Hours / Minutes / Seconds) — 1.5x larger & heavy bold.
-            col.spawn((
-                Node {
-                    justify_content: JustifyContent::Center,
-                    padding: UiRect::bottom(Val::Px(2.0)),
-                    ..default()
-                },
-            ))
-            .with_children(|hdr| {
-                hdr.spawn((
-                    RollerHeaderText(kind),
-                    Text::new(label),
-                    ui_font_bold(24.0),
-                    TextColor(palette::INK_DARK),
-                ));
-            });
+            col.spawn((Node {
+                justify_content: JustifyContent::Center,
+                padding: UiRect::bottom(Val::Px(2.0)),
+                ..default()
+            },))
+                .with_children(|hdr| {
+                    hdr.spawn((
+                        RollerHeaderText(kind),
+                        Text::new(label),
+                        ui_font_bold(24.0),
+                        TextColor(palette::INK_DARK),
+                    ));
+                });
 
             // Large "+" step button above roller.
             col.spawn((
@@ -849,8 +845,21 @@ fn render_rollers_and_controls(
             Without<SubmitAnswerButtonLabel>,
         ),
     >,
-    mut col_q: Query<(&RollerColumn, &mut Node), (Without<SecondColonSeparator>, Without<PeriodToggleContainer>)>,
-    mut sep_q: Query<&mut Node, (With<SecondColonSeparator>, Without<RollerColumn>, Without<PeriodToggleContainer>)>,
+    mut col_q: Query<
+        (&RollerColumn, &mut Node),
+        (
+            Without<SecondColonSeparator>,
+            Without<PeriodToggleContainer>,
+        ),
+    >,
+    mut sep_q: Query<
+        &mut Node,
+        (
+            With<SecondColonSeparator>,
+            Without<RollerColumn>,
+            Without<PeriodToggleContainer>,
+        ),
+    >,
     mut header_q: Query<
         (&RollerHeaderText, &mut Text, &mut TextColor),
         (
@@ -863,7 +872,12 @@ fn render_rollers_and_controls(
     >,
     mut drum_border_q: Query<(&RollerDrumViewport, &mut BorderColor)>,
     mut slot_q: Query<
-        (&RollerSlotLabel, &mut Text, &mut TextColor, &mut UiTransform),
+        (
+            &RollerSlotLabel,
+            &mut Text,
+            &mut TextColor,
+            &mut UiTransform,
+        ),
         (
             Without<QuestionHeading>,
             Without<PanelSettingsButtonLabel>,
@@ -872,8 +886,18 @@ fn render_rollers_and_controls(
             Without<SubmitAnswerButtonLabel>,
         ),
     >,
-    mut period_container_q: Query<&mut Node, (With<PeriodToggleContainer>, Without<RollerColumn>, Without<SecondColonSeparator>)>,
-    mut period_btn_q: Query<(&PeriodOptionButton, &mut BackgroundColor, &mut BorderColor), Without<RollerDrumViewport>>,
+    mut period_container_q: Query<
+        &mut Node,
+        (
+            With<PeriodToggleContainer>,
+            Without<RollerColumn>,
+            Without<SecondColonSeparator>,
+        ),
+    >,
+    mut period_btn_q: Query<
+        (&PeriodOptionButton, &mut BackgroundColor, &mut BorderColor),
+        Without<RollerDrumViewport>,
+    >,
     mut period_lbl_q: Query<
         (&PeriodOptionLabel, &mut Text, &mut TextColor),
         (
@@ -902,11 +926,19 @@ fn render_rollers_and_controls(
     let show_sec = input.show_second_hand;
     for (col, mut node) in &mut col_q {
         if col.0 == RollerKind::Second {
-            node.display = if show_sec { Display::Flex } else { Display::None };
+            node.display = if show_sec {
+                Display::Flex
+            } else {
+                Display::None
+            };
         }
     }
     if let Ok(mut sep_node) = sep_q.single_mut() {
-        sep_node.display = if show_sec { Display::Flex } else { Display::None };
+        sep_node.display = if show_sec {
+            Display::Flex
+        } else {
+            Display::None
+        };
     }
 
     let color_coded = difficulty.stage.visual_hints.color_coded_hands;
@@ -1020,10 +1052,22 @@ fn render_feedback_and_submit_button(
     difficulty: Res<ActiveDifficulty>,
     config: Res<GameConfigResource>,
     i18n: Res<LocalizationResource>,
-    mut banner_q: Query<(&mut Node, &mut BackgroundColor, &mut BorderColor), With<FeedbackBannerRoot>>,
-    mut banner_text_q: Query<&mut Text, (With<FeedbackBannerText>, Without<SubmitAnswerButtonLabel>)>,
-    mut submit_btn_q: Query<&mut BackgroundColor, (With<SubmitAnswerButton>, Without<FeedbackBannerRoot>)>,
-    mut submit_lbl_q: Query<&mut Text, (With<SubmitAnswerButtonLabel>, Without<FeedbackBannerText>)>,
+    mut banner_q: Query<
+        (&mut Node, &mut BackgroundColor, &mut BorderColor),
+        With<FeedbackBannerRoot>,
+    >,
+    mut banner_text_q: Query<
+        &mut Text,
+        (With<FeedbackBannerText>, Without<SubmitAnswerButtonLabel>),
+    >,
+    mut submit_btn_q: Query<
+        &mut BackgroundColor,
+        (With<SubmitAnswerButton>, Without<FeedbackBannerRoot>),
+    >,
+    mut submit_lbl_q: Query<
+        &mut Text,
+        (With<SubmitAnswerButtonLabel>, Without<FeedbackBannerText>),
+    >,
 ) {
     if let Ok(mut lbl) = submit_lbl_q.single_mut() {
         let translated = i18n.0.tr("button-answer");

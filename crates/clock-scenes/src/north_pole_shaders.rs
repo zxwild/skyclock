@@ -85,8 +85,7 @@ impl Default for NorthPoleIceMaterial {
 impl Material2d for NorthPoleIceMaterial {
     fn fragment_shader() -> ShaderRef {
         ShaderRef::Path(
-            AssetPath::from_path_buf(embedded_path!("north_pole_ice.wgsl"))
-                .with_source("embedded"),
+            AssetPath::from_path_buf(embedded_path!("north_pole_ice.wgsl")).with_source("embedded"),
         )
     }
 }

@@ -200,9 +200,7 @@ fn spawn_railway_scene(
         SceneRoot,
         RailwaySunDisc,
         Mesh2d(meshes.add(Circle::new(40.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.96, 0.72,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.96, 0.72)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -212,9 +210,7 @@ fn spawn_railway_scene(
         SceneRoot,
         RailwayMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.98, 0.90,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.98, 0.90)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -227,9 +223,7 @@ fn spawn_railway_scene(
         SceneRoot,
         RailwayValleyHill(0),
         Mesh2d(meshes.add(far_hills)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.26, 0.48, 0.34,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.48, 0.34)))),
         Transform::from_xyz(0.0, 0.0, -6.5),
         layer.clone(),
     ));
@@ -241,9 +235,7 @@ fn spawn_railway_scene(
         SceneRoot,
         RailwayValleyHill(1),
         Mesh2d(meshes.add(low_valley)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.18, 0.40, 0.26,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.40, 0.26)))),
         Transform::from_xyz(0.0, 0.0, -5.8),
         layer.clone(),
     ));
@@ -263,18 +255,18 @@ fn spawn_railway_scene(
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(Rectangle::new(34.0, 22.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.76, 0.70, 0.62,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.70, 0.62))),
+            ),
             Transform::from_xyz(vx, vy, -5.2),
             layer.clone(),
         ));
         commands.spawn((
             SceneRoot,
             Mesh2d(meshes.add(build_svg_polygon_mesh("M -22 0 L 0 18 L 22 0 Z", 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.56, 0.24, 0.20,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.56, 0.24, 0.20))),
+            ),
             Transform::from_xyz(vx, vy + 11.0, -5.1),
             layer.clone(),
         ));
@@ -298,9 +290,7 @@ fn spawn_railway_scene(
         SceneRoot,
         ViaductStone,
         Mesh2d(meshes.add(Rectangle::new(SKY_W, 24.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.54, 0.50, 0.46,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.54, 0.50, 0.46)))),
         Transform::from_xyz(0.0, deck_y, -4.4),
         layer.clone(),
     ));
@@ -308,15 +298,15 @@ fn spawn_railway_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(SKY_W, 5.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.22, 0.24, 0.28,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.24, 0.28)))),
         Transform::from_xyz(0.0, deck_y + 13.0, -4.2),
         layer.clone(),
     ));
 
     // Arched stone piers + evening viaduct pier lamps!
-    let pier_xs = [-640.0_f32, -480.0, -320.0, -160.0, 0.0, 160.0, 320.0, 480.0, 640.0];
+    let pier_xs = [
+        -640.0_f32, -480.0, -320.0, -160.0, 0.0, 160.0, 320.0, 480.0, 640.0,
+    ];
     let arch_spandrel = meshes.add(build_svg_polygon_mesh(
         "M -80 0 L 80 0 L 80 -64 Q 0 10 -80 -64 Z",
         10,
@@ -327,9 +317,9 @@ fn spawn_railway_scene(
             SceneRoot,
             ViaductStone,
             Mesh2d(meshes.add(Rectangle::new(34.0, 185.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.50, 0.47, 0.44,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.50, 0.47, 0.44))),
+            ),
             Transform::from_xyz(px, deck_y - 104.0, -4.5),
             layer.clone(),
         ));
@@ -340,9 +330,9 @@ fn spawn_railway_scene(
                 SceneRoot,
                 ViaductStone,
                 Mesh2d(arch_spandrel.clone()),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.54, 0.50, 0.46,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.54, 0.50, 0.46))),
+                ),
                 Transform::from_xyz(mid_x, deck_y - 10.0, -4.5),
                 layer.clone(),
             ));
@@ -353,9 +343,9 @@ fn spawn_railway_scene(
             commands.spawn((
                 SceneRoot,
                 Mesh2d(meshes.add(Rectangle::new(5.0, 52.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.18, 0.20, 0.24,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.20, 0.24))),
+                ),
                 Transform::from_xyz(px, deck_y + 38.0, -4.0),
                 layer.clone(),
             ));
@@ -374,9 +364,9 @@ fn spawn_railway_scene(
             commands.spawn((
                 SceneRoot,
                 Mesh2d(meshes.add(Circle::new(6.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.94, 0.68,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.94, 0.68))),
+                ),
                 Transform::from_xyz(px, deck_y + 66.0, -3.8),
                 layer.clone(),
             ));
@@ -388,28 +378,23 @@ fn spawn_railway_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(7.0, 128.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.22, 0.24, 0.28,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.24, 0.28)))),
         Transform::from_xyz(sx, deck_y + 76.0, -4.1),
         layer.clone(),
     ));
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(42.0, 10.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.90, 0.22, 0.20,
-        )))),
-        Transform::from_xyz(sx - 18.0, deck_y + 124.0, -4.0).with_rotation(Quat::from_rotation_z(-0.28)),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.90, 0.22, 0.20)))),
+        Transform::from_xyz(sx - 18.0, deck_y + 124.0, -4.0)
+            .with_rotation(Quat::from_rotation_z(-0.28)),
         layer.clone(),
     ));
     commands.spawn((
         SceneRoot,
         SemaphoreLamp { is_green: true },
         Mesh2d(meshes.add(Circle::new(7.5))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.22, 0.96, 0.44,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.96, 0.44)))),
         Transform::from_xyz(sx - 4.0, deck_y + 124.0, -3.9),
         layer.clone(),
     ));
@@ -437,62 +422,62 @@ fn spawn_railway_scene(
             // Locomotive boiler (deep emerald & brass)
             train.spawn((
                 Mesh2d(meshes.add(Rectangle::new(82.0, 32.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.14, 0.40, 0.30,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.14, 0.40, 0.30))),
+                ),
                 Transform::from_xyz(24.0, 26.0, 0.0),
                 layer.clone(),
             ));
             // Crimson cowcatcher & frame
             train.spawn((
                 Mesh2d(meshes.add(Rectangle::new(98.0, 10.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.78, 0.18, 0.18,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.78, 0.18, 0.18))),
+                ),
                 Transform::from_xyz(20.0, 10.0, 0.1),
                 layer.clone(),
             ));
             // Brass smokestack funnel
             train.spawn((
                 Mesh2d(meshes.add(build_svg_polygon_mesh("M -6 0 L -10 24 L 10 24 L 6 0 Z", 2))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.18, 0.20, 0.24,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.20, 0.24))),
+                ),
                 Transform::from_xyz(52.0, 40.0, 0.1),
                 layer.clone(),
             ));
             // Engineer cab
             train.spawn((
                 Mesh2d(meshes.add(Rectangle::new(36.0, 44.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.74, 0.20, 0.18,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.74, 0.20, 0.18))),
+                ),
                 Transform::from_xyz(-26.0, 32.0, 0.05),
                 layer.clone(),
             ));
             train.spawn((
                 Mesh2d(meshes.add(Rectangle::new(14.0, 14.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.90, 0.48,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.90, 0.48))),
+                ),
                 Transform::from_xyz(-24.0, 38.0, 0.15),
                 layer.clone(),
             ));
             // Passenger coach behind locomotive
             train.spawn((
                 Mesh2d(meshes.add(Rectangle::new(108.0, 38.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.22, 0.34, 0.56,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.34, 0.56))),
+                ),
                 Transform::from_xyz(-108.0, 29.0, 0.0),
                 layer.clone(),
             ));
             for wx in [-142.0_f32, -118.0, -94.0, -70.0] {
                 train.spawn((
                     Mesh2d(meshes.add(Rectangle::new(15.0, 14.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        1.0, 0.90, 0.52,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.90, 0.52))),
+                    ),
                     Transform::from_xyz(wx, 34.0, 0.12),
                     layer.clone(),
                 ));
@@ -501,9 +486,9 @@ fn spawn_railway_scene(
             for wx in [-144.0_f32, -124.0, -88.0, -68.0, -24.0, 6.0, 32.0, 56.0] {
                 train.spawn((
                     Mesh2d(meshes.add(Circle::new(8.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.16, 0.18, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.18, 0.22))),
+                    ),
                     Transform::from_xyz(wx, 6.0, 0.2),
                     layer.clone(),
                 ));
@@ -522,15 +507,27 @@ fn animate_railway_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<RailwaySkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<RailwaySunDisc>, Without<RailwaySunCorona>, Without<RailwayMoonCrescent>),
+        (
+            With<RailwaySunDisc>,
+            Without<RailwaySunCorona>,
+            Without<RailwayMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<RailwaySunCorona>, Without<RailwaySunDisc>, Without<RailwayMoonCrescent>),
+        (
+            With<RailwaySunCorona>,
+            Without<RailwaySunDisc>,
+            Without<RailwayMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<RailwayMoonCrescent>, Without<RailwaySunDisc>, Without<RailwaySunCorona>),
+        (
+            With<RailwayMoonCrescent>,
+            Without<RailwaySunDisc>,
+            Without<RailwaySunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != RAILWAY_SCENE_ID {
@@ -555,7 +552,10 @@ fn animate_railway_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -569,11 +569,19 @@ fn animate_railway_sky_and_celestials(
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.22);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.88, 0.40, sun_vis * (0.38 + 0.28 * state.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.88,
+                0.40,
+                sun_vis * (0.38 + 0.28 * state.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -595,11 +603,45 @@ fn animate_railway_train_and_lights(
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     mut train_q: Query<&mut Transform, With<SteamTrainRoot>>,
     hill_q: Query<(&RailwayValleyHill, &MeshMaterial2d<ColorMaterial>)>,
-    stone_q: Query<&MeshMaterial2d<ColorMaterial>, (With<ViaductStone>, Without<RailwayValleyHill>)>,
-    beam_q: Query<&MeshMaterial2d<ColorMaterial>, (With<TrainHeadlampBeam>, Without<RailwayValleyHill>, Without<ViaductStone>)>,
-    lamp_q: Query<(&ViaductLampGlow, &MeshMaterial2d<ColorMaterial>), (Without<RailwayValleyHill>, Without<ViaductStone>, Without<TrainHeadlampBeam>)>,
-    win_q: Query<(&VillageWindowGlow, &MeshMaterial2d<ColorMaterial>), (Without<RailwayValleyHill>, Without<ViaductStone>, Without<TrainHeadlampBeam>, Without<ViaductLampGlow>)>,
-    sem_q: Query<(&SemaphoreLamp, &MeshMaterial2d<ColorMaterial>), (Without<RailwayValleyHill>, Without<ViaductStone>, Without<TrainHeadlampBeam>, Without<ViaductLampGlow>, Without<VillageWindowGlow>)>,
+    stone_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (With<ViaductStone>, Without<RailwayValleyHill>),
+    >,
+    beam_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (
+            With<TrainHeadlampBeam>,
+            Without<RailwayValleyHill>,
+            Without<ViaductStone>,
+        ),
+    >,
+    lamp_q: Query<
+        (&ViaductLampGlow, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<RailwayValleyHill>,
+            Without<ViaductStone>,
+            Without<TrainHeadlampBeam>,
+        ),
+    >,
+    win_q: Query<
+        (&VillageWindowGlow, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<RailwayValleyHill>,
+            Without<ViaductStone>,
+            Without<TrainHeadlampBeam>,
+            Without<ViaductLampGlow>,
+        ),
+    >,
+    sem_q: Query<
+        (&SemaphoreLamp, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<RailwayValleyHill>,
+            Without<ViaductStone>,
+            Without<TrainHeadlampBeam>,
+            Without<ViaductLampGlow>,
+            Without<VillageWindowGlow>,
+        ),
+    >,
 ) {
     if active_scene.current.as_str() != RAILWAY_SCENE_ID {
         return;
@@ -629,9 +671,21 @@ fn animate_railway_train_and_lights(
     for (hill, mat_h) in &hill_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = if hill.0 == 0 {
-                blend_phase_color(w, [0.30, 0.48, 0.36], [0.24, 0.52, 0.34], [0.28, 0.28, 0.34], [0.06, 0.14, 0.16])
+                blend_phase_color(
+                    w,
+                    [0.30, 0.48, 0.36],
+                    [0.24, 0.52, 0.34],
+                    [0.28, 0.28, 0.34],
+                    [0.06, 0.14, 0.16],
+                )
             } else {
-                blend_phase_color(w, [0.22, 0.40, 0.28], [0.18, 0.44, 0.26], [0.20, 0.22, 0.24], [0.04, 0.10, 0.12])
+                blend_phase_color(
+                    w,
+                    [0.22, 0.40, 0.28],
+                    [0.18, 0.44, 0.26],
+                    [0.20, 0.22, 0.24],
+                    [0.04, 0.10, 0.12],
+                )
             };
         }
     }
@@ -692,12 +746,20 @@ fn emit_railway_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Continuous locomotive steam puffs rising from the chimney funnel!
     state.steam_timer += dt;
-    let puff_interval = if loop_state.phase == GameLoopPhase::ShowingCorrection { 0.38 } else { 0.16 };
+    let puff_interval = if loop_state.phase == GameLoopPhase::ShowingCorrection {
+        0.38
+    } else {
+        0.16
+    };
     if state.steam_timer >= puff_interval && state.train_x.abs() < 640.0 {
         state.steam_timer = 0.0;
         let funnel_pos = Vec2::new(state.train_x + 52.0, -142.0);

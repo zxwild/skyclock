@@ -205,13 +205,7 @@ struct IglooChimneyPuff {
 
 /// Builds a sculpted multi-faceted Arctic iceberg mesh (`y = 0` at waterline up to `height`)
 /// with top-down UVs (`v = 0` at summit, `v = 1` at waterline) for `north_pole_ice.wgsl`.
-pub fn build_iceberg_mesh(
-    width: f32,
-    height: f32,
-    cols: usize,
-    rows: usize,
-    seed: f32,
-) -> Mesh {
+pub fn build_iceberg_mesh(width: f32, height: f32, cols: usize, rows: usize, seed: f32) -> Mesh {
     let cols = cols.max(6);
     let rows = rows.max(6);
     let half_w = width * 0.5;
@@ -256,7 +250,10 @@ pub fn build_iceberg_mesh(
         }
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -300,7 +297,10 @@ pub fn build_igloo_dome_mesh(width: f32, height: f32, cols: usize, rows: usize) 
         }
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -344,7 +344,10 @@ pub fn build_polar_shelf_mesh(
         indices.extend_from_slice(&[b, b + 1, b + 2, b + 2, b + 1, b + 3]);
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -379,7 +382,10 @@ pub fn build_polar_glow_mesh(radius: f32, segments: usize) -> Mesh {
         indices.extend_from_slice(&[0, i + 1, i + 2]);
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -476,9 +482,9 @@ fn spawn_north_pole_scene(
             root.spawn((
                 PolarSunDisc,
                 Mesh2d(meshes.add(Circle::new(38.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.98, 0.84,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.98, 0.84))),
+                ),
                 Transform::from_xyz(0.0, 240.0, -8.2),
                 layer.clone(),
             ));
@@ -527,7 +533,8 @@ fn spawn_north_pole_scene(
                 },
             });
             let far_ridge = build_polar_shelf_mesh(SKY_W, -230.0, 56, |u| {
-                -142.0 + 34.0 * (u * TAU * 2.2 + 0.6).sin().abs()
+                -142.0
+                    + 34.0 * (u * TAU * 2.2 + 0.6).sin().abs()
                     + 18.0 * (u * TAU * 5.0 + 1.2).cos()
             });
             root.spawn((
@@ -595,9 +602,9 @@ fn spawn_north_pole_scene(
                         "M -36 0 Q -26 8 0 9 Q 26 8 36 0 Q 22 -4 0 -5 Q -22 -4 -36 0 Z",
                         6,
                     ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.88, 0.96, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.88, 0.96, 1.0))),
+                    ),
                     Transform::from_xyz(fx, fy, -5.1).with_scale(Vec3::new(fw / 72.0, 0.9, 1.0)),
                     layer.clone(),
                 ));
@@ -620,9 +627,9 @@ fn spawn_north_pole_scene(
                         "M -34 1 Q -42 9 -48 16 Q -37 15 -30 9 Q -28 16 -22 18 Q -24 8 -26 1 Z",
                         6,
                     ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.30, 0.52, 0.74,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.30, 0.52, 0.74))),
+                    ),
                     Transform::from_xyz(0.0, 0.0, -0.02),
                     layer.clone(),
                 ));
@@ -632,9 +639,9 @@ fn spawn_north_pole_scene(
                         "M -28 0 Q -24 21 -2 23 Q 18 22 25 11 Q 27 5 26 0 Z",
                         8,
                     ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.34, 0.58, 0.80,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.58, 0.80))),
+                    ),
                     Transform::default(),
                     layer.clone(),
                 ));
@@ -644,35 +651,35 @@ fn spawn_north_pole_scene(
                         "M -14 0 Q -8 10 8 10 Q 20 8 23 0 Z",
                         6,
                     ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.78, 0.90, 0.96,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.78, 0.90, 0.96))),
+                    ),
                     Transform::from_xyz(0.0, 0.0, 0.02),
                     layer.clone(),
                 ));
                 // Graceful cream-gold spiral tusk
                 n.spawn((
                     Mesh2d(meshes.add(build_svg_polygon_mesh("M 0 -2 L 28 11 L 1 3 Z", 2))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.88, 0.56,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.88, 0.56))),
+                    ),
                     Transform::from_xyz(22.0, 11.0, 0.04),
                     layer.clone(),
                 ));
                 // Friendly dark eye with bright sparkle highlight & rosy cheek
                 n.spawn((
                     Mesh2d(meshes.add(Circle::new(2.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.08, 0.12, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.08, 0.12, 0.22))),
+                    ),
                     Transform::from_xyz(14.0, 12.0, 0.06),
                     layer.clone(),
                 ));
                 n.spawn((
                     Mesh2d(meshes.add(Circle::new(0.9))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.99, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                    ),
                     Transform::from_xyz(14.8, 12.8, 0.07),
                     layer.clone(),
                 ));
@@ -734,7 +741,8 @@ fn spawn_north_pole_scene(
             ];
             for (t_idx, (tx, ty, sc)) in tree_specs.into_iter().enumerate() {
                 root.spawn((
-                    Transform::from_xyz(tx, ty, -3.7 + t_idx as f32 * 0.05).with_scale(Vec3::splat(sc)),
+                    Transform::from_xyz(tx, ty, -3.7 + t_idx as f32 * 0.05)
+                        .with_scale(Vec3::splat(sc)),
                     Visibility::Visible,
                     layer.clone(),
                 ))
@@ -742,9 +750,10 @@ fn spawn_north_pole_scene(
                     // Warm pine trunk
                     tree.spawn((
                         Mesh2d(meshes.add(Rectangle::new(14.0, 28.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.36, 0.24, 0.16,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.36, 0.24, 0.16))),
+                        ),
                         Transform::from_xyz(0.0, 12.0, 0.0),
                         layer.clone(),
                     ));
@@ -753,18 +762,20 @@ fn spawn_north_pole_scene(
                         let s = 1.0 - tier as f32 * 0.20;
                         tree.spawn((
                             Mesh2d(pine_tier_mesh.clone()),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
-                                Color::srgb(0.12, 0.36, 0.34),
-                            ))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.12, 0.36, 0.34))),
+                            ),
                             Transform::from_xyz(0.0, y, 0.04 + tier as f32 * 0.02)
                                 .with_scale(Vec3::splat(s)),
                             layer.clone(),
                         ));
                         tree.spawn((
                             Mesh2d(pine_snow_cap_mesh.clone()),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
-                                Color::srgb(0.94, 0.98, 1.0),
-                            ))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.94, 0.98, 1.0))),
+                            ),
                             Transform::from_xyz(0.0, y, 0.06 + tier as f32 * 0.02)
                                 .with_scale(Vec3::splat(s)),
                             layer.clone(),
@@ -788,9 +799,9 @@ fn spawn_north_pole_scene(
                                 phase: (t_idx * 5 + b_i) as f32 * 1.1,
                             },
                             Mesh2d(meshes.add(Circle::new(3.6))),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-                                rgb[0], rgb[1], rgb[2], 0.0,
-                            )))),
+                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(
+                                Color::srgba(rgb[0], rgb[1], rgb[2], 0.0),
+                            ))),
                             Transform::from_xyz(bx, by, 0.14),
                             layer.clone(),
                         ));
@@ -841,9 +852,9 @@ fn spawn_north_pole_scene(
                     "M -19 0 Q -17 32 0 35 Q 17 32 19 0 Z",
                     10,
                 ))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.84, 0.36,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.84, 0.36))),
+                ),
                 Transform::from_xyz(igx + 42.0, igy, -3.15),
                 layer.clone(),
             ));
@@ -890,9 +901,9 @@ fn spawn_north_pole_scene(
                 // Chubby snow-white body
                 b.spawn((
                     Mesh2d(meshes.add(Ellipse::new(24.0, 26.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.96, 0.98, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.98, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, -4.0, 0.0),
                     layer.clone(),
                 ));
@@ -900,9 +911,10 @@ fn spawn_north_pole_scene(
                 for fx in [-11.0_f32, 11.0] {
                     b.spawn((
                         Mesh2d(meshes.add(Ellipse::new(9.0, 6.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.88, 0.93, 0.98,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.88, 0.93, 0.98))),
+                        ),
                         Transform::from_xyz(fx, -26.0, 0.02),
                         layer.clone(),
                     ));
@@ -911,52 +923,55 @@ fn spawn_north_pole_scene(
                 b.spawn((
                     BearWavingPaw,
                     Mesh2d(meshes.add(Ellipse::new(7.5, 13.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.94, 0.97, 1.0,
-                    )))),
-                    Transform::from_xyz(22.0, 4.0, 0.04).with_rotation(Quat::from_rotation_z(-0.55)),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.97, 1.0))),
+                    ),
+                    Transform::from_xyz(22.0, 4.0, 0.04)
+                        .with_rotation(Quat::from_rotation_z(-0.55)),
                     layer.clone(),
                 ));
                 // Cozy turquoise knitted scarf + dangling tail
                 b.spawn((
                     Mesh2d(meshes.add(Rectangle::new(34.0, 8.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.18, 0.78, 0.76,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.78, 0.76))),
+                    ),
                     Transform::from_xyz(0.0, 12.0, 0.08),
                     layer.clone(),
                 ));
                 b.spawn((
                     Mesh2d(meshes.add(Rectangle::new(8.0, 16.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.16, 0.72, 0.70,
-                    )))),
-                    Transform::from_xyz(-12.0, 3.0, 0.09).with_rotation(Quat::from_rotation_z(0.18)),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.72, 0.70))),
+                    ),
+                    Transform::from_xyz(-12.0, 3.0, 0.09)
+                        .with_rotation(Quat::from_rotation_z(0.18)),
                     layer.clone(),
                 ));
                 // Round polar bear head + cute round ears
                 b.spawn((
                     Mesh2d(meshes.add(Circle::new(18.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.99, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, 28.0, 0.06),
                     layer.clone(),
                 ));
                 for ex in [-13.0_f32, 13.0] {
                     b.spawn((
                         Mesh2d(meshes.add(Circle::new(6.2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.94, 0.97, 1.0,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.97, 1.0))),
+                        ),
                         Transform::from_xyz(ex, 42.0, 0.04),
                         layer.clone(),
                     ));
                     b.spawn((
                         Mesh2d(meshes.add(Circle::new(3.2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.94, 0.76, 0.80,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.94, 0.76, 0.80))),
+                        ),
                         Transform::from_xyz(ex, 42.0, 0.05),
                         layer.clone(),
                     ));
@@ -964,26 +979,27 @@ fn spawn_north_pole_scene(
                 // Snout, shiny dark nose & sweet rosy cheeks + eyes
                 b.spawn((
                     Mesh2d(meshes.add(Ellipse::new(8.5, 6.2))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.92, 0.95, 0.99,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.95, 0.99))),
+                    ),
                     Transform::from_xyz(0.0, 23.0, 0.08),
                     layer.clone(),
                 ));
                 b.spawn((
                     Mesh2d(meshes.add(Ellipse::new(4.2, 3.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.12, 0.14, 0.22,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.12, 0.14, 0.22))),
+                    ),
                     Transform::from_xyz(0.0, 25.0, 0.10),
                     layer.clone(),
                 ));
                 for ex in [-6.5_f32, 6.5] {
                     b.spawn((
                         Mesh2d(meshes.add(Circle::new(2.2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.10, 0.12, 0.20,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.10, 0.12, 0.20))),
+                        ),
                         Transform::from_xyz(ex, 31.0, 0.10),
                         layer.clone(),
                     ));
@@ -1020,9 +1036,9 @@ fn spawn_north_pole_scene(
             // Golden North Pole finial globe with subtle glint
             root.spawn((
                 Mesh2d(meshes.add(Circle::new(17.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.82, 0.26,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.82, 0.26))),
+                ),
                 Transform::from_xyz(px, py + 178.0, -3.2),
                 layer.clone(),
             ));
@@ -1032,9 +1048,9 @@ fn spawn_north_pole_scene(
                     "M -56 -12 L 38 -12 L 54 0 L 38 12 L -56 12 Z",
                     2,
                 ))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.96, 0.93, 0.84,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.93, 0.84))),
+                ),
                 Transform::from_xyz(px + 2.0, py + 132.0, -3.1)
                     .with_rotation(Quat::from_rotation_z(0.07)),
                 layer.clone(),
@@ -1042,17 +1058,17 @@ fn spawn_north_pole_scene(
             // Hanging brass pole lantern + radial warm halo
             root.spawn((
                 Mesh2d(meshes.add(Rectangle::new(28.0, 3.5))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.34, 0.26, 0.20,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.26, 0.20))),
+                ),
                 Transform::from_xyz(px - 20.0, py + 110.0, -3.2),
                 layer.clone(),
             ));
             root.spawn((
                 Mesh2d(meshes.add(Circle::new(6.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.88, 0.44,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.88, 0.44))),
+                ),
                 Transform::from_xyz(px - 32.0, py + 100.0, -3.1),
                 layer.clone(),
             ));
@@ -1082,18 +1098,19 @@ fn spawn_north_pole_scene(
                 // Dark slate-navy body & flippers
                 p.spawn((
                     Mesh2d(meshes.add(Ellipse::new(20.0, 28.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.13, 0.18, 0.28,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.13, 0.18, 0.28))),
+                    ),
                     Transform::default(),
                     layer.clone(),
                 ));
                 for &(fx, rot) in &[(-19.0_f32, 0.34_f32), (19.0, -0.34)] {
                     p.spawn((
                         Mesh2d(meshes.add(Ellipse::new(6.0, 14.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.14, 0.20, 0.30,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.14, 0.20, 0.30))),
+                        ),
                         Transform::from_xyz(fx, -2.0, -0.02)
                             .with_rotation(Quat::from_rotation_z(rot)),
                         layer.clone(),
@@ -1103,9 +1120,10 @@ fn spawn_north_pole_scene(
                 for fx in [-8.0_f32, 8.0] {
                     p.spawn((
                         Mesh2d(meshes.add(Ellipse::new(7.0, 4.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.98, 0.58, 0.16,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.98, 0.58, 0.16))),
+                        ),
                         Transform::from_xyz(fx, -27.0, 0.04),
                         layer.clone(),
                     ));
@@ -1113,18 +1131,18 @@ fn spawn_north_pole_scene(
                 // Snow-white belly
                 p.spawn((
                     Mesh2d(meshes.add(Ellipse::new(13.0, 20.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.97, 0.99, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.97, 0.99, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, -4.0, 0.06),
                     layer.clone(),
                 ));
                 // Cozy red knitted scarf
                 p.spawn((
                     Mesh2d(meshes.add(Rectangle::new(30.0, 7.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.92, 0.24, 0.26,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.24, 0.26))),
+                    ),
                     Transform::from_xyz(0.0, 11.0, 0.10),
                     layer.clone(),
                 ));
@@ -1132,26 +1150,27 @@ fn spawn_north_pole_scene(
                 for ex in [-6.0_f32, 6.0] {
                     p.spawn((
                         Mesh2d(meshes.add(Circle::new(2.2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.98, 0.99, 1.0,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                        ),
                         Transform::from_xyz(ex, 19.0, 0.10),
                         layer.clone(),
                     ));
                     p.spawn((
                         Mesh2d(meshes.add(Circle::new(1.2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.08, 0.10, 0.18,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.08, 0.10, 0.18))),
+                        ),
                         Transform::from_xyz(ex, 19.0, 0.12),
                         layer.clone(),
                     ));
                 }
                 p.spawn((
                     Mesh2d(meshes.add(build_svg_polygon_mesh("M -6 0 L 6 0 L 0 -9 Z", 2))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.62, 0.16,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.62, 0.16))),
+                    ),
                     Transform::from_xyz(0.0, 18.0, 0.12),
                     layer.clone(),
                 ));
@@ -1161,25 +1180,25 @@ fn spawn_north_pole_scene(
                         "M -15 0 Q -12 18 0 20 Q 12 18 15 0 Z",
                         8,
                     ))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.90, 0.22, 0.26,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.90, 0.22, 0.26))),
+                    ),
                     Transform::from_xyz(0.0, 24.0, 0.12),
                     layer.clone(),
                 ));
                 p.spawn((
                     Mesh2d(meshes.add(Rectangle::new(32.0, 6.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.99, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, 25.0, 0.14),
                     layer.clone(),
                 ));
                 p.spawn((
                     Mesh2d(meshes.add(Circle::new(5.5))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.98, 0.99, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                    ),
                     Transform::from_xyz(0.0, 45.0, 0.14),
                     layer.clone(),
                 ));
@@ -1190,9 +1209,9 @@ fn spawn_north_pole_scene(
             let oy = -256.0;
             root.spawn((
                 Mesh2d(meshes.add(Rectangle::new(14.0, 62.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.46, 0.34, 0.24,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.34, 0.24))),
+                ),
                 Transform::from_xyz(ox, oy + 30.0, -3.3),
                 layer.clone(),
             ));
@@ -1205,9 +1224,9 @@ fn spawn_north_pole_scene(
                 // Snowy speckled body
                 owl.spawn((
                     Mesh2d(meshes.add(Ellipse::new(15.0, 20.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.96, 0.98, 1.0,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.98, 1.0))),
+                    ),
                     Transform::default(),
                     layer.clone(),
                 ));
@@ -1221,35 +1240,38 @@ fn spawn_north_pole_scene(
                 .with_children(|head| {
                     head.spawn((
                         Mesh2d(meshes.add(Circle::new(13.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.98, 0.99, 1.0,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.99, 1.0))),
+                        ),
                         Transform::default(),
                         layer.clone(),
                     ));
                     for ex in [-4.8_f32, 4.8] {
                         head.spawn((
                             Mesh2d(meshes.add(Circle::new(3.2))),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                                1.0, 0.82, 0.22,
-                            )))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(1.0, 0.82, 0.22))),
+                            ),
                             Transform::from_xyz(ex, 2.0, 0.02),
                             layer.clone(),
                         ));
                         head.spawn((
                             Mesh2d(meshes.add(Circle::new(1.5))),
-                            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                                0.08, 0.10, 0.18,
-                            )))),
+                            MeshMaterial2d(
+                                color_mats
+                                    .add(ColorMaterial::from_color(Color::srgb(0.08, 0.10, 0.18))),
+                            ),
                             Transform::from_xyz(ex, 2.0, 0.04),
                             layer.clone(),
                         ));
                     }
                     head.spawn((
                         Mesh2d(meshes.add(build_svg_polygon_mesh("M -3 0 L 3 0 L 0 -5 Z", 2))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.96, 0.64, 0.18,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.96, 0.64, 0.18))),
+                        ),
                         Transform::from_xyz(0.0, -1.5, 0.04),
                         layer.clone(),
                     ));
@@ -1332,15 +1354,19 @@ fn animate_north_pole_sky_and_celestials(
     }
 
     // Aurora Borealis dances vividly at twilight & night, and blooms magically on victory!
-    let aurora_vis =
-        (((night_factor - 0.14) / 0.45).clamp(0.0, 1.0) + state.celebration_aura * 0.72).clamp(0.0, 1.0);
+    let aurora_vis = (((night_factor - 0.14) / 0.45).clamp(0.0, 1.0)
+        + state.celebration_aura * 0.72)
+        .clamp(0.0, 1.0);
     if let Ok(mat_h) = aurora_q.single()
         && let Some(mut mat) = aurora_mats.get_mut(&mat_h.0)
     {
         mat.data.params = Vec4::new(elapsed, aurora_vis, state.celebration_aura, daylight);
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -1385,7 +1411,10 @@ fn animate_north_pole_sky_and_celestials(
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -1411,7 +1440,11 @@ fn animate_north_pole_shaders_and_lights(
     snow_q: Query<(&PolarSnowSurface, &MeshMaterial2d<NorthPoleSnowMaterial>)>,
     door_q: Query<
         &MeshMaterial2d<ColorMaterial>,
-        (With<IglooDoorwayGlow>, Without<PolarLanternHalo>, Without<TreeFairyBulb>),
+        (
+            With<IglooDoorwayGlow>,
+            Without<PolarLanternHalo>,
+            Without<TreeFairyBulb>,
+        ),
     >,
     halo_q: Query<
         (&PolarLanternHalo, &MeshMaterial2d<ColorMaterial>),
@@ -1436,8 +1469,9 @@ fn animate_north_pole_shaders_and_lights(
     } else {
         d.moon.azimuth_x
     };
-    let aurora_level =
-        (((night_factor - 0.14) / 0.45).clamp(0.0, 1.0) + state.celebration_aura * 0.55).clamp(0.0, 1.0);
+    let aurora_level = (((night_factor - 0.14) / 0.45).clamp(0.0, 1.0)
+        + state.celebration_aura * 0.55)
+        .clamp(0.0, 1.0);
     let lantern_level = ((night_factor - 0.12) / 0.42).clamp(0.0, 1.0);
 
     // 1. Update Iceberg & Snow-Block Igloo shaders.
@@ -1527,7 +1561,11 @@ fn animate_north_pole_shaders_and_lights(
             mat.data.params = Vec4::new(elapsed, daylight, active_az, state.celebration_aura);
             mat.data.style = Vec4::new(
                 aurora_level,
-                if surf.has_lantern_pools { lantern_level } else { 0.0 },
+                if surf.has_lantern_pools {
+                    lantern_level
+                } else {
+                    0.0
+                },
                 surf.drift_scale,
                 0.0,
             );
@@ -1647,7 +1685,11 @@ fn animate_north_pole_creatures_and_life(
         ),
     >,
     mut puff_q: Query<
-        (&IglooChimneyPuff, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &IglooChimneyPuff,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<PolarBearCub>,
             Without<BearWavingPaw>,

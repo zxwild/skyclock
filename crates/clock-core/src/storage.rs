@@ -20,8 +20,8 @@ impl StoragePaths {
     /// - macOS: `~/Library/Application Support/org.clockgame.ClockGame`
     /// - Windows: `%APPDATA%\clockgame\ClockGame\data` & `\config`
     pub fn from_system_defaults() -> CoreResult<Self> {
-        let proj =
-            ProjectDirs::from("org", "clockgame", "ClockGame").ok_or(CoreError::DataDirUnavailable)?;
+        let proj = ProjectDirs::from("org", "clockgame", "ClockGame")
+            .ok_or(CoreError::DataDirUnavailable)?;
         Ok(Self {
             data_dir: proj.data_local_dir().to_path_buf(),
             config_dir: proj.config_dir().to_path_buf(),

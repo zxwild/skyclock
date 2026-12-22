@@ -159,9 +159,7 @@ fn load_localization(default_lang: &str) -> LocalizationManager {
     .expect("embedded locales must parse")
 }
 
-fn load_profile_manager(
-    default_lang: &str,
-) -> (Option<ProfileManager<JsonFileStorage>>, usize) {
+fn load_profile_manager(default_lang: &str) -> (Option<ProfileManager<JsonFileStorage>>, usize) {
     match JsonFileStorage::system_default()
         .and_then(|storage| ProfileManager::load_or_init(storage, default_lang))
     {

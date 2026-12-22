@@ -41,7 +41,10 @@ fn fast_config() -> GameConfig {
 fn aquarium_procedural_meshes_and_wgsl_shaders_are_valid() {
     for (name, mesh) in [
         ("kelp_ribbon", build_kelp_ribbon_mesh(24.0, 220.0, 18.0, 12)),
-        ("coral_branch", build_coral_branch_mesh(44.0, 140.0, 0.36, 12)),
+        (
+            "coral_branch",
+            build_coral_branch_mesh(44.0, 140.0, 0.36, 12),
+        ),
     ] {
         let vcount = mesh.count_vertices();
         assert!(vcount >= 12, "{name} must have smooth vertices");
@@ -62,8 +65,8 @@ fn aquarium_procedural_meshes_and_wgsl_shaders_are_valid() {
         .to_continuous()
         .diurnal_state(&diurnal_cfg);
 
-    let u_noon = AQUARIUM_SKY_PALETTE
-        .evaluate_uniform(&noon, 1.0, 0.0, 2400.0, 1080.0, 340.0, 290.0, 28.0);
+    let u_noon =
+        AQUARIUM_SKY_PALETTE.evaluate_uniform(&noon, 1.0, 0.0, 2400.0, 1080.0, 340.0, 290.0, 28.0);
     let u_night = AQUARIUM_SKY_PALETTE
         .evaluate_uniform(&midnight, 1.0, 0.5, 2400.0, 1080.0, 340.0, 290.0, 28.0);
     assert!(u_noon.zenith_color.blue > u_night.zenith_color.blue * 3.0);
@@ -95,7 +98,10 @@ fn aquarium_procedural_meshes_and_wgsl_shaders_are_valid() {
             .map(|l| l.split("//").next().unwrap_or(""))
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(!code.contains("pow("), "{name} should stay Metal-safe without pow()");
+        assert!(
+            !code.contains("pow("),
+            "{name} should stay Metal-safe without pow()"
+        );
     }
 }
 
@@ -113,7 +119,9 @@ fn aquarium_scene_spawns_pearl_porthole_clock_shaders_and_celebration_bubbles() 
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -169,10 +177,23 @@ fn aquarium_scene_spawns_pearl_porthole_clock_shaders_and_celebration_bubbles() 
     );
 
     // Verify layered WGSL shader materials were allocated by AquariumScenePlugin.
-    assert!(!app.world().resource::<Assets<AquariumWaterMaterial>>().is_empty());
+    assert!(
+        !app.world()
+            .resource::<Assets<AquariumWaterMaterial>>()
+            .is_empty()
+    );
     assert!(app.world().resource::<Assets<AquariumSandMaterial>>().len() >= 2);
-    assert!(app.world().resource::<Assets<AquariumCoralMaterial>>().len() >= 8);
-    assert!(!app.world().resource::<Assets<DesertMoonMaterial>>().is_empty());
+    assert!(
+        app.world()
+            .resource::<Assets<AquariumCoralMaterial>>()
+            .len()
+            >= 8
+    );
+    assert!(
+        !app.world()
+            .resource::<Assets<DesertMoonMaterial>>()
+            .is_empty()
+    );
 
     let scene_roots = app
         .world_mut()

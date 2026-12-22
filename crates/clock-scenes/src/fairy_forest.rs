@@ -335,9 +335,9 @@ fn spawn_fairy_forest_scene(
             root.spawn((
                 ForestSunDisc,
                 Mesh2d(meshes.add(Circle::new(39.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.97, 0.80,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.80))),
+                ),
                 Transform::from_xyz(0.0, 240.0, -46.0),
                 layer.clone(),
             ));
@@ -392,9 +392,9 @@ fn spawn_fairy_forest_scene(
             root.spawn((
                 ForestDistantRidge { depth_layer: 0 },
                 Mesh2d(far_forest),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.18, 0.36, 0.34,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.36, 0.34))),
+                ),
                 Transform::from_xyz(0.0, 0.0, -39.0),
                 layer.clone(),
             ));
@@ -408,9 +408,9 @@ fn spawn_fairy_forest_scene(
             root.spawn((
                 ForestDistantRidge { depth_layer: 1 },
                 Mesh2d(mid_grove),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.12, 0.28, 0.24,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.12, 0.28, 0.24))),
+                ),
                 Transform::from_xyz(0.0, 0.0, -35.0),
                 layer.clone(),
             ));
@@ -466,9 +466,10 @@ fn spawn_fairy_forest_scene(
                             "M -8 -10 L -8 2 Q 0 13 8 2 L 8 -10 Z",
                             6,
                         ))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.20, 0.14, 0.08,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.20, 0.14, 0.08))),
+                        ),
                         Transform::from_xyz(lx, ly, tz + 0.8),
                         layer.clone(),
                     ));
@@ -507,8 +508,11 @@ fn spawn_fairy_forest_scene(
                         },
                         Mesh2d(canopy_puff_mesh.clone()),
                         MeshMaterial2d(color_mats.add(ColorMaterial::from_color(base_col))),
-                        Transform::from_xyz(cx, cy, cz)
-                            .with_scale(Vec3::new(sc * scale_x, sc, 1.0)),
+                        Transform::from_xyz(cx, cy, cz).with_scale(Vec3::new(
+                            sc * scale_x,
+                            sc,
+                            1.0,
+                        )),
                         layer.clone(),
                     ));
                 }
@@ -516,9 +520,7 @@ fn spawn_fairy_forest_scene(
 
             // 6. Back Rolling Mossy Glade Hill (WGSL mossy floor shader).
             let back_glade_mesh = meshes.add(build_horizon_ribbon_mesh(SKY_W, -430.0, 96, |u| {
-                -206.0
-                    + 26.0 * (u * TAU * 1.4 + 0.5).sin()
-                    + 12.0 * (u * TAU * 3.1 + 1.2).cos()
+                -206.0 + 26.0 * (u * TAU * 1.4 + 0.5).sin() + 12.0 * (u * TAU * 3.1 + 1.2).cos()
             }));
             root.spawn((
                 ForestGladeLayer {
@@ -553,9 +555,7 @@ fn spawn_fairy_forest_scene(
 
             // 8. Midground Rolling Mossy Glade & Sparkling Fairy Woodland Spring.
             let mid_glade_mesh = meshes.add(build_horizon_ribbon_mesh(SKY_W, -440.0, 96, |u| {
-                -250.0
-                    + 22.0 * (u * TAU * 1.8 + 2.1).sin()
-                    + 9.0 * (u * TAU * 4.0 + 0.3).cos()
+                -250.0 + 22.0 * (u * TAU * 1.8 + 2.1).sin() + 9.0 * (u * TAU * 4.0 + 0.3).cos()
             }));
             root.spawn((
                 ForestGladeLayer {
@@ -873,9 +873,9 @@ fn spawn_fairy_forest_scene(
                         tint_kind: 2,
                     },
                     Mesh2d(grass_blade_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.16, 0.50, 0.26,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.50, 0.26))),
+                    ),
                     Transform::from_xyz(gx, gy, -6.2)
                         .with_rotation(Quat::from_rotation_z(base_angle))
                         .with_scale(Vec3::splat(sc)),
@@ -919,7 +919,11 @@ fn animate_forest_sky_celestials_and_beams(
         ),
     >,
     mut corona_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<ForestSunCorona>,
             Without<ForestSunDisc>,
@@ -929,7 +933,11 @@ fn animate_forest_sky_celestials_and_beams(
         ),
     >,
     mut halo_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<ForestSunHalo>,
             Without<ForestSunDisc>,
@@ -1095,7 +1103,11 @@ fn animate_forest_trees_mist_and_glade(
     ridge_q: Query<(&ForestDistantRidge, &MeshMaterial2d<ColorMaterial>)>,
     bark_q: Query<(&ForestOakBark, &MeshMaterial2d<ForestBarkMaterial>)>,
     mut canopy_q: Query<
-        (&ForestCanopyLayer, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &ForestCanopyLayer,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<ForestDistantRidge>,
             Without<ForestHollowLanternGlow>,
@@ -1103,7 +1115,11 @@ fn animate_forest_trees_mist_and_glade(
         ),
     >,
     mut lan_glow_q: Query<
-        (&ForestHollowLanternGlow, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &ForestHollowLanternGlow,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<ForestCanopyLayer>,
             Without<ForestDistantRidge>,
@@ -1208,7 +1224,11 @@ fn animate_forest_trees_mist_and_glade(
                 params: Vec4::new(active_body.azimuth_x, d.daylight_factor, t, oak.side_sign),
                 details: Vec4::new(
                     oak.moss_density,
-                    if oak.has_lantern { lantern_strength } else { 0.0 },
+                    if oak.has_lantern {
+                        lantern_strength
+                    } else {
+                        0.0
+                    },
                     oak.lantern_v,
                     state.glow_dim,
                 ),
@@ -1260,11 +1280,7 @@ fn animate_forest_trees_mist_and_glade(
         let flicker = 0.88 + 0.12 * (t * 6.4 + core.phase).sin();
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             let lit = (lantern_strength * flicker).clamp(0.0, 1.0);
-            mat.color = Color::srgb(
-                0.18 + 0.82 * lit,
-                0.13 + 0.77 * lit,
-                0.08 + 0.48 * lit,
-            );
+            mat.color = Color::srgb(0.18 + 0.82 * lit, 0.13 + 0.77 * lit, 0.08 + 0.48 * lit);
         }
     }
 
@@ -1380,16 +1396,28 @@ fn animate_forest_mushrooms_water_and_foliage(
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     cap_q: Query<(&ForestMushroomCap, &MeshMaterial2d<ForestMushroomMaterial>)>,
     mut aura_q: Query<
-        (&ForestBiolumAura, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &ForestBiolumAura,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (Without<ForestSwayingFoliage>, Without<ForestMushroomStem>),
     >,
     stem_q: Query<
         &MeshMaterial2d<ColorMaterial>,
-        (With<ForestMushroomStem>, Without<ForestBiolumAura>, Without<ForestSwayingFoliage>),
+        (
+            With<ForestMushroomStem>,
+            Without<ForestBiolumAura>,
+            Without<ForestSwayingFoliage>,
+        ),
     >,
     water_q: Query<&MeshMaterial2d<DesertWaterMaterial>, With<ForestSpringWater>>,
     mut foliage_q: Query<
-        (&ForestSwayingFoliage, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &ForestSwayingFoliage,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (Without<ForestBiolumAura>, Without<ForestMushroomStem>),
     >,
 ) {
@@ -1417,11 +1445,14 @@ fn animate_forest_mushrooms_water_and_foliage(
     for (cap, mat_h) in &cap_q {
         if let Some(mut mat) = mushroom_mats.get_mut(&mat_h.0) {
             mat.data = ForestMushroomUniform {
-                day_cap_color: Color::srgb(cap.day_rgb[0], cap.day_rgb[1], cap.day_rgb[2]).to_linear(),
-                spot_color: Color::srgb(cap.spot_rgb[0], cap.spot_rgb[1], cap.spot_rgb[2]).to_linear(),
+                day_cap_color: Color::srgb(cap.day_rgb[0], cap.day_rgb[1], cap.day_rgb[2])
+                    .to_linear(),
+                spot_color: Color::srgb(cap.spot_rgb[0], cap.spot_rgb[1], cap.spot_rgb[2])
+                    .to_linear(),
                 biolum_color: Color::srgb(cap.biolum_rgb[0], cap.biolum_rgb[1], cap.biolum_rgb[2])
                     .to_linear(),
-                gill_color: Color::srgb(cap.gill_rgb[0], cap.gill_rgb[1], cap.gill_rgb[2]).to_linear(),
+                gill_color: Color::srgb(cap.gill_rgb[0], cap.gill_rgb[1], cap.gill_rgb[2])
+                    .to_linear(),
                 params: Vec4::new(d.daylight_factor, biolum_base, t, cap.phase),
                 style: Vec4::new(
                     active_body.azimuth_x,
@@ -1454,7 +1485,8 @@ fn animate_forest_mushrooms_water_and_foliage(
         .clamp(0.0, 1.35);
     for (aura, mut tr, mat_h) in &mut aura_q {
         let pulse = 0.80 + 0.20 * (t * 1.9 + aura.phase).sin();
-        tr.scale = Vec3::splat(aura.base_scale * (0.94 + 0.16 * pulse + state.celebration_aura * 0.25));
+        tr.scale =
+            Vec3::splat(aura.base_scale * (0.94 + 0.16 * pulse + state.celebration_aura * 0.25));
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             let alpha = (0.52 * glow_power * pulse).clamp(0.0, 0.82);
             mat.color = Color::srgba(aura.rgb[0], aura.rgb[1], aura.rgb[2], alpha);
@@ -1615,7 +1647,11 @@ fn emit_forest_particles_and_feedback(
             });
         } else {
             // Bioluminescent rising mushroom spores & meandering golden-emerald fireflies at night!
-            let side = if (t * 0.9).sin() >= 0.0 { 245.0 } else { -245.0 };
+            let side = if (t * 0.9).sin() >= 0.0 {
+                245.0
+            } else {
+                -245.0
+            };
             bursts.write(ParticleBurstMessage {
                 origin: Vec2::new(side, -245.0),
                 spread: Vec2::new(105.0, 45.0),
@@ -1887,7 +1923,11 @@ fn build_sunbeam_shaft_mesh(width: f32, height: f32) -> Mesh {
     let hh = height * 0.5;
 
     // 3 columns (left transparent, center luminous, right transparent) x 3 rows (top fade, mid, bottom fade).
-    let rows: [(f32, f32, f32); 3] = [(hh, hw_top, 0.0), (hh * 0.15, width * 0.50, 1.0), (-hh, hw_bot, 0.0)];
+    let rows: [(f32, f32, f32); 3] = [
+        (hh, hw_top, 0.0),
+        (hh * 0.15, width * 0.50, 1.0),
+        (-hh, hw_bot, 0.0),
+    ];
     let mut positions = Vec::with_capacity(9);
     let mut normals = Vec::with_capacity(9);
     let mut colors = Vec::with_capacity(9);

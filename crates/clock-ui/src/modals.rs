@@ -229,8 +229,8 @@ fn scroll_modal_by(
     delta_y: f32,
 ) {
     if let Ok((mut pos, computed)) = scroll_q.single_mut() {
-        let max_y = ((computed.content_size.y - computed.size.y) * computed.inverse_scale_factor)
-            .max(0.0);
+        let max_y =
+            ((computed.content_size.y - computed.size.y) * computed.inverse_scale_factor).max(0.0);
         pos.0.y = (pos.0.y + delta_y).clamp(0.0, max_y);
     }
 }
@@ -355,10 +355,9 @@ fn process_ui_profile_actions(
                         )
                         .map(|_| ())
                     } else {
-                        let created = pm
-                            .0
-                            .create_profile(&screen.editor.name, &screen.editor.avatar_id)
-                            .map(|p| p.id);
+                        let created =
+                            pm.0.create_profile(&screen.editor.name, &screen.editor.avatar_id)
+                                .map(|p| p.id);
                         match created {
                             Ok(new_id) => {
                                 if screen.editor.preferred_language.is_some() {
@@ -462,11 +461,10 @@ fn sync_active_profile_into_runtime(
     i18n: &mut LocalizationResource,
     windows: &mut Query<&mut Window, With<PrimaryWindow>>,
 ) {
-    let stage_idx = pm
-        .0
-        .active_profile()
-        .map(|p| p.difficulty.current_stage)
-        .unwrap_or(0);
+    let stage_idx =
+        pm.0.active_profile()
+            .map(|p| p.difficulty.current_stage)
+            .unwrap_or(0);
     *difficulty = ActiveDifficulty::from_config(&config.0, stage_idx);
 
     let eff_lang = pm.0.effective_language();
@@ -571,7 +569,11 @@ fn spawn_modal_header(
             ..default()
         })
         .with_children(|hdr| {
-            hdr.spawn((Text::new(title), ui_font(28.0), TextColor(palette::INK_DARK)));
+            hdr.spawn((
+                Text::new(title),
+                ui_font(28.0),
+                TextColor(palette::INK_DARK),
+            ));
 
             hdr.spawn(Node {
                 flex_direction: FlexDirection::Row,

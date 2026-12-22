@@ -307,9 +307,8 @@ fn advance_game_loop(
                                     if let Some(active_prof) = prof_mgr.0.active_profile() {
                                         let next_idx = active_prof.difficulty.current_stage;
                                         if next_idx != difficulty.stage_index {
-                                            *difficulty = ActiveDifficulty::from_config(
-                                                &config.0, next_idx,
-                                            );
+                                            *difficulty =
+                                                ActiveDifficulty::from_config(&config.0, next_idx);
                                         }
                                     }
                                     Some(tr)

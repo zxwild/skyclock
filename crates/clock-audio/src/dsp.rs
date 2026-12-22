@@ -151,7 +151,13 @@ impl Default for StateVariableFilter {
 impl StateVariableFilter {
     /// Processes one sample and returns `(lowpass, bandpass, highpass)`.
     #[inline]
-    pub fn process(&mut self, input: f32, cutoff_hz: f32, resonance: f32, sample_rate: f32) -> (f32, f32, f32) {
+    pub fn process(
+        &mut self,
+        input: f32,
+        cutoff_hz: f32,
+        resonance: f32,
+        sample_rate: f32,
+    ) -> (f32, f32, f32) {
         let clamped_hz = cutoff_hz.clamp(30.0, sample_rate * 0.42);
         let f = (2.0 * (PI * clamped_hz / sample_rate).sin()).clamp(0.001, 0.95);
         let q = (1.0 - resonance.clamp(0.0, 0.92)).clamp(0.08, 1.0);
@@ -258,8 +264,14 @@ impl StereoEffects {
                 CombFilter::new(s(1300), fb, damp),
                 CombFilter::new(s(1379), fb, damp),
             ],
-            allpass_l: [AllPassFilter::new(s(556), 0.5), AllPassFilter::new(s(441), 0.5)],
-            allpass_r: [AllPassFilter::new(s(579), 0.5), AllPassFilter::new(s(464), 0.5)],
+            allpass_l: [
+                AllPassFilter::new(s(556), 0.5),
+                AllPassFilter::new(s(441), 0.5),
+            ],
+            allpass_r: [
+                AllPassFilter::new(s(579), 0.5),
+                AllPassFilter::new(s(464), 0.5),
+            ],
             delay_l: vec![0.0; s(14_700)], // ~333 ms
             delay_r: vec![0.0; s(18_400)], // ~417 ms stereo ping-pong
             delay_idx: 0,

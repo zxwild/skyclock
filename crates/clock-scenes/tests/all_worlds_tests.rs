@@ -75,7 +75,9 @@ fn build_all_worlds_app(initial_scene: &str) -> App {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -146,7 +148,10 @@ fn all_eleven_added_worlds_have_valid_diurnal_palettes_and_distinct_themes() {
             "{name} day sky should be brighter than night sky"
         );
         assert!(u_day.sun_params.w > 0.9, "{name} noon daylight_factor");
-        assert!(u_night.sun_params.w < 0.1, "{name} midnight daylight_factor");
+        assert!(
+            u_night.sun_params.w < 0.1,
+            "{name} midnight daylight_factor"
+        );
     }
 
     let bezels = [
@@ -183,17 +188,61 @@ fn all_thirteen_worlds_spawn_theme_hands_and_celebrate_cleanly() {
     }
 
     let expected_worlds = [
-        (MAYA_JUNGLE_SCENE_ID, maya_jungle_clock_theme().bezel_color, ClockHandStyle::Classic),
-        (AQUARIUM_SCENE_ID, aquarium_clock_theme().bezel_color, ClockHandStyle::Nautical),
-        (BEACH_SCENE_ID, beach_clock_theme().bezel_color, ClockHandStyle::Classic),
-        (MOUNTAINS_SCENE_ID, mountains_clock_theme().bezel_color, ClockHandStyle::Classic),
-        (NORTH_POLE_SCENE_ID, north_pole_clock_theme().bezel_color, ClockHandStyle::FrostCrystal),
-        (RAILWAY_SCENE_ID, railway_clock_theme().bezel_color, ClockHandStyle::Railway),
-        (SKY_HARBOR_SCENE_ID, sky_harbor_clock_theme().bezel_color, ClockHandStyle::Aviation),
-        (JAPANESE_GARDEN_SCENE_ID, japanese_garden_clock_theme().bezel_color, ClockHandStyle::Brushstroke),
-        (FAIRY_FOREST_SCENE_ID, fairy_forest_clock_theme().bezel_color, ClockHandStyle::OakLeaf),
-        (COZY_FARM_SCENE_ID, cozy_farm_clock_theme().bezel_color, ClockHandStyle::WoodFarm),
-        (SPACEPORT_SCENE_ID, spaceport_clock_theme().bezel_color, ClockHandStyle::Spaceport),
+        (
+            MAYA_JUNGLE_SCENE_ID,
+            maya_jungle_clock_theme().bezel_color,
+            ClockHandStyle::Classic,
+        ),
+        (
+            AQUARIUM_SCENE_ID,
+            aquarium_clock_theme().bezel_color,
+            ClockHandStyle::Nautical,
+        ),
+        (
+            BEACH_SCENE_ID,
+            beach_clock_theme().bezel_color,
+            ClockHandStyle::Classic,
+        ),
+        (
+            MOUNTAINS_SCENE_ID,
+            mountains_clock_theme().bezel_color,
+            ClockHandStyle::Classic,
+        ),
+        (
+            NORTH_POLE_SCENE_ID,
+            north_pole_clock_theme().bezel_color,
+            ClockHandStyle::FrostCrystal,
+        ),
+        (
+            RAILWAY_SCENE_ID,
+            railway_clock_theme().bezel_color,
+            ClockHandStyle::Railway,
+        ),
+        (
+            SKY_HARBOR_SCENE_ID,
+            sky_harbor_clock_theme().bezel_color,
+            ClockHandStyle::Aviation,
+        ),
+        (
+            JAPANESE_GARDEN_SCENE_ID,
+            japanese_garden_clock_theme().bezel_color,
+            ClockHandStyle::Brushstroke,
+        ),
+        (
+            FAIRY_FOREST_SCENE_ID,
+            fairy_forest_clock_theme().bezel_color,
+            ClockHandStyle::OakLeaf,
+        ),
+        (
+            COZY_FARM_SCENE_ID,
+            cozy_farm_clock_theme().bezel_color,
+            ClockHandStyle::WoodFarm,
+        ),
+        (
+            SPACEPORT_SCENE_ID,
+            spaceport_clock_theme().bezel_color,
+            ClockHandStyle::Spaceport,
+        ),
     ];
 
     let cfg = fast_config();
@@ -309,11 +358,22 @@ fn every_new_question_closes_curtain_and_picks_a_random_different_world() {
         }
     }
 
-    assert!(saw_curtain_closing, "curtain must lower before next question");
-    assert!(saw_curtain_opening, "curtain must rise after swapping world");
+    assert!(
+        saw_curtain_closing,
+        "curtain must lower before next question"
+    );
+    assert!(
+        saw_curtain_opening,
+        "curtain must rise after swapping world"
+    );
     assert_eq!(app.world().resource::<GameLoopState>().round_number, 2);
 
-    let next_world = app.world().resource::<ActiveScene>().current.as_str().to_string();
+    let next_world = app
+        .world()
+        .resource::<ActiveScene>()
+        .current
+        .as_str()
+        .to_string();
     assert_ne!(
         next_world, DESERT_SCENE_ID,
         "random world selector should switch away from the previous world"

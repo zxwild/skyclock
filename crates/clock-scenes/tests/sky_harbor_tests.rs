@@ -3,9 +3,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{PrimaryWindow, WindowResolution};
-use clock_core::{
-    GameConfig, GameLoopPhase, LocalizationManager, PlayerAnswer, SceneId,
-};
+use clock_core::{GameConfig, GameLoopPhase, LocalizationManager, PlayerAnswer, SceneId};
 use clock_engine::ClockEnginePlugin;
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
@@ -20,9 +18,7 @@ use clock_scenes::sky_harbor::{
     build_balloon_envelope_mesh, build_floating_island_mesh, build_radial_glow_mesh,
     build_rainbow_arc_mesh, sky_harbor_clock_theme,
 };
-use clock_scenes::sky_harbor_shaders::{
-    SkyBalloonMaterial, SkyCloudMaterial, SkyIslandMaterial,
-};
+use clock_scenes::sky_harbor_shaders::{SkyBalloonMaterial, SkyCloudMaterial, SkyIslandMaterial};
 use clock_scenes::sky_shader::DiurnalSkyMaterial;
 
 fn fast_config() -> GameConfig {
@@ -41,14 +37,23 @@ fn fast_config() -> GameConfig {
 #[test]
 fn sky_harbor_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
     for (name, mesh) in [
-        ("balloon_envelope", build_balloon_envelope_mesh(92.0, 118.0, 18, 16)),
+        (
+            "balloon_envelope",
+            build_balloon_envelope_mesh(92.0, 118.0, 18, 16),
+        ),
         ("airship_hull", build_airship_hull_mesh(190.0, 62.0, 22, 12)),
-        ("floating_island", build_floating_island_mesh(246.0, 162.0, 14, 10, 1.3)),
+        (
+            "floating_island",
+            build_floating_island_mesh(246.0, 162.0, 14, 10, 1.3),
+        ),
         ("radial_glow", build_radial_glow_mesh(96.0, 32)),
         ("rainbow_arc", build_rainbow_arc_mesh(390.0, 404.0, 48)),
     ] {
         let vcount = mesh.count_vertices();
-        assert!(vcount >= 12, "{name} must have valid vertices, got {vcount}");
+        assert!(
+            vcount >= 12,
+            "{name} must have valid vertices, got {vcount}"
+        );
         let indices = mesh.indices().expect("mesh must be indexed");
         assert!(indices.len() >= 18 && indices.len().is_multiple_of(3));
         for idx in indices.iter() {
@@ -57,14 +62,26 @@ fn sky_harbor_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
     }
 
     let shaders = [
-        ("sky_harbor_balloon.wgsl", include_str!("../src/sky_harbor_balloon.wgsl")),
-        ("sky_harbor_cloud.wgsl", include_str!("../src/sky_harbor_cloud.wgsl")),
-        ("sky_harbor_island.wgsl", include_str!("../src/sky_harbor_island.wgsl")),
+        (
+            "sky_harbor_balloon.wgsl",
+            include_str!("../src/sky_harbor_balloon.wgsl"),
+        ),
+        (
+            "sky_harbor_cloud.wgsl",
+            include_str!("../src/sky_harbor_cloud.wgsl"),
+        ),
+        (
+            "sky_harbor_island.wgsl",
+            include_str!("../src/sky_harbor_island.wgsl"),
+        ),
     ];
 
     for (name, src) in shaders {
         assert!(src.contains("@fragment"), "{name} missing @fragment");
-        assert!(src.contains("@group(2) @binding(0)"), "{name} missing uniform binding");
+        assert!(
+            src.contains("@group(2) @binding(0)"),
+            "{name} missing uniform binding"
+        );
         assert!(
             src.contains("@location(2) uv: vec2<f32>"),
             "{name} must declare explicit Bevy 0.20 VertexOutput uv"
@@ -118,7 +135,9 @@ fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti(
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -175,15 +194,17 @@ fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti(
         "Expected floating island cliffs + timber pier materials"
     );
     assert!(
-        !app.world().resource::<Assets<DesertMoonMaterial>>().is_empty(),
+        !app.world()
+            .resource::<Assets<DesertMoonMaterial>>()
+            .is_empty(),
         "Expected child-friendly crescent moon material"
     );
 
     let root_names: Vec<String> = {
-        let mut q = app
-            .world_mut()
-            .query_filtered::<&Name, With<SceneRoot>>();
-        q.iter(app.world()).map(|n| n.as_str().to_string()).collect()
+        let mut q = app.world_mut().query_filtered::<&Name, With<SceneRoot>>();
+        q.iter(app.world())
+            .map(|n| n.as_str().to_string())
+            .collect()
     };
     assert!(root_names.contains(&"SkyHarborSceneRoot".to_string()));
 

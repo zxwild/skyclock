@@ -179,9 +179,7 @@ fn spawn_mountains_scene(
         SceneRoot,
         MountainSunDisc,
         Mesh2d(meshes.add(Circle::new(40.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.97, 0.74,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.74)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -191,9 +189,7 @@ fn spawn_mountains_scene(
         SceneRoot,
         MountainMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.98, 0.92,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.98, 0.92)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
@@ -218,9 +214,9 @@ fn spawn_mountains_scene(
                 is_snow_cap: false,
             },
             Mesh2d(meshes.add(build_svg_polygon_mesh(&left_rock, 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.42, 0.48, 0.60,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.42, 0.48, 0.60))),
+            ),
             Transform::from_xyz(cx, by, z),
             layer.clone(),
         ));
@@ -231,9 +227,9 @@ fn spawn_mountains_scene(
                 is_snow_cap: false,
             },
             Mesh2d(meshes.add(build_svg_polygon_mesh(&right_rock, 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.30, 0.36, 0.48,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.30, 0.36, 0.48))),
+            ),
             Transform::from_xyz(cx, by, z),
             layer.clone(),
         ));
@@ -260,9 +256,7 @@ fn spawn_mountains_scene(
                 is_snow_cap: true,
             },
             Mesh2d(meshes.add(build_svg_polygon_mesh(&left_snow, 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.96, 0.98, 1.0,
-            )))),
+            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.98, 1.0)))),
             Transform::from_xyz(cx, by, z + 0.1),
             layer.clone(),
         ));
@@ -273,9 +267,9 @@ fn spawn_mountains_scene(
                 is_snow_cap: true,
             },
             Mesh2d(meshes.add(build_svg_polygon_mesh(&right_snow, 2))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.82, 0.88, 0.96,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.82, 0.88, 0.96))),
+            ),
             Transform::from_xyz(cx, by, z + 0.1),
             layer.clone(),
         ));
@@ -289,9 +283,7 @@ fn spawn_mountains_scene(
         SceneRoot,
         AlpineValleyLayer(0),
         Mesh2d(meshes.add(mid_valley)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.22, 0.50, 0.30,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.50, 0.30)))),
         Transform::from_xyz(0.0, 0.0, -4.6),
         layer.clone(),
     ));
@@ -303,9 +295,7 @@ fn spawn_mountains_scene(
         SceneRoot,
         AlpineValleyLayer(1),
         Mesh2d(meshes.add(fore_valley)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.16, 0.42, 0.24,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.42, 0.24)))),
         Transform::from_xyz(0.0, 0.0, -3.6),
         layer.clone(),
     ));
@@ -342,9 +332,7 @@ fn spawn_mountains_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(14.0, 34.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.46, 0.38, 0.36,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.38, 0.36)))),
         Transform::from_xyz(cx + 24.0, cy + 72.0, -3.0),
         layer.clone(),
     ));
@@ -352,9 +340,7 @@ fn spawn_mountains_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(82.0, 52.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.56, 0.36, 0.22,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.56, 0.36, 0.22)))),
         Transform::from_xyz(cx, cy + 26.0, -2.9),
         layer.clone(),
     ));
@@ -365,9 +351,7 @@ fn spawn_mountains_scene(
             "M -54 0 L 0 42 L 54 0 L 44 -4 L 0 30 L -44 -4 Z",
             2,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.94, 0.96, 0.99,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.96, 0.99)))),
         Transform::from_xyz(cx, cy + 50.0, -2.7),
         layer.clone(),
     ));
@@ -377,9 +361,7 @@ fn spawn_mountains_scene(
             SceneRoot,
             ChaletWindowGlow,
             Mesh2d(meshes.add(Rectangle::new(16.0, 16.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                1.0, 0.84, 0.36,
-            )))),
+            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.84, 0.36)))),
             Transform::from_xyz(wx, cy + 28.0, -2.6),
             layer.clone(),
         ));
@@ -399,9 +381,9 @@ fn spawn_mountains_scene(
                 phase,
             },
             Mesh2d(eagle_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.24, 0.18, 0.14,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.24, 0.18, 0.14))),
+            ),
             Transform::from_xyz(ex, ey, -4.1),
             layer.clone(),
         ));
@@ -419,15 +401,27 @@ fn animate_mountains_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<MountainSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MountainSunDisc>, Without<MountainSunCorona>, Without<MountainMoonCrescent>),
+        (
+            With<MountainSunDisc>,
+            Without<MountainSunCorona>,
+            Without<MountainMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MountainSunCorona>, Without<MountainSunDisc>, Without<MountainMoonCrescent>),
+        (
+            With<MountainSunCorona>,
+            Without<MountainSunDisc>,
+            Without<MountainMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<MountainMoonCrescent>, Without<MountainSunDisc>, Without<MountainSunCorona>),
+        (
+            With<MountainMoonCrescent>,
+            Without<MountainSunDisc>,
+            Without<MountainSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != MOUNTAINS_SCENE_ID {
@@ -452,7 +446,10 @@ fn animate_mountains_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -473,13 +470,22 @@ fn animate_mountains_sky_and_celestials(
         tr.translation.x = sun_pos.x;
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.20);
-        tr.scale = Vec3::splat(1.0 + 0.08 * (elapsed * 2.2).sin() + 0.20 * ambient.celebration_aura);
+        tr.scale =
+            Vec3::splat(1.0 + 0.08 * (elapsed * 2.2).sin() + 0.20 * ambient.celebration_aura);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.90, 0.48, sun_vis * (0.38 + 0.28 * ambient.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.90,
+                0.48,
+                sun_vis * (0.38 + 0.28 * ambient.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -499,7 +505,14 @@ fn animate_mountains_peaks_and_valley(
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     facet_q: Query<(&MountainFacet, &MeshMaterial2d<ColorMaterial>)>,
     valley_q: Query<(&AlpineValleyLayer, &MeshMaterial2d<ColorMaterial>), Without<MountainFacet>>,
-    window_q: Query<&MeshMaterial2d<ColorMaterial>, (With<ChaletWindowGlow>, Without<MountainFacet>, Without<AlpineValleyLayer>)>,
+    window_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (
+            With<ChaletWindowGlow>,
+            Without<MountainFacet>,
+            Without<AlpineValleyLayer>,
+        ),
+    >,
     mut eagle_q: Query<(&AlpineEagle, &mut Transform)>,
 ) {
     if active_scene.current.as_str() != MOUNTAINS_SCENE_ID {
@@ -551,9 +564,21 @@ fn animate_mountains_peaks_and_valley(
     for (val, mat_h) in &valley_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = if val.0 == 0 {
-                blend_phase_color(w, [0.24, 0.48, 0.32], [0.20, 0.52, 0.30], [0.22, 0.28, 0.28], [0.06, 0.14, 0.16])
+                blend_phase_color(
+                    w,
+                    [0.24, 0.48, 0.32],
+                    [0.20, 0.52, 0.30],
+                    [0.22, 0.28, 0.28],
+                    [0.06, 0.14, 0.16],
+                )
             } else {
-                blend_phase_color(w, [0.18, 0.42, 0.26], [0.15, 0.46, 0.24], [0.16, 0.22, 0.22], [0.04, 0.10, 0.12])
+                blend_phase_color(
+                    w,
+                    [0.18, 0.42, 0.26],
+                    [0.15, 0.46, 0.24],
+                    [0.16, 0.22, 0.22],
+                    [0.04, 0.10, 0.12],
+                )
             };
         }
     }
@@ -594,7 +619,11 @@ fn emit_mountains_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     ambient.celebration_aura += (target_aura - ambient.celebration_aura) * (dt * 4.0).min(1.0);
 
     // Gentle cozy chimney smoke puffs curling upward from the chalet.

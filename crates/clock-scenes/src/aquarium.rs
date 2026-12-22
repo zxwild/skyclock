@@ -335,9 +335,9 @@ fn spawn_aquarium_scene(
             root.spawn((
                 AquariumSunDisc,
                 Mesh2d(meshes.add(Circle::new(42.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.97, 0.78,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.78))),
+                ),
                 Transform::from_xyz(0.0, 240.0, -46.0),
                 layer.clone(),
             ));
@@ -417,7 +417,13 @@ fn spawn_aquarium_scene(
 
             // Smooth river pebbles resting on the seabed.
             for &(px, py, rx, ry, col) in &[
-                (-435.0_f32, -310.0_f32, 26.0_f32, 13.0_f32, Color::srgb(0.42, 0.54, 0.62)),
+                (
+                    -435.0_f32,
+                    -310.0_f32,
+                    26.0_f32,
+                    13.0_f32,
+                    Color::srgb(0.42, 0.54, 0.62),
+                ),
                 (-348.0, -318.0, 20.0, 11.0, Color::srgb(0.64, 0.52, 0.44)),
                 (-215.0, -324.0, 17.0, 9.0, Color::srgb(0.48, 0.60, 0.64)),
                 (218.0, -322.0, 18.0, 10.0, Color::srgb(0.60, 0.52, 0.46)),
@@ -439,27 +445,27 @@ fn spawn_aquarium_scene(
                      L 68 0 Q 64 44 26 52 Q 0 58 -26 52 Q -64 44 -68 0 Z",
                     10,
                 ))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.26, 0.36, 0.42,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.36, 0.42))),
+                ),
                 Transform::from_xyz(0.0, -314.0, -15.2),
                 layer.clone(),
             ));
             // Chest base (warm timber + brass bands).
             root.spawn((
                 Mesh2d(meshes.add(Rectangle::new(56.0, 28.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.46, 0.28, 0.14,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.28, 0.14))),
+                ),
                 Transform::from_xyz(0.0, -296.0, -14.4),
                 layer.clone(),
             ));
             for bx in [-18.0_f32, 18.0_f32] {
                 root.spawn((
                     Mesh2d(meshes.add(Rectangle::new(6.0, 30.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.88, 0.70, 0.24,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.88, 0.70, 0.24))),
+                    ),
                     Transform::from_xyz(bx, -296.0, -14.2),
                     layer.clone(),
                 ));
@@ -470,9 +476,9 @@ fn spawn_aquarium_scene(
                     "M -28 0 Q -26 18 0 20 Q 26 18 28 0 Z",
                     8,
                 ))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.38, 0.22, 0.11,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.38, 0.22, 0.11))),
+                ),
                 Transform::from_xyz(0.0, -281.0, -14.6),
                 layer.clone(),
             ));
@@ -489,9 +495,9 @@ fn spawn_aquarium_scene(
             root.spawn((
                 AquariumPearlOrb,
                 Mesh2d(meshes.add(Circle::new(10.5))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.99, 0.98, 0.92,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.99, 0.98, 0.92))),
+                ),
                 Transform::from_xyz(0.0, -280.0, -13.8),
                 layer.clone(),
             ));
@@ -719,8 +725,7 @@ fn spawn_aquarium_scene(
                     MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
                         0.66, 0.90, 0.96, 0.62,
                     )))),
-                    Transform::from_xyz(fx, fy, -14.5)
-                        .with_scale(Vec3::new(0.72 * dir, 0.72, 1.0)),
+                    Transform::from_xyz(fx, fy, -14.5).with_scale(Vec3::new(0.72 * dir, 0.72, 1.0)),
                     layer.clone(),
                 ));
             }
@@ -831,8 +836,11 @@ fn spawn_aquarium_scene(
                     },
                     Mesh2d(hero_body_mesh.clone()),
                     MeshMaterial2d(color_mats.add(ColorMaterial::from_color(spec.body))),
-                    Transform::from_xyz(spec.x, spec.y, z)
-                        .with_scale(Vec3::new(spec.scale * spec.dir, spec.scale, 1.0)),
+                    Transform::from_xyz(spec.x, spec.y, z).with_scale(Vec3::new(
+                        spec.scale * spec.dir,
+                        spec.scale,
+                        1.0,
+                    )),
                     layer.clone(),
                 ))
                 .with_children(|fish| {
@@ -946,9 +954,9 @@ fn spawn_aquarium_scene(
             for ry in [-354.0_f32, 354.0_f32] {
                 root.spawn((
                     Mesh2d(meshes.add(Rectangle::new(SKY_W, 14.0))),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.10, 0.22, 0.30,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.10, 0.22, 0.30))),
+                    ),
                     Transform::from_xyz(0.0, ry, 4.0),
                     layer.clone(),
                 ));
@@ -976,7 +984,11 @@ fn animate_aquarium_sky_and_celestials(
         ),
     >,
     mut corona_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<AquariumSunCorona>,
             Without<AquariumSunDisc>,
@@ -985,7 +997,11 @@ fn animate_aquarium_sky_and_celestials(
         ),
     >,
     mut halo_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<AquariumSunHalo>,
             Without<AquariumSunDisc>,
@@ -994,7 +1010,11 @@ fn animate_aquarium_sky_and_celestials(
         ),
     >,
     mut moon_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<DesertMoonMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<DesertMoonMaterial>,
+        ),
         (
             With<AquariumMoonCrescent>,
             Without<AquariumSunDisc>,
@@ -1174,7 +1194,12 @@ fn animate_aquarium_water_and_sand(
                 deep_tint: deep,
                 caustic_color: caustic,
                 surface_color: surface,
-                params: Vec4::new(t, d.daylight_factor, active_body.azimuth_x, state.celebration_aura),
+                params: Vec4::new(
+                    t,
+                    d.daylight_factor,
+                    active_body.azimuth_x,
+                    state.celebration_aura,
+                ),
                 details: Vec4::new(state.wrong_dim, 0.052, 0.78, 0.0),
             };
         }
@@ -1218,7 +1243,12 @@ fn animate_aquarium_water_and_sand(
                 ),
                 caustic_color: caustic,
                 haze_color: deep,
-                params: Vec4::new(active_body.azimuth_x, d.daylight_factor, t, state.celebration_aura),
+                params: Vec4::new(
+                    active_body.azimuth_x,
+                    d.daylight_factor,
+                    t,
+                    state.celebration_aura,
+                ),
                 contour: Vec4::new(
                     layer.wave_freq,
                     layer.wave_phase,
@@ -1243,7 +1273,11 @@ fn animate_aquarium_reef_and_life(
     mut coral_mats: ResMut<Assets<AquariumCoralMaterial>>,
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     mut kelp_q: Query<
-        (&AquariumKelp, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &AquariumKelp,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<AquariumFish>,
             Without<AquariumFishTail>,
@@ -1255,7 +1289,11 @@ fn animate_aquarium_reef_and_life(
     >,
     coral_q: Query<(&AquariumCoral, &MeshMaterial2d<AquariumCoralMaterial>)>,
     mut coral_halo_q: Query<
-        (&AquariumCoralHalo, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &AquariumCoralHalo,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<AquariumKelp>,
             Without<AquariumFish>,
@@ -1300,7 +1338,11 @@ fn animate_aquarium_reef_and_life(
         ),
     >,
     mut jelly_q: Query<
-        (&AquariumJellyfish, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &AquariumJellyfish,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<AquariumKelp>,
             Without<AquariumFish>,
@@ -1311,7 +1353,11 @@ fn animate_aquarium_reef_and_life(
         ),
     >,
     mut jelly_glow_q: Query<
-        (&AquariumJellyGlow, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &AquariumJellyGlow,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<AquariumKelp>,
             Without<AquariumFish>,
@@ -1339,11 +1385,11 @@ fn animate_aquarium_reef_and_life(
     } else {
         d.moon
     };
-    let biolum_power =
-        ((night_factor * 0.92 + w.evening * 0.45 + 0.06 * d.daylight_factor).clamp(0.0, 1.0)
-            * (1.0 - state.wrong_dim * 0.65)
-            + state.celebration_aura * 0.55)
-            .clamp(0.0, 1.4);
+    let biolum_power = ((night_factor * 0.92 + w.evening * 0.45 + 0.06 * d.daylight_factor)
+        .clamp(0.0, 1.0)
+        * (1.0 - state.wrong_dim * 0.65)
+        + state.celebration_aura * 0.55)
+        .clamp(0.0, 1.4);
 
     // Swaying multi-layer kelp ribbons.
     let kelp_back = blend_phase_color(
@@ -1402,7 +1448,8 @@ fn animate_aquarium_reef_and_life(
     // Smooth radial fluorescent coral halos at night & celebration.
     for (halo, mut tr, mat_h) in &mut coral_halo_q {
         let pulse = 0.80 + 0.20 * (t * 1.9 + halo.phase).sin();
-        tr.scale = Vec3::splat(halo.base_scale * (0.94 + 0.14 * pulse + state.celebration_aura * 0.22));
+        tr.scale =
+            Vec3::splat(halo.base_scale * (0.94 + 0.14 * pulse + state.celebration_aura * 0.22));
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             let alpha = (0.46 * biolum_power * pulse).clamp(0.0, 0.78);
             mat.color = Color::srgba(halo.rgb[0], halo.rgb[1], halo.rgb[2], alpha);
@@ -1466,8 +1513,8 @@ fn animate_aquarium_reef_and_life(
     }
     for (glow, mut tr, mat_h) in &mut jelly_glow_q {
         tr.translation.y = -18.0 + (t * 0.72 + glow.phase).cos() * 24.0 + 8.0;
-        tr.translation.x = (if glow.phase < 1.5 { -286.0 } else { 292.0 })
-            + (t * 0.55 + glow.phase).sin() * 18.0;
+        tr.translation.x =
+            (if glow.phase < 1.5 { -286.0 } else { 292.0 }) + (t * 0.55 + glow.phase).sin() * 18.0;
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = Color::srgba(
                 glow.rgb[0],
@@ -1723,7 +1770,9 @@ pub fn build_coral_branch_mesh(width: f32, height: f32, fan_spread: f32, segment
             let len = v * bh;
             // Rounded bulbous tip at v -> 1.0 so coral tips look organic and soft.
             let tip_taper = if v > 0.82 {
-                (1.0 - ((v - 0.82) / 0.18) * ((v - 0.82) / 0.18)).max(0.0).sqrt()
+                (1.0 - ((v - 0.82) / 0.18) * ((v - 0.82) / 0.18))
+                    .max(0.0)
+                    .sqrt()
             } else {
                 0.78 + 0.34 * v
             };

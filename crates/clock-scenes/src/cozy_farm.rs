@@ -193,9 +193,7 @@ fn spawn_cozy_farm_scene(
         SceneRoot,
         FarmSunDisc,
         Mesh2d(meshes.add(Circle::new(42.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            1.0, 0.96, 0.70,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.96, 0.70)))),
         Transform::from_xyz(0.0, 240.0, -8.0),
         layer.clone(),
     ));
@@ -205,24 +203,19 @@ fn spawn_cozy_farm_scene(
         SceneRoot,
         FarmMoonCrescent,
         Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.98, 0.98, 0.86,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.98, 0.86)))),
         Transform::from_xyz(0.0, -240.0, -8.0),
         layer.clone(),
     ));
 
     // 3. Rolling golden wheat field layers across the horizon.
-    let far_field = build_horizon_ribbon_mesh(SKY_W, -440.0, 64, |u| {
-        -205.0 + 28.0 * (u * TAU * 1.3).sin()
-    });
+    let far_field =
+        build_horizon_ribbon_mesh(SKY_W, -440.0, 64, |u| -205.0 + 28.0 * (u * TAU * 1.3).sin());
     commands.spawn((
         SceneRoot,
         WheatFieldLayer(0),
         Mesh2d(meshes.add(far_field)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.86, 0.70, 0.28,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.86, 0.70, 0.28)))),
         Transform::from_xyz(0.0, 0.0, -6.2),
         layer.clone(),
     ));
@@ -234,9 +227,7 @@ fn spawn_cozy_farm_scene(
         SceneRoot,
         WheatFieldLayer(1),
         Mesh2d(meshes.add(near_field)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.92, 0.76, 0.30,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.76, 0.30)))),
         Transform::from_xyz(0.0, 0.0, -4.6),
         layer.clone(),
     ));
@@ -250,9 +241,7 @@ fn spawn_cozy_farm_scene(
             "M -48 0 L -32 168 L 32 168 L 48 0 Z",
             2,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.66, 0.44, 0.26,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.66, 0.44, 0.26)))),
         Transform::from_xyz(mx, my, -4.0),
         layer.clone(),
     ));
@@ -260,9 +249,7 @@ fn spawn_cozy_farm_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(build_svg_polygon_mesh("M -38 0 L 0 42 L 38 0 Z", 2))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.44, 0.24, 0.16,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.44, 0.24, 0.16)))),
         Transform::from_xyz(mx, my + 166.0, -3.9),
         layer.clone(),
     ));
@@ -287,9 +274,10 @@ fn spawn_cozy_farm_scene(
                     // Wooden spar
                     arm.spawn((
                         Mesh2d(meshes.add(Rectangle::new(6.0, 118.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.40, 0.24, 0.14,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.40, 0.24, 0.14))),
+                        ),
                         Transform::from_xyz(0.0, 59.0, 0.0),
                         layer.clone(),
                     ));
@@ -306,9 +294,9 @@ fn spawn_cozy_farm_scene(
             }
             hub.spawn((
                 Mesh2d(meshes.add(Circle::new(11.0))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.34, 0.20, 0.12,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.20, 0.12))),
+                ),
                 Transform::from_xyz(0.0, 0.0, 0.1),
                 layer.clone(),
             ));
@@ -320,9 +308,7 @@ fn spawn_cozy_farm_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(116.0, 78.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.78, 0.22, 0.18,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.78, 0.22, 0.18)))),
         Transform::from_xyz(bx, by + 39.0, -4.0),
         layer.clone(),
     ));
@@ -333,9 +319,7 @@ fn spawn_cozy_farm_scene(
             "M -68 0 L -46 38 L 0 54 L 46 38 L 68 0 Z",
             2,
         ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.38, 0.24, 0.18,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.38, 0.24, 0.18)))),
         Transform::from_xyz(bx, by + 76.0, -3.9),
         layer.clone(),
     ));
@@ -343,9 +327,7 @@ fn spawn_cozy_farm_scene(
     commands.spawn((
         SceneRoot,
         Mesh2d(meshes.add(Rectangle::new(38.0, 46.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-            0.96, 0.94, 0.88,
-        )))),
+        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.94, 0.88)))),
         Transform::from_xyz(bx, by + 23.0, -3.8),
         layer.clone(),
     ));
@@ -375,9 +357,9 @@ fn spawn_cozy_farm_scene(
                 phase: i as f32 * 0.45,
             },
             Mesh2d(stalk_mesh.clone()),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                0.96, 0.80, 0.24,
-            )))),
+            MeshMaterial2d(
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.80, 0.24))),
+            ),
             Transform::from_xyz(wx, -305.0, -3.1),
             layer.clone(),
         ));
@@ -385,10 +367,28 @@ fn spawn_cozy_farm_scene(
 
     // 7. Daytime bees hovering over wheat & nighttime moths fluttering around the barn lantern!
     for &(cx, cy, ph, is_moth, col) in &[
-        (-280.0_f32, -195.0_f32, 0.0_f32, false, Color::srgb(1.0, 0.86, 0.16)),
+        (
+            -280.0_f32,
+            -195.0_f32,
+            0.0_f32,
+            false,
+            Color::srgb(1.0, 0.86, 0.16),
+        ),
         (260.0, -185.0, 2.2, false, Color::srgb(1.0, 0.86, 0.16)),
-        (bx - 42.0, by + 62.0, 0.6, true, Color::srgb(0.96, 0.94, 0.82)),
-        (bx - 30.0, by + 50.0, 3.1, true, Color::srgb(0.96, 0.94, 0.82)),
+        (
+            bx - 42.0,
+            by + 62.0,
+            0.6,
+            true,
+            Color::srgb(0.96, 0.94, 0.82),
+        ),
+        (
+            bx - 30.0,
+            by + 50.0,
+            3.1,
+            true,
+            Color::srgb(0.96, 0.94, 0.82),
+        ),
     ] {
         commands.spawn((
             SceneRoot,
@@ -417,15 +417,27 @@ fn animate_farm_sky_and_celestials(
     sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<FarmSkyBackdrop>>,
     mut sun_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<FarmSunDisc>, Without<FarmSunCorona>, Without<FarmMoonCrescent>),
+        (
+            With<FarmSunDisc>,
+            Without<FarmSunCorona>,
+            Without<FarmMoonCrescent>,
+        ),
     >,
     mut corona_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<FarmSunCorona>, Without<FarmSunDisc>, Without<FarmMoonCrescent>),
+        (
+            With<FarmSunCorona>,
+            Without<FarmSunDisc>,
+            Without<FarmMoonCrescent>,
+        ),
     >,
     mut moon_q: Query<
         (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (With<FarmMoonCrescent>, Without<FarmSunDisc>, Without<FarmSunCorona>),
+        (
+            With<FarmMoonCrescent>,
+            Without<FarmSunDisc>,
+            Without<FarmSunCorona>,
+        ),
     >,
 ) {
     if active_scene.current.as_str() != COZY_FARM_SCENE_ID {
@@ -450,7 +462,10 @@ fn animate_farm_sky_and_celestials(
         );
     }
 
-    let sun_pos = Vec2::new(d.sun.azimuth_x * ARC_RX, HORIZON_Y + d.sun.elevation * ARC_RY);
+    let sun_pos = Vec2::new(
+        d.sun.azimuth_x * ARC_RX,
+        HORIZON_Y + d.sun.elevation * ARC_RY,
+    );
     let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
         tr.translation.x = sun_pos.x;
@@ -464,11 +479,19 @@ fn animate_farm_sky_and_celestials(
         tr.translation.y = sun_pos.y;
         tr.rotation = Quat::from_rotation_z(elapsed * 0.22);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.88, 0.36, sun_vis * (0.40 + 0.28 * state.celebration_aura));
+            mat.color = Color::srgba(
+                1.0,
+                0.88,
+                0.36,
+                sun_vis * (0.40 + 0.28 * state.celebration_aura),
+            );
         }
     }
 
-    let moon_pos = Vec2::new(d.moon.azimuth_x * ARC_RX, HORIZON_Y + d.moon.elevation * ARC_RY);
+    let moon_pos = Vec2::new(
+        d.moon.azimuth_x * ARC_RX,
+        HORIZON_Y + d.moon.elevation * ARC_RY,
+    );
     let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
     if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
         tr.translation.x = moon_pos.x;
@@ -489,10 +512,31 @@ fn animate_farm_mill_wheat_and_critters(
     mut state: ResMut<CozyFarmState>,
     mut color_mats: ResMut<Assets<ColorMaterial>>,
     field_q: Query<(&WheatFieldLayer, &MeshMaterial2d<ColorMaterial>)>,
-    mut mill_q: Query<&mut Transform, (With<WindmillBladesRoot>, Without<WheatStalk>, Without<FarmCritter>)>,
-    lantern_q: Query<&MeshMaterial2d<ColorMaterial>, (With<BarnLanternGlow>, Without<WheatFieldLayer>)>,
-    mut stalk_q: Query<(&WheatStalk, &mut Transform), (Without<WindmillBladesRoot>, Without<FarmCritter>)>,
-    mut critter_q: Query<(&FarmCritter, &mut Transform, &MeshMaterial2d<ColorMaterial>), (Without<WindmillBladesRoot>, Without<WheatStalk>, Without<WheatFieldLayer>, Without<BarnLanternGlow>)>,
+    mut mill_q: Query<
+        &mut Transform,
+        (
+            With<WindmillBladesRoot>,
+            Without<WheatStalk>,
+            Without<FarmCritter>,
+        ),
+    >,
+    lantern_q: Query<
+        &MeshMaterial2d<ColorMaterial>,
+        (With<BarnLanternGlow>, Without<WheatFieldLayer>),
+    >,
+    mut stalk_q: Query<
+        (&WheatStalk, &mut Transform),
+        (Without<WindmillBladesRoot>, Without<FarmCritter>),
+    >,
+    mut critter_q: Query<
+        (&FarmCritter, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            Without<WindmillBladesRoot>,
+            Without<WheatStalk>,
+            Without<WheatFieldLayer>,
+            Without<BarnLanternGlow>,
+        ),
+    >,
 ) {
     if active_scene.current.as_str() != COZY_FARM_SCENE_ID {
         return;
@@ -519,9 +563,21 @@ fn animate_farm_mill_wheat_and_critters(
     for (f, mat_h) in &field_q {
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
             mat.color = if f.0 == 0 {
-                blend_phase_color(w, [0.88, 0.68, 0.34], [0.86, 0.72, 0.28], [0.74, 0.44, 0.26], [0.20, 0.22, 0.26])
+                blend_phase_color(
+                    w,
+                    [0.88, 0.68, 0.34],
+                    [0.86, 0.72, 0.28],
+                    [0.74, 0.44, 0.26],
+                    [0.20, 0.22, 0.26],
+                )
             } else {
-                blend_phase_color(w, [0.94, 0.74, 0.36], [0.94, 0.78, 0.30], [0.82, 0.48, 0.28], [0.24, 0.26, 0.30])
+                blend_phase_color(
+                    w,
+                    [0.94, 0.74, 0.36],
+                    [0.94, 0.78, 0.30],
+                    [0.82, 0.48, 0.28],
+                    [0.24, 0.26, 0.30],
+                )
             };
         }
     }
@@ -545,7 +601,11 @@ fn animate_farm_mill_wheat_and_critters(
         } else {
             ((daylight - 0.25) / 0.35).clamp(0.0, 1.0)
         };
-        let r = if critter.is_nocturnal_moth { 22.0 } else { 42.0 };
+        let r = if critter.is_nocturnal_moth {
+            22.0
+        } else {
+            42.0
+        };
         tr.translation.x = critter.base_x + (elapsed * 2.4 + critter.phase).cos() * r;
         tr.translation.y = critter.base_y + (elapsed * 3.8 + critter.phase).sin() * (r * 0.45);
         if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
@@ -568,7 +628,11 @@ fn emit_farm_particles_and_feedback(
     }
 
     let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating { 1.0 } else { 0.0 };
+    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
+        1.0
+    } else {
+        0.0
+    };
     state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
 
     for ev in answers.read() {

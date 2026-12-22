@@ -374,7 +374,12 @@ fn spawn_castle_scene(
     let moon_quad_mesh = meshes.add(Rectangle::new(98.0, 98.0));
     let moon_mat = moon_mats.add(DesertMoonMaterial::default());
 
-    let ridge_far_mesh = meshes.add(build_horizon_ribbon_mesh(2200.0, -290.0, 72, far_ridge_height));
+    let ridge_far_mesh = meshes.add(build_horizon_ribbon_mesh(
+        2200.0,
+        -290.0,
+        72,
+        far_ridge_height,
+    ));
     let ridge_mid_mesh = meshes.add(build_horizon_ribbon_mesh(2200.0, -250.0, 72, |u| {
         76.0 + 32.0 * (u * TAU * 3.4 + 1.8).sin() + 14.0 * (u * TAU * 6.4 + 0.4).cos()
     }));
@@ -460,14 +465,15 @@ fn spawn_castle_scene(
             },
         })
     };
-    let make_roof_mat = |mats: &mut Assets<CastleRoofMaterial>, cols: f32, rows: f32, sheen: f32| {
-        mats.add(CastleRoofMaterial {
-            data: CastleRoofUniform {
-                style: Vec4::new(cols, rows, sheen, 0.0),
-                ..default()
-            },
-        })
-    };
+    let make_roof_mat =
+        |mats: &mut Assets<CastleRoofMaterial>, cols: f32, rows: f32, sheen: f32| {
+            mats.add(CastleRoofMaterial {
+                data: CastleRoofUniform {
+                    style: Vec4::new(cols, rows, sheen, 0.0),
+                    ..default()
+                },
+            })
+        };
 
     commands
         .spawn((
@@ -509,9 +515,9 @@ fn spawn_castle_scene(
             root.spawn((
                 CastleSunDisc,
                 Mesh2d(sun_disc_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    1.0, 0.95, 0.72,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.95, 0.72))),
+                ),
                 Transform::from_xyz(-240.0, 180.0, -470.0),
                 layer.clone(),
             ));
@@ -528,9 +534,9 @@ fn spawn_castle_scene(
             root.spawn((
                 HighlandRidge(0),
                 Mesh2d(ridge_far_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.34, 0.44, 0.58,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.44, 0.58))),
+                ),
                 Transform::from_xyz(0.0, -252.0, -430.0),
                 layer.clone(),
             ));
@@ -540,38 +546,43 @@ fn spawn_castle_scene(
             root.spawn((
                 DistantWatchtower,
                 Mesh2d(distant_tower_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.26, 0.34, 0.46,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.34, 0.46))),
+                ),
                 Transform::from_xyz(wt_x, wt_base_y, -420.0),
                 layer.clone(),
             ));
             root.spawn((
                 HighlandRidge(1),
                 Mesh2d(ridge_mid_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.26, 0.38, 0.34,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.38, 0.34))),
+                ),
                 Transform::from_xyz(0.0, -264.0, -400.0),
                 layer.clone(),
             ));
             root.spawn((
                 HighlandRidge(2),
                 Mesh2d(hill_near_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.22, 0.36, 0.24,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.22, 0.36, 0.24))),
+                ),
                 Transform::from_xyz(0.0, -276.0, -370.0),
                 layer.clone(),
             ));
 
             // 4. Layered Medieval Castle Architecture (WGSL ashlar masonry + slate shingle roofs).
             let gold_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.74, 0.28)));
-            let frame_mat = color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.20, 0.26)));
-            let banner_red = color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.16, 0.22)));
-            let banner_blue = color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.34, 0.68)));
-            let banner_gold = color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.80, 0.30)));
-            let gate_dark = color_mats.add(ColorMaterial::from_color(Color::srgb(0.08, 0.09, 0.14)));
+            let frame_mat =
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.18, 0.20, 0.26)));
+            let banner_red =
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.76, 0.16, 0.22)));
+            let banner_blue =
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.34, 0.68)));
+            let banner_gold =
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.80, 0.30)));
+            let gate_dark =
+                color_mats.add(ColorMaterial::from_color(Color::srgb(0.08, 0.09, 0.14)));
             let iron_bar = color_mats.add(ColorMaterial::from_color(Color::srgb(0.24, 0.26, 0.32)));
 
             // Curtain walls spanning seamlessly from central keep/gatehouse to outer turrets.
@@ -752,9 +763,10 @@ fn spawn_castle_scene(
                             is_rose: false,
                         },
                         Mesh2d(arch_window_mesh.clone()),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                            0.44, 0.56, 0.72,
-                        )))),
+                        MeshMaterial2d(
+                            color_mats
+                                .add(ColorMaterial::from_color(Color::srgb(0.44, 0.56, 0.72))),
+                        ),
                         Transform::from_xyz(*tx, wy, -301.0),
                         layer.clone(),
                     ));
@@ -818,9 +830,9 @@ fn spawn_castle_scene(
                         is_rose: false,
                     },
                     Mesh2d(arch_window_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.44, 0.56, 0.72,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.44, 0.56, 0.72))),
+                    ),
                     Transform::from_xyz(*tx, -96.0, -313.0).with_scale(Vec3::splat(0.84)),
                     layer.clone(),
                 ));
@@ -876,9 +888,9 @@ fn spawn_castle_scene(
                     is_rose: true,
                 },
                 Mesh2d(rose_window_mesh),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                    0.46, 0.62, 0.84,
-                )))),
+                MeshMaterial2d(
+                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.46, 0.62, 0.84))),
+                ),
                 Transform::from_xyz(0.0, -72.0, -297.0),
                 layer.clone(),
             ));
@@ -995,9 +1007,9 @@ fn spawn_castle_scene(
                         phase: i as f32 * 1.1,
                     },
                     Mesh2d(bush_mesh.clone()),
-                    MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(
-                        0.16, 0.34, 0.20,
-                    )))),
+                    MeshMaterial2d(
+                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.16, 0.34, 0.20))),
+                    ),
                     Transform::from_xyz(fx, fy, if fg { -222.0 } else { -268.0 })
                         .with_scale(Vec3::splat(sc)),
                     layer.clone(),
@@ -1045,7 +1057,11 @@ fn animate_castle_sky_and_celestials(
         ),
     >,
     mut corona_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<CastleSunCorona>,
             Without<CastleSunDisc>,
@@ -1054,7 +1070,11 @@ fn animate_castle_sky_and_celestials(
         ),
     >,
     mut halo_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             With<CastleSunHalo>,
             Without<CastleSunDisc>,
@@ -1063,7 +1083,11 @@ fn animate_castle_sky_and_celestials(
         ),
     >,
     mut moon_q: Query<
-        (&mut Transform, &mut Visibility, &MeshMaterial2d<DesertMoonMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial2d<DesertMoonMaterial>,
+        ),
         (
             With<CastleMoonCrescent>,
             Without<CastleSunDisc>,
@@ -1359,7 +1383,12 @@ fn animate_castle_shaders(
                 deep_tint: deep_water,
                 glint_color: roof_glint,
                 torch_reflect: LinearRgba::rgb(1.0, 0.74, 0.30),
-                params: Vec4::new(t, d.daylight_factor, active_body.azimuth_x, state.celebration_aura),
+                params: Vec4::new(
+                    t,
+                    d.daylight_factor,
+                    active_body.azimuth_x,
+                    state.celebration_aura,
+                ),
                 details: Vec4::new(torch_power, state.wrong_dim, 1.0, 0.0),
             };
         }
@@ -1376,7 +1405,11 @@ fn animate_castle_life_and_torches(
     win_q: Query<(&CastleWindowGlow, &MeshMaterial2d<ColorMaterial>)>,
     mut banner_q: Query<(&CastleBanner, &mut Transform), Without<CastleBird>>,
     mut flame_q: Query<
-        (&CastleTorchFlame, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &CastleTorchFlame,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<CastleBanner>,
             Without<CastleTorchGlow>,
@@ -1385,7 +1418,11 @@ fn animate_castle_life_and_torches(
         ),
     >,
     mut glow_q: Query<
-        (&CastleTorchGlow, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &CastleTorchGlow,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<CastleBanner>,
             Without<CastleTorchFlame>,
@@ -1403,7 +1440,11 @@ fn animate_castle_life_and_torches(
         ),
     >,
     mut foliage_q: Query<
-        (&CastleFoliage, &mut Transform, &MeshMaterial2d<ColorMaterial>),
+        (
+            &CastleFoliage,
+            &mut Transform,
+            &MeshMaterial2d<ColorMaterial>,
+        ),
         (
             Without<CastleBanner>,
             Without<CastleTorchFlame>,
@@ -1538,7 +1579,10 @@ fn emit_castle_particles_and_feedback(
     let d = clock.diurnal;
 
     // 1. Daytime golden meadow pollen / evening embers / nighttime moat fireflies.
-    if matches!(game_loop.phase, GameLoopPhase::Spinning | GameLoopPhase::AwaitingAnswer) {
+    if matches!(
+        game_loop.phase,
+        GameLoopPhase::Spinning | GameLoopPhase::AwaitingAnswer
+    ) {
         if d.daylight_factor >= 0.45 {
             state.pollen_timer += dt;
             if state.pollen_timer >= 0.42 {

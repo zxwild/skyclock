@@ -24,9 +24,7 @@ fn rms(samples: &[f32]) -> f32 {
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0_f32, |acc, &s| acc.max(s.abs()))
+    samples.iter().fold(0.0_f32, |acc, &s| acc.max(s.abs()))
 }
 
 #[test]
@@ -150,7 +148,10 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
         "spaceport",
     ];
     for expected_id in all_profiles {
-        assert!(reg.contains(expected_id), "missing music profile {expected_id}");
+        assert!(
+            reg.contains(expected_id),
+            "missing music profile {expected_id}"
+        );
     }
 
     let render_profile = |id: &str| -> Vec<f32> {
@@ -165,7 +166,11 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
     let mut rendered = Vec::new();
     for id in all_profiles {
         let buf = render_profile(id);
-        assert!(rms(&buf) > 0.006, "{id} music profile too quiet: {}", rms(&buf));
+        assert!(
+            rms(&buf) > 0.006,
+            "{id} music profile too quiet: {}",
+            rms(&buf)
+        );
         assert!(peak(&buf) <= 1.0, "{id} music profile clipped");
         rendered.push((id, buf));
     }
@@ -174,7 +179,11 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
     let buf_desert = &rendered.iter().find(|(id, _)| *id == "desert").unwrap().1;
     let buf_castle = &rendered.iter().find(|(id, _)| *id == "castle").unwrap().1;
     let buf_railway = &rendered.iter().find(|(id, _)| *id == "railway").unwrap().1;
-    let buf_jp = &rendered.iter().find(|(id, _)| *id == "japanese_garden").unwrap().1;
+    let buf_jp = &rendered
+        .iter()
+        .find(|(id, _)| *id == "japanese_garden")
+        .unwrap()
+        .1;
 
     let diff_dc: f32 = buf_desert
         .iter()
@@ -190,7 +199,10 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
         .map(|(a, b)| (a - b).abs())
         .sum::<f32>()
         / buf_railway.len() as f32;
-    assert!(diff_rj > 0.01, "railway and japanese_garden music must be distinct");
+    assert!(
+        diff_rj > 0.01,
+        "railway and japanese_garden music must be distinct"
+    );
 
     // Verify dynamic registration of a brand-new scene profile ("jungle") without modifying clock-audio.
     let mut engine = AudioSynthEngine::new(TEST_SR, AudioConfig::default());
@@ -240,10 +252,7 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
 fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
     let cfg = GameConfig::default();
     let i18n = LocalizationManager::from_entries(
-        &[(
-            "en",
-            "language-name = English\napp-title = Sunny Clock\n",
-        )],
+        &[("en", "language-name = English\napp-title = Sunny Clock\n")],
         "en",
     )
     .unwrap();
@@ -252,7 +261,9 @@ fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>();
@@ -309,9 +320,18 @@ fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
         .iter()
         .any(|c| matches!(c, AudioCommand::SetSceneProfile(id) if id == "default"));
 
-    assert!(has_roller, "RollerStep cue should be forwarded to audio backend");
-    assert!(has_victory, "VictoryMarch cue should be forwarded to audio backend");
-    assert!(has_scene_sync, "Active scene music profile should be synced");
+    assert!(
+        has_roller,
+        "RollerStep cue should be forwarded to audio backend"
+    );
+    assert!(
+        has_victory,
+        "VictoryMarch cue should be forwarded to audio backend"
+    );
+    assert!(
+        has_scene_sync,
+        "Active scene music profile should be synced"
+    );
 }
 
 #[test]
@@ -366,7 +386,10 @@ fn desert_rich_eastern_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "desert loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "desert loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "desert loop clipped past limiter");
 
     // Check first second, mid B-section (10..11s), and post-wrap second (18..19s) are all rich & audible.
@@ -377,7 +400,10 @@ fn desert_rich_eastern_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     };
     assert!(slice_rms(0, 1) > 0.015, "bar 1 too quiet");
     assert!(slice_rms(10, 11) > 0.015, "section B too quiet");
-    assert!(slice_rms(18, 19) > 0.015, "post-wrap loop restart too quiet");
+    assert!(
+        slice_rms(18, 19) > 0.015,
+        "post-wrap loop restart too quiet"
+    );
 
     // Also verify serene nighttime orchestration stays audible and clean.
     engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
@@ -438,7 +464,10 @@ fn fairy_forest_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "fairy_forest loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "fairy_forest loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "fairy_forest loop clipped past limiter");
 
     let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
@@ -447,8 +476,14 @@ fn fairy_forest_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
         rms(&buf[a..b])
     };
     assert!(slice_rms(0, 1) > 0.012, "fairy_forest bar 1 too quiet");
-    assert!(slice_rms(9, 10) > 0.012, "fairy_forest B-section flute too quiet");
-    assert!(slice_rms(16, 17) > 0.012, "fairy_forest post-wrap restart too quiet");
+    assert!(
+        slice_rms(9, 10) > 0.012,
+        "fairy_forest B-section flute too quiet"
+    );
+    assert!(
+        slice_rms(16, 17) > 0.012,
+        "fairy_forest post-wrap restart too quiet"
+    );
 
     // Verify nighttime lullaby mix stays smooth, finite, and audible.
     engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
@@ -456,7 +491,10 @@ fn fairy_forest_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     engine.render_interleaved_f32(&mut night_buf, 2);
     assert!(night_buf.iter().all(|s| s.is_finite()));
     assert!(peak(&night_buf) <= 1.0);
-    assert!(rms(&night_buf) > 0.010, "nighttime fairy_forest loop too quiet");
+    assert!(
+        rms(&night_buf) > 0.010,
+        "nighttime fairy_forest loop too quiet"
+    );
 }
 
 #[test]
@@ -510,7 +548,10 @@ fn aquarium_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "aquarium loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "aquarium loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "aquarium loop clipped past limiter");
 
     let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
@@ -519,8 +560,14 @@ fn aquarium_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
         rms(&buf[a..b])
     };
     assert!(slice_rms(0, 1) > 0.012, "aquarium bar 1 too quiet");
-    assert!(slice_rms(9, 10) > 0.012, "aquarium B-section melody too quiet");
-    assert!(slice_rms(16, 17) > 0.012, "aquarium post-wrap restart too quiet");
+    assert!(
+        slice_rms(9, 10) > 0.012,
+        "aquarium B-section melody too quiet"
+    );
+    assert!(
+        slice_rms(16, 17) > 0.012,
+        "aquarium post-wrap restart too quiet"
+    );
 
     // Verify serene nighttime ocean mix stays smooth, finite, and audible.
     engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
@@ -623,7 +670,10 @@ fn wind_timbres_have_pure_tone_without_hiss_and_limiter_is_smooth() {
     for step in -2999..=3000 {
         let x = step as f32 * 0.001;
         let y = soft_limit(x);
-        assert!(y.is_finite() && y.abs() <= 1.0, "soft_limit({x}) = {y} out of bounds");
+        assert!(
+            y.is_finite() && y.abs() <= 1.0,
+            "soft_limit({x}) = {y} out of bounds"
+        );
         assert!(y >= prev - 1e-6, "soft_limit must be monotonic at x={x}");
         assert!(
             (y - prev).abs() <= 0.0015,
@@ -686,7 +736,10 @@ fn castle_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "castle loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "castle loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "castle loop clipped past limiter");
 
     let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
@@ -696,7 +749,10 @@ fn castle_rich_loop_spans_10_to_20_seconds_and_loops_seamlessly() {
     };
     assert!(slice_rms(0, 1) > 0.012, "castle bar 1 too quiet");
     assert!(slice_rms(9, 10) > 0.012, "castle B-section flute too quiet");
-    assert!(slice_rms(16, 17) > 0.012, "castle post-wrap restart too quiet");
+    assert!(
+        slice_rms(16, 17) > 0.012,
+        "castle post-wrap restart too quiet"
+    );
 
     // Verify warm nighttime castle hall mix stays smooth, finite, and audible.
     engine.apply_command(AudioCommand::SetDaylightFactor(0.0));
@@ -776,7 +832,10 @@ fn sky_harbor_rich_waltz_spans_15_to_30_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "sky_harbor loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "sky_harbor loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "sky_harbor loop clipped past limiter");
 
     let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
@@ -820,7 +879,10 @@ fn sky_harbor_rich_waltz_spans_15_to_30_seconds_and_loops_seamlessly() {
     engine.render_interleaved_f32(&mut night_buf, 2);
     assert!(night_buf.iter().all(|s| s.is_finite()));
     assert!(peak(&night_buf) <= 1.0);
-    assert!(rms(&night_buf) > 0.010, "nighttime sky_harbor waltz too quiet");
+    assert!(
+        rms(&night_buf) > 0.010,
+        "nighttime sky_harbor waltz too quiet"
+    );
 
     // Verify bespoke Sky Harbor victory & sad jingles render cleanly.
     for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
@@ -909,7 +971,10 @@ fn north_pole_rich_winter_suite_spans_15_to_30_seconds_and_loops_seamlessly() {
     let mut buf = vec![0.0_f32; total_frames * 2];
     engine.render_interleaved_f32(&mut buf, 2);
 
-    assert!(buf.iter().all(|s| s.is_finite()), "north_pole loop produced non-finite sample");
+    assert!(
+        buf.iter().all(|s| s.is_finite()),
+        "north_pole loop produced non-finite sample"
+    );
     assert!(peak(&buf) <= 1.0, "north_pole loop clipped past limiter");
 
     let slice_rms = |sec_start: usize, sec_end: usize| -> f32 {
@@ -951,7 +1016,10 @@ fn north_pole_rich_winter_suite_spans_15_to_30_seconds_and_loops_seamlessly() {
     engine.render_interleaved_f32(&mut night_buf, 2);
     assert!(night_buf.iter().all(|s| s.is_finite()));
     assert!(peak(&night_buf) <= 1.0);
-    assert!(rms(&night_buf) > 0.010, "nighttime north_pole suite too quiet");
+    assert!(
+        rms(&night_buf) > 0.010,
+        "nighttime north_pole suite too quiet"
+    );
 
     // Verify bespoke North Pole victory & sad melodies render cleanly.
     for cue in [AudioCue::VictoryMarch, AudioCue::SadMelody] {
@@ -970,9 +1038,3 @@ fn north_pole_rich_winter_suite_spans_15_to_30_seconds_and_loops_seamlessly() {
         assert!(rms(&jbuf) > 0.010, "north_pole {cue:?} too quiet");
     }
 }
-
-
-
-
-
-

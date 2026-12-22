@@ -17,9 +17,7 @@ use clock_scenes::castle::{
     CASTLE_SCENE_ID, CASTLE_SKY_PALETTE, CastleScenePlugin, build_castle_tower_mesh,
     build_radial_glow_mesh, build_turret_roof_mesh, castle_clock_theme,
 };
-use clock_scenes::castle_shaders::{
-    CastleRoofMaterial, CastleStoneMaterial, CastleWaterMaterial,
-};
+use clock_scenes::castle_shaders::{CastleRoofMaterial, CastleStoneMaterial, CastleWaterMaterial};
 use clock_scenes::desert::{DESERT_SCENE_ID, DesertScenePlugin, desert_clock_theme};
 use clock_scenes::desert_shaders::DesertMoonMaterial;
 use clock_scenes::particles::{SceneParticle, SceneParticlesPlugin};
@@ -64,7 +62,10 @@ fn castle_svg_architecture_silhouettes_tessellate_cleanly() {
     for (name, svg) in shapes {
         let mesh = build_svg_polygon_mesh(svg, 6);
         let vcount = mesh.count_vertices();
-        assert!(vcount >= 6, "{name} expected polygon vertices, got {vcount}");
+        assert!(
+            vcount >= 6,
+            "{name} expected polygon vertices, got {vcount}"
+        );
         let indices = mesh.indices().expect("indexed");
         assert!(indices.len() >= 12 && indices.len().is_multiple_of(3));
         for idx in indices.iter() {
@@ -111,7 +112,9 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )))
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Assets<ColorMaterial>>()
@@ -140,11 +143,17 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
         let reg = app.world().resource::<SceneRegistryResource>();
         assert_eq!(reg.0.len(), 2);
         assert_eq!(
-            reg.0.get(&SceneId::new(DESERT_SCENE_ID)).unwrap().music_profile_id,
+            reg.0
+                .get(&SceneId::new(DESERT_SCENE_ID))
+                .unwrap()
+                .music_profile_id,
             "desert"
         );
         assert_eq!(
-            reg.0.get(&SceneId::new(CASTLE_SCENE_ID)).unwrap().music_profile_id,
+            reg.0
+                .get(&SceneId::new(CASTLE_SCENE_ID))
+                .unwrap()
+                .music_profile_id,
             "castle"
         );
     }
@@ -186,14 +195,22 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
     );
     assert!(app.world().resource::<Assets<CastleStoneMaterial>>().len() >= 8);
     assert!(app.world().resource::<Assets<CastleRoofMaterial>>().len() >= 6);
-    assert!(!app.world().resource::<Assets<CastleWaterMaterial>>().is_empty());
-    assert!(!app.world().resource::<Assets<DesertMoonMaterial>>().is_empty());
+    assert!(
+        !app.world()
+            .resource::<Assets<CastleWaterMaterial>>()
+            .is_empty()
+    );
+    assert!(
+        !app.world()
+            .resource::<Assets<DesertMoonMaterial>>()
+            .is_empty()
+    );
 
     let root_names: Vec<String> = {
-        let mut q = app
-            .world_mut()
-            .query_filtered::<&Name, With<SceneRoot>>();
-        q.iter(app.world()).map(|n| n.as_str().to_string()).collect()
+        let mut q = app.world_mut().query_filtered::<&Name, With<SceneRoot>>();
+        q.iter(app.world())
+            .map(|n| n.as_str().to_string())
+            .collect()
     };
     assert!(root_names.contains(&"CastleSceneRoot".to_string()));
     assert!(!root_names.contains(&"DesertSceneRoot".to_string()));
@@ -235,7 +252,10 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
 #[test]
 fn castle_procedural_meshes_and_wgsl_shaders_are_valid() {
     for (name, mesh) in [
-        ("castle_tower", build_castle_tower_mesh(118.0, 108.0, 294.0, 6)),
+        (
+            "castle_tower",
+            build_castle_tower_mesh(118.0, 108.0, 294.0, 6),
+        ),
         ("turret_roof", build_turret_roof_mesh(134.0, 142.0, 0.34, 8)),
         ("radial_glow", build_radial_glow_mesh(92.0, 32)),
     ] {
@@ -281,12 +301,16 @@ fn castle_procedural_meshes_and_wgsl_shaders_are_valid() {
             !code.contains("#import"),
             "{name} must not use broken #import bevy_sprite paths in Bevy 0.20"
         );
-        assert!(!code.contains("pow("), "{name} should stay Metal-safe without pow()");
+        assert!(
+            !code.contains("pow("),
+            "{name} should stay Metal-safe without pow()"
+        );
         // Verify every smoothstep(a, b, x) with numeric literals has a < b (Metal requirement).
         for part in code.split("smoothstep(").skip(1) {
             let args: Vec<&str> = part.split(',').take(2).collect();
             if args.len() == 2
-                && let (Ok(lo), Ok(hi)) = (args[0].trim().parse::<f32>(), args[1].trim().parse::<f32>())
+                && let (Ok(lo), Ok(hi)) =
+                    (args[0].trim().parse::<f32>(), args[1].trim().parse::<f32>())
             {
                 assert!(
                     lo < hi,
@@ -296,4 +320,3 @@ fn castle_procedural_meshes_and_wgsl_shaders_are_valid() {
         }
     }
 }
-
