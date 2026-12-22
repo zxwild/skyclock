@@ -9,7 +9,7 @@ use rand::{RngExt, SeedableRng};
 use crate::curtain::{CurtainState, ease_curtain_close, ease_curtain_open};
 use crate::resources::{
     ActiveDifficulty, AnswerEvaluatedMessage, AudioCueMessage, GameClockState, GameConfigResource,
-    ProfileManagerResource, SpawnSceneMessage, SubmitAnswerRequest, SwitchSceneRequest,
+    ProfileManagerResource, SubmitAnswerRequest, SwitchSceneRequest,
 };
 use crate::scene_plugin::{
     ActiveScene, SceneRegistryResource, SceneRoot, swap_active_scene_behind_curtain,
@@ -202,7 +202,6 @@ fn advance_game_loop(
     mut submit_reader: MessageReader<SubmitAnswerRequest>,
     mut eval_writer: MessageWriter<AnswerEvaluatedMessage>,
     mut audio_writer: MessageWriter<AudioCueMessage>,
-    mut spawn_writer: MessageWriter<SpawnSceneMessage>,
 ) {
     let dt = time.delta_secs();
     let cfg = &config.0.game_loop;
@@ -217,12 +216,7 @@ fn advance_game_loop(
                 curtain.coverage = 1.0;
                 layout.panel_reveal = 0.0;
                 clock.spin_speed_intensity = 0.0;
-                swap_active_scene_behind_curtain(
-                    &mut commands,
-                    &mut active_scene,
-                    &scene_roots,
-                    &mut spawn_writer,
-                );
+                swap_active_scene_behind_curtain(&mut commands, &mut active_scene, &scene_roots);
                 loop_state.phase = GameLoopPhase::CurtainOpening;
                 loop_state.phase_elapsed = 0.0;
                 audio_writer.write(AudioCueMessage(AudioCue::CurtainWhoosh));
