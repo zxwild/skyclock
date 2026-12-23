@@ -41,7 +41,9 @@ pub mod palette {
 
     pub const ANSWER_BTN_BG: Color = Color::srgb(0.18, 0.66, 0.39);
     pub const ANSWER_BTN_HOVER: Color = Color::srgb(0.22, 0.74, 0.45);
-    pub const ANSWER_BTN_DISABLED: Color = Color::srgb(0.66, 0.72, 0.68);
+    pub const ANSWER_BTN_BORDER: Color = Color::srgb(0.11, 0.45, 0.25);
+    pub const ANSWER_BTN_DISABLED: Color = Color::srgb(0.87, 0.88, 0.90);
+    pub const ANSWER_BTN_DISABLED_BORDER: Color = Color::srgb(0.72, 0.74, 0.77);
 
     pub const DAY_ACTIVE_BG: Color = Color::srgb(1.0, 0.86, 0.40);
     pub const DAY_ACTIVE_BORDER: Color = Color::srgb(0.86, 0.56, 0.12);

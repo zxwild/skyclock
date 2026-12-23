@@ -90,6 +90,142 @@ fn layout_app() -> App {
     app
 }
 
+fn click(world: &mut World, entity: Entity) {
+    use bevy::picking::{
+        backend::HitData,
+        pointer::{Location, PointerId},
+    };
+    use bevy::window::WindowRef;
+
+    let window = world
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(world)
+        .unwrap();
+    let location = Location {
+        target: bevy::camera::NormalizedRenderTarget::Window(
+            WindowRef::Primary.normalize(Some(window)).unwrap(),
+        ),
+        position: Vec2::ZERO,
+    };
+    world.trigger(PointerClick {
+        entity,
+        pointer: Pointer::new(PointerId::Mouse, location),
+        button: PointerButton::Primary,
+        hit: HitData::new(window, 0., None, None),
+        duration: Duration::from_millis(30),
+        count: 1,
+    });
+}
+
+#[test]
+fn missing_period_prompts_without_submitting_and_resets_each_round() {
+    let mut app = layout_app();
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    app.update();
+    let world = app.world_mut();
+    let submit = world
+        .query_filtered::<Entity, With<SubmitAnswerButton>>()
+        .single(world)
+        .unwrap();
+    let halo = world
+        .query_filtered::<Entity, With<PeriodHalo>>()
+        .single(world)
+        .unwrap();
+    let fill = |app: &App| app.world().get::<BackgroundColor>(submit).unwrap().0;
+    let visible = |app: &App| *app.world().get::<Visibility>(halo).unwrap() != Visibility::Hidden;
+    let ring = |app: &App| app.world().get::<BorderGradient>(halo).unwrap().clone();
+
+    for period in [DayPeriod::Day, DayPeriod::Night] {
+        assert_eq!(app.world().resource::<AnswerInputState>().period, None);
+        assert_eq!(fill(&app), palette::ANSWER_BTN_DISABLED);
+        assert!(!visible(&app));
+        let world = app.world_mut();
+        let mut options = world.query::<(Entity, &PeriodOptionButton, &BackgroundColor)>();
+        assert!(
+            options
+                .iter(world)
+                .all(|(_, _, bg)| bg.0 == palette::PERIOD_INACTIVE_BG)
+        );
+        let option = options
+            .iter(world)
+            .find(|(_, btn, _)| btn.0 == period)
+            .unwrap()
+            .0;
+        let stack = |id| world.get::<bevy::ui::ComputedStackIndex>(id).unwrap().0;
+        assert!(
+            stack(halo) < stack(option),
+            "the glow must not tint the labels"
+        );
+        click(world, submit);
+        assert!(world.resource::<Messages<SubmitAnswerRequest>>().is_empty());
+        app.update();
+        assert!(visible(&app));
+        assert_eq!(fill(&app), palette::ANSWER_BTN_DISABLED);
+        let first = ring(&app);
+        app.update();
+        assert_ne!(ring(&app), first);
+        for _ in 0..8 {
+            app.update();
+        }
+        assert!(!visible(&app));
+        assert_eq!(
+            app.world().resource::<GameLoopState>().phase,
+            GameLoopPhase::AwaitingAnswer
+        );
+
+        click(app.world_mut(), submit);
+        app.update();
+        assert!(visible(&app));
+        click(app.world_mut(), option);
+        app.update();
+        assert!(!visible(&app));
+        assert_eq!(fill(&app), palette::ANSWER_BTN_BG);
+        click(app.world_mut(), submit);
+        let requests = app.world().resource::<Messages<SubmitAnswerRequest>>();
+        assert_eq!(requests.len(), 1);
+        let answer = requests.iter_current_update_messages().next().unwrap().0;
+        assert!(
+            matches!(answer, PlayerAnswer::TwelveHour { period: chosen, .. } if chosen == period)
+        );
+        app.update();
+        app.world_mut().resource_mut::<GameLoopState>().round_number += 1;
+        app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+        app.update();
+    }
+}
+
+#[test]
+fn twenty_four_hour_submit_needs_no_period() {
+    let mut app = layout_app();
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    app.world_mut()
+        .resource_mut::<ActiveDifficulty>()
+        .stage
+        .time_format = TimeFormat::TwentyFourHour;
+    app.update();
+    let world = app.world_mut();
+    let (submit, bg) = world
+        .query_filtered::<(Entity, &BackgroundColor), With<SubmitAnswerButton>>()
+        .single(world)
+        .unwrap();
+    assert_eq!(bg.0, palette::ANSWER_BTN_BG);
+    click(world, submit);
+    let requests = world.resource::<Messages<SubmitAnswerRequest>>();
+    assert!(matches!(
+        requests.iter_current_update_messages().next().unwrap().0,
+        PlayerAnswer::TwentyFourHour { .. }
+    ));
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(
+        *world
+            .query_filtered::<&Visibility, With<PeriodHalo>>()
+            .single(world)
+            .unwrap(),
+        Visibility::Hidden
+    );
+}
+
 fn check_layout(app: &mut App, expected_count: usize, case: &str) {
     let world = app.world_mut();
     let dpi = world

@@ -1,5 +1,6 @@
 pub use crate::panel_metrics::{AnswerPanelMetrics, PanelMode};
 use bevy::input::mouse::MouseScrollUnit;
+use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::{FontSize, LineBreak, LineHeight};
 use clock_core::{
@@ -25,7 +26,7 @@ pub struct AnswerInputState {
     pub hour: RollerWheel,
     pub minute: RollerWheel,
     pub second: RollerWheel,
-    pub period: DayPeriod,
+    pub period: Option<DayPeriod>,
     pub time_format: TimeFormat,
     pub show_second_hand: bool,
     synced_stage_id: String,
@@ -42,7 +43,7 @@ impl AnswerInputState {
             } else {
                 vec![0]
             }),
-            period: DayPeriod::Day,
+            period: None,
             time_format: stage.time_format,
             show_second_hand: stage.show_second_hand,
             synced_stage_id: stage.id.clone(),
@@ -66,6 +67,9 @@ impl AnswerInputState {
         } else {
             vec![0]
         });
+        if self.time_format != stage.time_format {
+            self.period = None;
+        }
         self.time_format = stage.time_format;
         self.show_second_hand = stage.show_second_hand;
         self.synced_stage_id = stage.id.clone();
@@ -79,7 +83,7 @@ impl AnswerInputState {
         }
         self.minute.set_value_snapped(0);
         self.second.set_value_snapped(0);
-        self.period = DayPeriod::Day;
+        self.period = None;
     }
 
     pub fn wheel_mut(&mut self, kind: RollerKind) -> &mut RollerWheel {
@@ -98,22 +102,22 @@ impl AnswerInputState {
         }
     }
 
-    /// Builds the typed [`PlayerAnswer`] ready to be dispatched to `clock-engine`.
-    pub fn build_answer(&self) -> PlayerAnswer {
+    /// A 12-hour answer is incomplete until the child chooses a period.
+    pub fn build_answer(&self) -> Option<PlayerAnswer> {
         let sec = self.show_second_hand.then_some(self.second.value());
-        match self.time_format {
+        Some(match self.time_format {
             TimeFormat::TwelveHour => PlayerAnswer::TwelveHour {
                 hour: self.hour.value(),
                 minute: self.minute.value(),
                 second: sec,
-                period: self.period,
+                period: self.period?,
             },
             TimeFormat::TwentyFourHour => PlayerAnswer::TwentyFourHour {
                 hour: self.hour.value(),
                 minute: self.minute.value(),
                 second: sec,
             },
-        }
+        })
     }
 }
 
@@ -155,6 +159,16 @@ struct FeedbackBannerText;
 
 #[derive(Component)]
 struct SubmitAnswerButton;
+
+#[derive(Component)]
+struct SubmitAnswerLabel;
+
+#[derive(Component, Default)]
+struct PeriodHalo {
+    remaining: f32,
+}
+
+const PERIOD_HALO_SECONDS: f32 = 1.8;
 
 /// Stable roles let the same entities, input state and pointer observers survive reflow.
 #[derive(Component, Clone, Copy, Debug)]
@@ -360,7 +374,8 @@ impl Plugin for AnswerPanelUiPlugin {
                     apply_panel_metrics,
                     tick_roller_animations,
                     render_rollers_and_controls,
-                    render_feedback_and_submit_button,
+                    render_submit_controls,
+                    render_feedback,
                 )
                     .chain(),
             );
@@ -518,6 +533,27 @@ fn spawn_answer_panel_ui(
         .with_children(|toggle| {
             spawn_period_button(toggle, DayPeriod::Day, icons.sun.clone());
             spawn_period_button(toggle, DayPeriod::Night, icons.moon.clone());
+
+            // Keep the glow behind both options in row and column layouts.
+            let stops = vec![ColorStop::auto(Color::NONE); 5];
+            toggle.spawn((
+                PeriodHalo::default(),
+                ZIndex(-1),
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(-6.),
+                    right: px(-6.),
+                    top: px(-6.),
+                    bottom: px(-6.),
+                    border: UiRect::all(px(3.)),
+                    border_radius: BorderRadius::all(px(24.)),
+                    ..default()
+                },
+                BorderGradient::from(LinearGradient::to_bottom_right(stops)),
+                BoxShadow::new(Color::NONE, px(0.), px(0.), px(1.), px(6.)),
+                Visibility::Hidden,
+                Pickable::IGNORE,
+            ));
         });
 
         // 4. Contextual feedback banner (Celebration or Clear Right-Answer Demonstration).
@@ -553,6 +589,7 @@ fn spawn_answer_panel_ui(
         root.spawn((
             Name::new("SubmitAnswerButton"),
             SubmitAnswerButton,
+            Hovered::default(),
             PanelPart::Submit,
             Node {
                 width: Val::Percent(100.0),
@@ -563,19 +600,19 @@ fn spawn_answer_panel_ui(
                 align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(palette::ANSWER_BTN_BG),
-            BorderColor::all(Color::srgb(0.11, 0.45, 0.25)),
+            BackgroundColor(palette::ANSWER_BTN_DISABLED),
+            BorderColor::all(palette::ANSWER_BTN_DISABLED_BORDER),
         ))
         .observe(on_click_submit_answer)
-        .observe(on_hover_submit_answer)
-        .observe(on_out_submit_answer)
         .with_children(|btn| {
             btn.spawn((
+                SubmitAnswerLabel,
                 PanelLabel::Submit,
                 wrapped(Justify::Center),
                 Text::default(),
                 ui_font(16.),
-                TextColor(Color::WHITE),
+                TextColor(palette::INK_DARK),
+                Pickable::IGNORE,
             ));
         });
     });
@@ -940,9 +977,10 @@ fn on_click_period_button(
         return;
     }
     if let Ok(btn) = btn_q.get(trigger.entity)
-        && input.period != btn.0
+        && input.time_format == TimeFormat::TwelveHour
+        && input.period != Some(btn.0)
     {
-        input.period = btn.0;
+        input.period = Some(btn.0);
         audio.write(AudioCueMessage(AudioCue::PeriodToggle));
     }
 }
@@ -951,38 +989,19 @@ fn on_click_submit_answer(
     _trigger: On<PointerClick>,
     loop_state: Res<GameLoopState>,
     input: Res<AnswerInputState>,
+    mut halo: Single<&mut PeriodHalo>,
     mut submit: MessageWriter<SubmitAnswerRequest>,
     mut audio: MessageWriter<AudioCueMessage>,
 ) {
     if loop_state.phase != GameLoopPhase::AwaitingAnswer {
         return;
     }
+    let Some(answer) = input.build_answer() else {
+        halo.remaining = PERIOD_HALO_SECONDS;
+        return;
+    };
     audio.write(AudioCueMessage(AudioCue::ButtonClick));
-    submit.write(SubmitAnswerRequest(input.build_answer()));
-}
-
-fn on_hover_submit_answer(
-    _trigger: On<PointerOver>,
-    loop_state: Res<GameLoopState>,
-    mut btn_q: Query<&mut BackgroundColor, With<SubmitAnswerButton>>,
-) {
-    if loop_state.phase == GameLoopPhase::AwaitingAnswer
-        && let Ok(mut bg) = btn_q.single_mut()
-    {
-        bg.0 = palette::ANSWER_BTN_HOVER;
-    }
-}
-
-fn on_out_submit_answer(
-    _trigger: On<PointerOut>,
-    loop_state: Res<GameLoopState>,
-    mut btn_q: Query<&mut BackgroundColor, With<SubmitAnswerButton>>,
-) {
-    if loop_state.phase == GameLoopPhase::AwaitingAnswer
-        && let Ok(mut bg) = btn_q.single_mut()
-    {
-        bg.0 = palette::ANSWER_BTN_BG;
-    }
+    submit.write(SubmitAnswerRequest(answer));
 }
 
 // ---------------------------------------------------------------------------
@@ -996,10 +1015,8 @@ fn sync_input_state_with_round_and_difficulty(
 ) {
     input.sync_to_stage(&difficulty.stage);
 
-    // Reset roller values cleanly when a new round enters PanelSlidingIn.
-    if loop_state.phase == GameLoopPhase::PanelSlidingIn
-        && input.last_synced_round != loop_state.round_number
-    {
+    // A fresh spin starts a new question, even if the difficulty is unchanged.
+    if input.last_synced_round != loop_state.round_number {
         input.last_synced_round = loop_state.round_number;
         input.reset_for_new_round();
     }
@@ -1095,7 +1112,7 @@ fn render_rollers_and_controls(
     }
 
     for (btn, mut bg, mut border) in &mut period_btn_q {
-        let selected = input.period == btn.0;
+        let selected = input.period == Some(btn.0);
         match (btn.0, selected) {
             (DayPeriod::Day, true) => {
                 bg.0 = palette::DAY_ACTIVE_BG;
@@ -1113,7 +1130,7 @@ fn render_rollers_and_controls(
     }
 
     for (lbl, mut color) in &mut period_lbl_q {
-        let selected = input.period == lbl.0;
+        let selected = input.period == Some(lbl.0);
         color.0 = match (lbl.0, selected) {
             (DayPeriod::Night, true) => Color::WHITE,
             _ => palette::INK_DARK,
@@ -1121,8 +1138,64 @@ fn render_rollers_and_controls(
     }
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn render_feedback_and_submit_button(
+fn render_submit_controls(
+    time: Res<Time>,
+    loop_state: Res<GameLoopState>,
+    input: Res<AnswerInputState>,
+    button: Single<(&Hovered, &mut BackgroundColor, &mut BorderColor), With<SubmitAnswerButton>>,
+    mut label: Single<&mut TextColor, With<SubmitAnswerLabel>>,
+    halo: Single<(
+        &mut PeriodHalo,
+        &mut Visibility,
+        &mut BorderGradient,
+        &mut BoxShadow,
+    )>,
+) {
+    let awaiting = loop_state.phase == GameLoopPhase::AwaitingAnswer;
+    let ready = input.build_answer().is_some();
+    let (hover, mut bg, mut border) = button.into_inner();
+    let (fill, edge, ink) = if awaiting && ready {
+        let fill = if hover.get() {
+            palette::ANSWER_BTN_HOVER
+        } else {
+            palette::ANSWER_BTN_BG
+        };
+        (fill, palette::ANSWER_BTN_BORDER, Color::WHITE)
+    } else {
+        (
+            palette::ANSWER_BTN_DISABLED,
+            palette::ANSWER_BTN_DISABLED_BORDER,
+            palette::INK_DARK,
+        )
+    };
+    bg.set_if_neq(BackgroundColor(fill));
+    border.set_if_neq(BorderColor::all(edge));
+    label.set_if_neq(TextColor(ink));
+
+    let (mut halo, mut visibility, mut gradient, mut shadow) = halo.into_inner();
+    if halo.remaining <= 0. {
+        return;
+    }
+    halo.remaining = (halo.remaining - time.delta_secs()).max(0.);
+    if !awaiting || ready || halo.remaining == 0. {
+        halo.remaining = 0.;
+        *visibility = Visibility::Hidden;
+        return;
+    }
+    visibility.set_if_neq(Visibility::Inherited);
+    let progress = 1. - halo.remaining / PERIOD_HALO_SECONDS;
+    let alpha = (halo.remaining / 0.45).min(1.);
+    let hue = 190. + 360. * progress;
+    if let Gradient::Linear(ring) = &mut gradient.0[0] {
+        for (i, stop) in ring.stops.iter_mut().enumerate() {
+            stop.color = Color::hsla((hue + i as f32 * 75.) % 360., 0.9, 0.54, alpha);
+        }
+    }
+    // Only a faint tint should show through the gap between the two buttons.
+    shadow.0[0].color = Color::hsla(hue % 360., 0.95, 0.55, 0.14 * alpha);
+}
+
+fn render_feedback(
     loop_state: Res<GameLoopState>,
     clock: Res<GameClockState>,
     difficulty: Res<ActiveDifficulty>,
@@ -1133,19 +1206,7 @@ fn render_feedback_and_submit_button(
         With<FeedbackBannerRoot>,
     >,
     mut banner_text_q: Query<&mut Text, With<FeedbackBannerText>>,
-    mut submit_btn_q: Query<
-        &mut BackgroundColor,
-        (With<SubmitAnswerButton>, Without<FeedbackBannerRoot>),
-    >,
 ) {
-    if let Ok(mut bg) = submit_btn_q.single_mut() {
-        if loop_state.phase != GameLoopPhase::AwaitingAnswer {
-            bg.0 = palette::ANSWER_BTN_DISABLED;
-        } else if bg.0 == palette::ANSWER_BTN_DISABLED {
-            bg.0 = palette::ANSWER_BTN_BG;
-        }
-    }
-
     let Ok((mut node, mut bg, mut border)) = banner_q.single_mut() else {
         return;
     };

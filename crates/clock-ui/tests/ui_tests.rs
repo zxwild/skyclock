@@ -325,10 +325,12 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
         let mut input = app.world_mut().resource_mut::<AnswerInputState>();
         assert_eq!(input.time_format, TimeFormat::TwelveHour);
         assert!(!input.show_second_hand);
+        assert_eq!(input.period, None);
+        assert!(input.build_answer().is_none());
         input.hour.set_value_snapped(t12.hour);
         input.minute.set_value_snapped(t12.minute);
-        input.period = t12.period;
-        input.build_answer()
+        input.period = Some(t12.period);
+        input.build_answer().unwrap()
     };
     assert!(matches!(answer, PlayerAnswer::TwelveHour { .. }));
 
@@ -351,16 +353,17 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
 
     let input = app.world().resource::<AnswerInputState>();
     assert_eq!(input.time_format, TimeFormat::TwentyFourHour);
+    assert_eq!(input.period, None);
     assert!(input.show_second_hand);
     assert_eq!(input.hour.len(), 24);
     assert_eq!(input.minute.len(), 60);
     assert_eq!(input.second.len(), 12); // 0, 5, 10, ..., 55
     assert!(matches!(
         input.build_answer(),
-        PlayerAnswer::TwentyFourHour {
+        Some(PlayerAnswer::TwentyFourHour {
             second: Some(_),
             ..
-        }
+        })
     ));
 
     // 7. Verify persisted profile reloads cleanly from disk with Russian preference & stats intact!

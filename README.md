@@ -7,8 +7,8 @@ SkyClock is a desktop game that teaches children to read an analog clock. The sc
 ## How to play
 
 1. Wait for the hands to stop. Read the short hour hand first, then the long minute hand.
-2. Scroll or drag each wheel, or use **+** and **−**. In 12-hour mode, choose **Night & Morning** for AM or **Day & Evening** for PM.
-3. Press **Answer**. If you miss, the game shows the correct time.
+2. Scroll or drag each wheel, or use **+** and **−**. In 12-hour mode, choose **Night & Morning** for AM or **Day & Evening** for PM on every turn.
+3. Press **Answer**. If the button is gray, tapping it highlights the missing choice without counting an attempt. If you miss, the game shows the correct time.
 
 Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally.
 
