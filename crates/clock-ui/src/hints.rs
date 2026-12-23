@@ -1,4 +1,4 @@
-//! Optional hand hints. Only the small glass discs use a custom material.
+//! Optional hand hints. Only the small bubbles use a custom material.
 //! Bevy UI handles text shaping, picking and the logical / physical pixel conversion.
 use bevy::asset::{AssetPath, embedded_asset, embedded_path};
 use bevy::prelude::*;
@@ -11,6 +11,7 @@ use clock_engine::resources::{
     ActiveDifficulty, AudioCueMessage, ClockTheme, GameClockState, GameConfigResource,
     LocalizationResource,
 };
+use clock_engine::scene_plugin::{ActiveScene, SceneRegistryResource};
 use clock_engine::viewport::{
     BASE_CLOCK_DIAMETER, LayoutState, WORLD_HEIGHT, compute_responsive_ui_scale,
     sync_viewports_and_clock_scale,
@@ -44,7 +45,9 @@ struct HintGlass {
     #[uniform(0)]
     rim: Vec4, // Linear RGB and shimmer phase.
     #[uniform(1)]
-    sheen: Vec4, // Linear RGB and burst start time, negative when idle.
+    sheen: Vec4, // Sky reflection and burst start time, negative between bursts.
+    #[uniform(2)]
+    bubble: Vec4, // Scene tint and persistent reveal flag.
 }
 
 impl UiMaterial for HintGlass {
@@ -63,7 +66,6 @@ const BURST_SECS: f64 = 0.68;
 struct Hint {
     hand: usize,
     answer: String,
-    born: f64,
     opened: Option<f64>,
     size: f32,
     label: Entity,
@@ -109,7 +111,7 @@ fn reveal(
 
 // The enamel and hand colors come from the world. Dawn adds peach highlights,
 // dusk adds rose and the night palette shifts toward cool moonlight.
-fn glass_for(hand: usize, theme: &ClockTheme, clock: &GameClockState) -> HintGlass {
+fn glass_for(hand: usize, theme: &ClockTheme, clock: &GameClockState, accent: Color) -> HintGlass {
     let w = clock.diurnal.weights;
     let sky = vec3(1., 0.62, 0.28) * w.morning
         + vec3(0.18, 0.92, 1.) * w.day
@@ -121,11 +123,18 @@ fn glass_for(hand: usize, theme: &ClockTheme, clock: &GameClockState) -> HintGla
         theme.second_hand_hint_color,
     ][hand];
     let enamel = theme.bezel_color.to_linear().to_vec4().truncate();
-    let accent = hand_color.to_linear().to_vec4().truncate();
+    // Interpolate hues once on spawn. Mixing complementary RGB colors would grey the film.
+    let dye = Hsva::from(accent).mix(&Hsva::from(hand_color), 0.32);
+    let bubble = Color::hsv(dye.hue, 0.91, 1.)
+        .to_linear()
+        .to_vec4()
+        .truncate();
+    let hand_tint = hand_color.to_linear().to_vec4().truncate();
     let bright = |v: Vec3| v / v.max_element().max(0.06);
     HintGlass {
-        rim: bright(accent.lerp(enamel, 0.23)).extend(hand as f32 * 2.1),
-        sheen: bright(sky.lerp(enamel, 0.32)).extend(-1.),
+        rim: bright(hand_tint.lerp(enamel, 0.18)).extend(hand as f32 * 2.1),
+        sheen: bright(sky.lerp(enamel, 0.18)).extend(-1.),
+        bubble: bubble.extend(0.),
     }
 }
 
@@ -137,8 +146,9 @@ fn sync_hints(
     clock: Res<GameClockState>,
     difficulty: Res<ActiveDifficulty>,
     theme: Res<ClockTheme>,
+    active: Res<ActiveScene>,
+    scenes: Res<SceneRegistryResource>,
     i18n: Res<LocalizationResource>,
-    time: Res<Time>,
     mut materials: ResMut<Assets<HintGlass>>,
     hints: Query<(Entity, &Hint)>,
     mut texts: Query<&mut Text>,
@@ -182,6 +192,13 @@ fn sync_hints(
     let Some(question) = current.as_ref() else {
         return;
     };
+    let accent = scenes
+        .0
+        .get(&active.current)
+        .map_or(theme.bezel_color, |m| {
+            let [r, g, b] = m.accent_rgb;
+            Color::srgb(r, g, b)
+        });
     for (hand, value) in question.values.iter().enumerate() {
         let Some(value) = value else { continue };
         let answer = if hand == 0 && question.format == TimeFormat::TwelveHour {
@@ -203,7 +220,7 @@ fn sync_hints(
                     ..default()
                 },
                 // Keep the glyph readable while the GPU warms up the material pipeline.
-                BackgroundColor(Color::srgba(0.02, 0.04, 0.14, 0.32)),
+                BackgroundColor(accent.with_alpha(0.14)),
                 GlobalZIndex(150),
             ))
             .observe(reveal)
@@ -221,7 +238,7 @@ fn sync_hints(
                     height: percent(170),
                     ..default()
                 },
-                MaterialNode(materials.add(glass_for(hand, &theme, &clock))),
+                MaterialNode(materials.add(glass_for(hand, &theme, &clock, accent))),
             ))
             .id();
         let label = commands
@@ -229,7 +246,8 @@ fn sync_hints(
                 ChildOf(root),
                 Pickable::IGNORE,
                 Text::new("?"),
-                ui_font_bold(34.),
+                ui_font_bold(30.),
+                TextColor(Color::srgba(1., 1., 1., 0.94)),
                 TextLayout::linebreak(LineBreak::NoWrap),
                 LineHeight::RelativeToFont(1.),
                 TextShadow {
@@ -244,6 +262,10 @@ fn sync_hints(
                 Pickable::IGNORE,
                 Text::new(i18n.0.tr(units[hand])),
                 ui_font_bold(13.),
+                TextShadow {
+                    offset: vec2(0., 1.),
+                    color: Color::srgba(0., 0., 0.12, 0.8),
+                },
                 LineHeight::RelativeToFont(1.),
                 TextLayout::linebreak(LineBreak::NoWrap),
                 Node {
@@ -255,7 +277,6 @@ fn sync_hints(
         commands.entity(root).insert(Hint {
             hand,
             answer,
-            born: time.elapsed_secs_f64(),
             opened: None,
             size: 1.,
             label,
@@ -414,15 +435,11 @@ fn animate_hints(
     for (root, hint) in &hints {
         let elapsed = hint.opened.map(|t| (now - t) as f32);
         let growing = elapsed.map_or(0., |t| 1. - (1. - t / 0.22).max(0.).powi(3));
-        let enter = 1. - (1. - (now - hint.born) as f32 / 0.24).max(0.).powi(3);
-        let scale = hint.size * (0.55 + 0.45 * enter) * (1. + (OPEN_SCALE - 1.) * growing);
+        let scale = hint.size * (1. + (OPEN_SCALE - 1.) * growing);
         let mut transform = transforms.get_mut(root).unwrap();
         if transform.scale.x != scale {
             transform.scale = Vec2::splat(scale);
         }
-        let handle = &glass_nodes.get(hint.glass).unwrap().0;
-        let glass = materials.get(handle).unwrap();
-        let burst = elapsed.is_some_and(|t| t < BURST_SECS as f32);
         let (mut text, mut font, mut color) = labels.get_mut(hint.label).unwrap();
         if elapsed.is_some() && text.0 == "?" {
             text.0.clone_from(&hint.answer);
@@ -430,19 +447,29 @@ fn animate_hints(
         let compact = nodes.get(hint.unit).unwrap().display != Display::None;
         let size = match (compact, text.0.len()) {
             (true, _) => 23.,
+            (false, _) if elapsed.is_none() => 30.,
             (false, 1) => 34.,
             _ => 28.,
         };
         if font.font_size != bevy::text::FontSize::Px(size) {
             font.font_size = bevy::text::FontSize::Px(size);
         }
+        // Leave the question mark still. Only the film shifts gently before a tap.
+        let Some(elapsed) = elapsed else {
+            continue;
+        };
+        let handle = &glass_nodes.get(hint.glass).unwrap().0;
+        let glass = materials.get(handle).unwrap();
         let pulse = 0.5 + 0.5 * (time.elapsed_secs_wrapped() * 3. + glass.rim.w).sin();
         let tint = glass.rim.truncate().lerp(glass.sheen.truncate(), pulse);
         let ink = Vec3::ONE.lerp(tint, 0.16 + 0.34 * pulse);
         color.0 = Color::linear_rgb(ink.x, ink.y, ink.z);
-        // Widen the effect quad only for the brief shower. Idle shimmer uses GPU time alone.
-        if burst != (glass.sheen.w >= 0.) {
-            materials.get_mut(handle).unwrap().sheen.w = if burst {
+        // Keep the rim lit after the burst ends and the effect quad shrinks again.
+        let burst = elapsed < BURST_SECS as f32;
+        if glass.bubble.w == 0. || burst != (glass.sheen.w >= 0.) {
+            let mut glass = materials.get_mut(handle).unwrap();
+            glass.bubble.w = 1.;
+            glass.sheen.w = if burst {
                 time.elapsed_secs_wrapped()
             } else {
                 -1.

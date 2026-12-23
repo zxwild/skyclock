@@ -82,11 +82,89 @@ fn illumination_tracks_scene_and_game_time() {
     let noon = GameClockState::from_time(GameTime::new(12, 0, 0).unwrap(), &cfg);
     let midnight = GameClockState::from_time(GameTime::new(0, 0, 0).unwrap(), &cfg);
     let theme = ClockTheme::default();
-    let glass = glass_for(0, &theme, &noon);
-    assert_ne!(glass.sheen, glass_for(0, &theme, &midnight).sheen);
+    let alpine = Color::srgb(0.19, 0.57, 0.65);
+    let desert = Color::srgb(0.92, 0.66, 0.24);
+    let glass = glass_for(0, &theme, &noon, alpine);
+    assert_ne!(glass.sheen, glass_for(0, &theme, &midnight, alpine).sheen);
+    assert_ne!(glass.bubble, glass_for(0, &theme, &noon, desert).bubble);
+    for hand in 0..3 {
+        let tint = glass_for(hand, &theme, &noon, alpine).bubble.truncate();
+        assert!(tint.max_element() - tint.min_element() > 0.8);
+    }
     let ocean = ClockTheme {
         bezel_color: Color::srgb(0., 0.4, 0.95),
         ..theme
     };
-    assert_ne!(glass.rim, glass_for(0, &ocean, &noon).rim);
+    assert_ne!(glass.rim, glass_for(0, &ocean, &noon, alpine).rim);
+}
+
+#[test]
+fn only_a_revealed_bubble_lights_up_and_stays_lit_after_the_burst() {
+    use std::time::Duration;
+
+    let mut app = App::new();
+    app.init_resource::<Time>()
+        .init_resource::<Assets<HintGlass>>()
+        .add_systems(Update, animate_hints);
+    let clock =
+        GameClockState::from_time(GameTime::new(10, 10, 34).unwrap(), &GameConfig::default());
+    let world = app.world_mut();
+    let material = glass_for(
+        0,
+        &ClockTheme::default(),
+        &clock,
+        Color::srgb(0.19, 0.57, 0.65),
+    );
+    let handle = world.resource_mut::<Assets<HintGlass>>().add(material);
+    let glass = world
+        .spawn((Node::default(), MaterialNode(handle.clone())))
+        .id();
+    let label = world.spawn(Text::new("?")).id();
+    let unit = world
+        .spawn(Node {
+            display: Display::None,
+            ..default()
+        })
+        .id();
+    let root = world
+        .spawn((
+            Node::default(),
+            Hint {
+                hand: 0,
+                answer: "10".into(),
+                opened: None,
+                size: 1.,
+                label,
+                unit,
+                glass,
+            },
+        ))
+        .id();
+    let state = |app: &App| {
+        let world = app.world();
+        let material = world.resource::<Assets<HintGlass>>().get(&handle).unwrap();
+        (
+            material.bubble.w,
+            material.sheen.w >= 0.,
+            world.get::<UiTransform>(root).unwrap().scale.x,
+        )
+    };
+    app.update();
+    let ink = app.world().get::<TextColor>(label).unwrap().0;
+    app.world_mut()
+        .resource_mut::<Time>()
+        .advance_by(Duration::from_secs(1));
+    app.update();
+    assert_eq!(state(&app), (0., false, 1.));
+    assert_eq!(app.world().get::<TextColor>(label).unwrap().0, ink);
+
+    app.world_mut().get_mut::<Hint>(root).unwrap().opened = Some(1.);
+    app.update();
+    assert_eq!(state(&app), (1., true, 1.));
+    app.world_mut()
+        .resource_mut::<Time>()
+        .advance_by(Duration::from_secs(1));
+    app.update();
+    assert_eq!(state(&app), (1., false, OPEN_SCALE));
+    assert_eq!(app.world().get::<Text>(label).unwrap().0, "10");
 }
