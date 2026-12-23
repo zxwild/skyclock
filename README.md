@@ -1,126 +1,101 @@
-# SkyClock (Солнечные часы)
+# SkyClock
 
-Обучающая игра для детей младшего возраста, помогающая освоить определение времени по стрелочным часам. Написана на **Rust** с использованием игрового движка **Bevy 0.20**.
+SkyClock is a desktop game that teaches children to read an analog clock. The scenery and music follow the time on the dial. A sunrise or a light in a cottage window can help a child tell 6 AM from 6 PM.
 
-Вся графика (процедурные 3D-меши, SVG-силуэты, WGSL-шейдеры, SDF-атласы и системы частиц) и весь звук (полифонический синтезатор реального времени на `cpal`, звуковые эффекты, тематическая фоновая музыка, победные фанфары и мягкие мелодии при ошибке) генерируются полностью программно — без внешних текстур и аудиофайлов.
+![Alpine Mountains at 10:10 in the morning, with the answer wheels and time-of-day buttons](docs/screenshots/alpine-morning.png)
 
-## Основные возможности
+## How to play
 
-- **Единая модель времени и суточный цикл:** положение Солнца и полумесяца Луны, WGSL-шейдеры неба и поверхностей, освещение, огни, звёзды, северное сияние и настроение музыки синхронизированы с игровым временем.
-- **13 тематических миров (плагинная архитектура):**
-  - **Золотая пустыня (`desert`)** — барханы, пирамиды, оазис с пальмами, резной песчаный циферблат и восточный музыкальный профиль.
-  - **Волшебный лес (`fairy_forest`)** — вековые дубы, светящиеся грибы, лесной туман, светлячки, дубовый циферблат и лесной вальс 6/8.
-  - **Джунгли майя (`maya_jungle`)** — ступенчатый храм, водопад, тропические птицы и нефритовые часы. В композиции «Тайна нефритового храма» маримбе отвечает окарина, а ночью в джунглях слышны сверчки и лягушки.
-  - **Горные вершины (`mountains`)** — красная кабина канатной дороги над озером, водопад, шале с тёплым светом в окнах и часы с латунью и эдельвейсами. В вальсе «Эхо альпийской долины» альпийскому рогу отвечает флейта. На рассвете слышно пение птиц, к вечеру вступают струнные.
-  - **Вид из аквариума (`aquarium`)** — подводные каустики, кораллы, рыбки, жемчужный циферблат и морская мелодия с вибрафоном.
-  - **Средневековый замок (`castle`)** — крепостные башни, знамёна, факелы, ров, королевский циферблат и менестрельская музыка.
-  - **Небесная гавань (`sky_harbor`)** — парящие острова с маяком и мельницей, дирижабль, воздушные шары, латунный авиационный циферблат и оркестровый вальс 3/4.
-  - **Северный полюс (`north_pole`)** — северное сияние, гранёные айсберги, иглу, белый медвежонок, пингвин, нарвал, хрустальный циферблат и зимняя сюита 6/8.
-  - **Ещё 5 миров** — Солнечный пляж (`beach`), Железнодорожный виадук (`railway`), Японский сад (`japanese_garden`), Уютная ферма (`cozy_farm`) и Футуристический космодром (`spaceport`).
-- **20-этапная адаптивная сложность:** плавная прогрессия от полностью подписанного циферблата с целыми часами и подсказками (включая подсветку сектора текущего часа для пограничных значений вроде `11:55`) до циферблата без цифр с 12 делениями и тремя стрелками.
-- **12- и 24-часовой форматы без AM/PM:** в 12-часовом режиме используется стилизованный переключатель с иконками Солнца и Луны и локализованными подписями «День» / «Ночь».
-- **Объёмные цифровые ролики:** кнопки «+»/«−», циклическая прокрутка колесом мыши и тачпадом, перетаскивание курсором с магнитной фиксацией.
-- **Ширина панели ответа** меняется в разделе «Настройки → Ширина панели ответа» от 20% до 50% с шагом 5 процентных пунктов. По умолчанию панель занимает 40% окна. Изменение плавно применяется сразу и сохраняется для всех профилей.
-- **Локальные профили и автосохранение:** создание, выбор, редактирование, удаление, индивидуальный уровень сложности, статистика, настраиваемый масштаб часов в режиме ответа (`50%–120%`) и сохранение размера окна.
-- **Локализация (7 языков из коробки):** английский (по умолчанию), русский, испанский, немецкий, французский, китайский (упрощённый) и японский на базе Project Fluent (`.ftl`).
-- **Адаптивная вёрстка от 800×600 до 3440×1440, включая HiDPI.** Камеры симметрично кадрируют сцену по оставшейся ширине. Ролики и отступы подстраиваются под панель. На узких панелях единицы времени подписаны кратко, настройки открываются шестерёнкой, а кнопки «День» и «Ночь» стоят одна под другой.
+1. Wait for the hands to stop. Read the short hour hand first, then the long minute hand.
+2. Scroll or drag each wheel, or use **+** and **−**. In 12-hour mode, choose **Night & Morning** for AM or **Day & Evening** for PM.
+3. Press **Answer**. If you miss, the game shows the correct time.
 
-## Управление
+Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally.
 
-- **Мышь / тачпад:**
-  - Кнопки **«+»** и **«−»** над и под каждым цифровым роликом.
-  - **Колесо мыши / жест прокрутки тачпада** над роликом (циклическая прокрутка).
-  - **Перетаскивание курсором** вверх/вниз по барабану ролика с фиксацией ближайшего значения.
-  - Переключатель **«День / Ночь»** (в 12-часовом режиме) и крупная кнопка **«Ответить»**.
-  - Верхняя панель HUD: выбор/редактирование **профилей**, **статистика**, выбор **языка** и **сцены**.
-- **Клавиатура** (в окне создания/редактирования профиля): ввод имени (Unicode/кириллица), `Backspace`, `Enter` (сохранить), `Esc` (закрыть окно).
+Open **Settings** to adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Both settings apply to all profiles. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
 
-## Документация
+The interface is available in English, Russian, Spanish, German, French, Simplified Chinese and Japanese.
 
-- [Архитектура проекта](docs/ARCHITECTURE.md) — структура крейтов, ECS-плагины, трёхкамерное кадрирование с настраиваемой панелью, адаптивная сложность, DSP-граф аудио и хранение данных.
-- [Добавление новых сцен](docs/ADDING_SCENES.md) — пошаговое руководство по подключению новых миров (джунгли, горы, пляж и др.) без изменения ядра.
-- [Локализация и добавление языков](docs/LOCALIZATION.md) — добавление новых `.ftl`-файлов, склонения и проверка полноты ключей.
+## 13 worlds
 
----
+SkyClock picks a different world for each question and generates the scenery, clocks and music in code.
 
-## Сборка и запуск
+| Golden Desert at sunrise | Sky Harbor in the afternoon |
+| :---: | :---: |
+| ![A clock above a palm oasis at 6:15 AM](docs/screenshots/desert-sunrise.png) | ![Balloons and floating islands at 2:40 PM](docs/screenshots/harbor-afternoon.png) |
+| **Alpine Mountains at sunset** | **Sky Harbor at night** |
+| ![A mountain chalet and lake at 6:20 PM](docs/screenshots/alpine-sunset.png) | ![Sky Harbor under the stars at 10:10 PM](docs/screenshots/harbor-night.png) |
 
-### Общие требования
+The other ten worlds are Fairy Forest, Mayan Jungle, Aquarium View, Medieval Castle, North Pole, Sunny Beach, Railway Viaduct, Japanese Garden, Cozy Farm and Futuristic Spaceport.
 
-- **Rust** стабильной ветки (`>= 1.97`, рекомендуется актуальный релиз через [rustup.rs](https://rustup.rs/)).
-- GPU с поддержкой **Vulkan**, **Metal** или **DirectX 12** (аппаратное ускорение через `wgpu`).
+## Build and run
 
-### Linux (Ubuntu / Debian)
+SkyClock uses **Rust 2024** and **Bevy 0.20**. Install [Git](https://git-scm.com/downloads) and the prerequisites for your OS, then install stable Rust **1.97.1 or newer** with [rustup](https://rustup.rs/). If you already use rustup, run `rustup update stable`.
 
-1. Установите системные библиотеки для окна, ввода, звука и GPU:
-   ```bash
-   sudo apt-get update
-   sudo apt-get install -y \
-     build-essential pkg-config \
-     libasound2-dev libudev-dev libfontconfig1-dev \
-     libx11-dev libxkbcommon-dev libwayland-dev
-   ```
-   > Для Fedora / RHEL:
-   > ```bash
-   > sudo dnf install gcc-c++ pkgconf-pkg-config alsa-lib-devel systemd-devel fontconfig-devel \
-   >   libX11-devel libxkbcommon-devel wayland-devel
-   > ```
-   > Для Arch Linux:
-   > ```bash
-   > sudo pacman -S base-devel pkgconf alsa-lib systemd fontconfig libx11 libxkbcommon wayland
-   > ```
-2. Соберите и запустите игру:
-   ```bash
-   cargo run --release -p clock-app
-   ```
+### Linux
 
-### Windows (10 / 11)
+Install a Vulkan driver for your GPU (for example, `mesa-vulkan-drivers` for supported Intel and AMD GPUs on Debian or Ubuntu) and the packages for your distribution.
 
-1. Установите **Rust** (`x86_64-pc-windows-msvc`) через `rustup-init.exe`.
-2. Установите **Visual Studio Build Tools** (или Visual Studio 2022) с компонентом **«Разработка классических приложений на C++»** (*Desktop development with C++*, включает MSVC и Windows 10/11 SDK).
-   Дополнительные внешние библиотеки не требуются: аудио работает нативно через WASAPI (`cpal`), графика — через DirectX 12 / Vulkan (`wgpu`).
-3. Соберите и запустите игру из PowerShell / терминала:
-   ```powershell
-   cargo run --release -p clock-app
-   ```
+**Debian / Ubuntu**
 
-### macOS (Apple Silicon и Intel)
-
-1. Установите **Xcode Command Line Tools**:
-   ```bash
-   xcode-select --install
-   ```
-2. Установите **Rust** через `rustup`. Дополнительные библиотеки не требуются: графика использует **Metal**, звук — **CoreAudio** нативно.
-3. Соберите и запустите игру:
-   ```bash
-   cargo run --release -p clock-app
-   ```
-
-### Тестирование и статический анализ
-
-```bash
-# Запуск всех автотестов по всему workspace (ядро, движок, UI, аудио, сцены)
-cargo test --workspace
-
-# Проверка линтером без предупреждений
-cargo clippy --workspace --all-targets -- -D warnings
-
-# Релизная сборка исполняемого файла
-cargo build --release -p clock-app
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config libasound2-dev libudev-dev libfontconfig-dev \
+  libx11-dev libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libvulkan1
 ```
 
-### Расположение исполняемого файла, конфигов и сохранений
+**Fedora / RHEL**
 
-При распространении собранного бинарника (`target/release/clock-app` или `clock-app.exe`) рядом с ним можно разместить каталоги `config/` и `locales/` (если их нет, приложение использует встроенные значения по умолчанию и встроенные переводы).
+```sh
+sudo dnf install gcc-c++ pkgconf-pkg-config alsa-lib-devel systemd-devel fontconfig-devel \
+  libX11-devel libxkbcommon-x11 libxkbcommon-devel wayland-devel vulkan-loader
+```
 
-Профили детей и пользовательские переопределения конфигурации автоматически сохраняются в стандартных системных каталогах ОС:
+**Arch Linux**
 
-| ОС | Профили (`profiles.json`) | Пользовательский конфиг (`game_config.toml`) |
+```sh
+sudo pacman -S --needed base-devel pkgconf alsa-lib systemd fontconfig libx11 libxcursor \
+  libxrandr libxi libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader
+```
+
+### Windows 10 / 11
+
+Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**, including MSVC and the Windows SDK. Choose the **MSVC** toolchain in rustup. Graphics require DirectX 12 or Vulkan.
+
+### macOS
+
+On Apple silicon or Intel Macs with Metal support, run `xcode-select --install` to install the Xcode Command Line Tools.
+
+### All platforms
+
+Run these commands in a terminal or PowerShell.
+
+```sh
+git clone https://github.com/zxwild/skyclock.git
+cd skyclock
+cargo run --locked --release -p clock-app
+```
+
+The English window title is **Sunny Clock**. To build without launching, use `cargo build --locked --release -p clock-app`. The executable is `target/release/clock-app` (`clock-app.exe` on Windows). It includes default settings and translations.
+
+## Local files
+
+To customize the game, copy [the default configuration](config/default_config.toml) to the settings folder as `game_config.toml`. The game saves profiles in `profiles.json`.
+
+| OS | Profiles folder | Settings folder |
 | --- | --- | --- |
-| **Linux** | `~/.local/share/clockgame/profiles.json` | `~/.config/clockgame/game_config.toml` |
-| **macOS** | `~/Library/Application Support/org.clockgame.ClockGame/profiles.json` | `~/Library/Application Support/org.clockgame.ClockGame/game_config.toml` |
-| **Windows** | `%LOCALAPPDATA%\clockgame\ClockGame\data\profiles.json` | `%APPDATA%\clockgame\ClockGame\config\game_config.toml` |
+| Linux | `~/.local/share/clockgame/` | `~/.config/clockgame/` |
+| Windows | `%LOCALAPPDATA%\clockgame\ClockGame\data\` | `%APPDATA%\clockgame\ClockGame\config\` |
+| macOS | `~/Library/Application Support/org.clockgame.ClockGame/` | Same as profiles |
 
-## Лицензия
+## Development
 
-Проект распространяется под лицензией [MIT](LICENSE).
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+```
+
+Project guides in Russian cover [architecture](docs/ARCHITECTURE.md), [adding worlds](docs/ADDING_SCENES.md) and [localization](docs/LOCALIZATION.md).
+
+[MIT License](LICENSE)
