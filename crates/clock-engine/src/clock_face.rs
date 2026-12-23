@@ -15,6 +15,7 @@ use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
 const ALPINE_RIM_RADIUS: f32 = 288.;
+const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
 const FACE_RADIUS: f32 = CLOCK_RADIUS * 0.89; // 249.2
 
 /// Top-level scale/position anchor for the procedural 3D clock (scaled by `ViewportLayoutPlugin`).
@@ -421,8 +422,8 @@ fn spawn_procedural_clock(
         reflectance: 0.14,
         ..default()
     });
-    let carved_relief_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.56, 0.38, 0.18),
+    let faience_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.13, 0.92, 0.82),
         metallic: 0.12,
         perceptual_roughness: 0.62,
         reflectance: 0.22,
@@ -491,7 +492,7 @@ fn spawn_procedural_clock(
     ));
     let outer_stone_step_mesh = meshes.add(build_bezel_ring_mesh(
         CLOCK_RADIUS * 0.985,
-        CLOCK_RADIUS * 1.032,
+        DESERT_RIM_RADIUS,
         18.0,
         72,
     ));
@@ -516,6 +517,7 @@ fn spawn_procedural_clock(
         [0.82, 0.68, 0.42, 0.0],
         72,
     ));
+    let (gold_lotus, turquoise) = build_desert_inlays();
     let chevron_relief_mesh = meshes.add(build_desert_chevron_relief_mesh(15.0, 12.0, 4.0));
     let gold_stud_mesh = meshes.add(Sphere::new(3.4));
     let cardinal_frame_mesh = meshes.add(Cuboid::new(14.0, 29.0, 4.6));
@@ -967,6 +969,21 @@ fn spawn_procedural_clock(
                     ));
                 }
 
+                for (name, mesh, material) in [
+                    ("GoldLotuses", gold_lotus, brushed_gold_mat.clone()),
+                    ("TurquoiseFaience", turquoise, faience_mat),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::DesertCarved),
+                        Mesh3d(meshes.add(mesh)),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
+
                 // DesertCarved multi-stepped bezel: outer stone molding + inner brushed-gold bevel.
                 dial.spawn((
                     Name::new("DesertOuterStoneStep"),
@@ -1093,24 +1110,6 @@ fn spawn_procedural_clock(
                     let (ux, uy) = HandAngles::cw_to_unit_vec2(angle_cw);
                     let r = FACE_RADIUS * 1.052;
                     let rot = Quat::from_rotation_z(HandAngles::cw_to_z_rotation(angle_cw));
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::DesertCarved),
-                        Mesh3d(chevron_relief_mesh.clone()),
-                        MeshMaterial3d(carved_relief_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 11.4).with_rotation(rot),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::DesertCarved),
-                        Mesh3d(gold_stud_mesh.clone()),
-                        MeshMaterial3d(brushed_gold_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 12.8)
-                            .with_scale(Vec3::new(1.0, 1.0, 0.55)),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-
                     // OakWoodland: lush moss cushion + gleaming golden amber drop on bark rim.
                     dial.spawn((
                         DialStyleOrnament(ClockDialStyle::OakWoodland),
@@ -2485,13 +2484,13 @@ fn animate_clock_3d_spin_and_feedback(
     let t = time.elapsed_secs();
     let intensity = clock.spin_speed_intensity;
 
-    // Size the entire dial by its outer rim, including the raised walnut inlay.
-    // This preserves the requested diameter even at 120% answer scale.
-    let rest_scale = if extras.dial_style == ClockDialStyle::AlpineWalnut {
-        Vec3::splat(CLOCK_RADIUS / ALPINE_RIM_RADIUS)
-    } else {
-        Vec3::ONE
+    // Include the raised outer rim in the requested diameter, even at 120% scale.
+    let rim = match extras.dial_style {
+        ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
+        ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
+        _ => CLOCK_RADIUS,
     };
+    let rest_scale = Vec3::splat(CLOCK_RADIUS / rim);
     for mut gimbal in &mut gimbal_q {
         match loop_state.phase {
             GameLoopPhase::Spinning => {
@@ -3414,6 +3413,38 @@ fn build_symmetric_hand_mesh(profile: &[(f32, f32)], depth: f32) -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_indices(Indices::U32(indices));
     mesh
+}
+
+/// Twelve gold lotus fans with turquoise centers. The minute numerals sit
+/// halfway between adjacent flowers, clear of the raised edges.
+fn build_desert_inlays() -> (Mesh, Mesh) {
+    let mut gold = build_bezel_ring_mesh(275., 278.2, 2., 96).translated_by(Vec3::Z * 9.7);
+    let mut blue = build_bezel_ring_mesh(278.2, 280., 1.4, 96).translated_by(Vec3::Z * 8.3);
+    let petal = build_symmetric_hand_mesh(&[(0., 0.9), (9., 3.3), (14., 2.6), (19., 0.18)], 1.6);
+    let inset = build_symmetric_hand_mesh(&[(4., 0.3), (10., 2.0), (15., 0.2)], 1.2);
+    let stud = Sphere::new(2.4).mesh().uv(8, 6);
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * std::f32::consts::TAU / 12.);
+        let origin = rot * vec3(0., 251., 12.4);
+        for j in -2..=2 {
+            let turn = rot * Quat::from_rotation_z(j as f32 * 0.46);
+            gold.merge(&petal.clone().rotated_by(turn).translated_by(origin))
+                .unwrap();
+            blue.merge(
+                &inset
+                    .clone()
+                    .rotated_by(turn)
+                    .translated_by(origin + Vec3::Z * 1.4),
+            )
+            .unwrap();
+        }
+        for x in [-24., 0., 24.] {
+            let y = if x == 0. { 252. } else { 261. };
+            gold.merge(&stud.clone().translated_by(rot * vec3(x, y, 13.8)))
+                .unwrap();
+        }
+    }
+    (gold, blue)
 }
 
 /// Turned wood, a sawtooth skyline and twelve enamel flowers between the minute labels.

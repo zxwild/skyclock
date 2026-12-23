@@ -62,6 +62,17 @@ impl Art {
         }
     }
 
+    /// Two pairs of vertices along a band, with independently shaded edges.
+    pub fn band(&mut self, top: [Vec2; 2], bottom: [Vec2; 2], upper: u32, lower: u32) {
+        for (i, (p, q)) in top.into_iter().zip(bottom).enumerate() {
+            self.vertex(p, p, rgba(upper, 1.));
+            let end = self.vertex(q, q, rgba(lower, 1.));
+            if i != 0 {
+                self.strip(end);
+            }
+        }
+    }
+
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: u32) {
         self.poly(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)], color);
     }
@@ -169,4 +180,36 @@ impl Art {
             }
         }
     }
+}
+
+/// A strip between two circular arcs leaves the sky visible between the horns.
+/// Both arcs share their endpoints. Offset the inner circle towards the light.
+pub(super) fn crescent_moon(radius: f32) -> Mesh {
+    let mut a = Art::default();
+    for (size, alpha) in [(2.6, 0.09), (1.65, 0.18)] {
+        a.disc(
+            vec2(-radius * 0.35, 0.),
+            Vec2::splat(radius * size),
+            0xc2efff,
+            alpha,
+            0.,
+        );
+    }
+    let angle = 1.94_f32;
+    let tip = vec2(-angle.cos(), angle.sin());
+    let offset = 0.55;
+    let inner = tip - Vec2::X * offset;
+    let sweep = inner.y.atan2(-inner.x);
+    for i in 0..=48 {
+        let t = i as f32 / 24. - 1.;
+        let point = |angle: f32| vec2(-(angle * t).cos(), (angle * t).sin());
+        let outside = point(angle) * radius;
+        let inside = (point(sweep) * inner.length() + Vec2::X * offset) * radius;
+        a.vertex(outside, outside, rgba(0xfffee5, 1.));
+        let j = a.vertex(inside, inside, rgba(0xcceaff, 1.));
+        if i > 0 {
+            a.strip(j);
+        }
+    }
+    a.mesh()
 }

@@ -210,7 +210,7 @@ impl Stage {
         }
         push(add(backdrop), 0., SKY_H / 2. - h / 2., -10., Fixed, Sky);
         push(
-            add(scenery::sky_disc(false)),
+            add(scenery::sun()),
             0.,
             0.,
             -9.9,
@@ -218,7 +218,7 @@ impl Stage {
             Paint::Color(sun.clone()),
         );
         push(
-            add(scenery::sky_disc(true)),
+            add(crate::art::crescent_moon(32.)),
             0.,
             0.,
             -9.8,

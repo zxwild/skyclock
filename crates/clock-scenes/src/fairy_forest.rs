@@ -580,6 +580,7 @@ fn spawn_fairy_forest_scene(
                 data: DesertWaterUniform {
                     sky_zenith: LinearRgba::rgb(0.14, 0.52, 0.78),
                     sky_horizon: LinearRgba::rgb(0.70, 0.92, 0.80),
+                    shore: Vec4::ZERO,
                     deep_water: LinearRgba::rgb(0.05, 0.30, 0.34),
                     glint_color: LinearRgba::rgb(0.86, 1.0, 0.92),
                     params: Vec4::new(0.0, 1.0, 0.5, 0.0),
@@ -1532,6 +1533,7 @@ fn animate_forest_mushrooms_water_and_foliage(
             mat.data = DesertWaterUniform {
                 sky_zenith: zenith,
                 sky_horizon: horizon,
+                shore: Vec4::ZERO,
                 deep_water: deep_w,
                 glint_color: glint,
                 params: Vec4::new(t, d.daylight_factor, body_u, glow_power * 0.45),

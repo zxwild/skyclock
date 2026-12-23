@@ -385,7 +385,7 @@ fn every_new_question_closes_curtain_and_picks_a_random_different_world() {
 }
 
 #[test]
-fn jungle_and_mountains_reuse_geometry_and_restore_camera_sampling_after_switches() {
+fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
     use bevy::anti_alias::fxaa::Fxaa;
     use clock_engine::resources::ClockDialStyle;
     use clock_engine::viewport::{Clock3dCamera, Scene2dCamera, UiOverlayCamera};
@@ -416,6 +416,7 @@ fn jungle_and_mountains_reuse_geometry_and_restore_camera_sampling_after_switche
         MOUNTAINS_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
+        DESERT_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
     ] {
         if app.world().resource::<ActiveScene>().current.as_str() != id {
@@ -435,7 +436,10 @@ fn jungle_and_mountains_reuse_geometry_and_restore_camera_sampling_after_switche
             _ => ClockDialStyle::MayaJade,
         };
         assert_eq!(extras.dial_style, expected);
-        let filtered = matches!(id, MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID);
+        let filtered = matches!(
+            id,
+            MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID | DESERT_SCENE_ID
+        );
         let mut cameras =
             world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
         assert_eq!(cameras.iter(world).count(), 3);
@@ -483,12 +487,20 @@ fn jungle_and_mountains_reuse_geometry_and_restore_camera_sampling_after_switche
 }
 
 #[test]
-fn alpine_rim_fits_a_square_scene_at_maximum_answer_scale() {
+fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
+    check_rim(MOUNTAINS_SCENE_ID, &["TurnedWalnut", "AlpineBrass"]);
+    check_rim(
+        DESERT_SCENE_ID,
+        &["DesertOuterStoneStep", "GoldLotuses", "TurquoiseFaience"],
+    );
+}
+
+fn check_rim(scene: &str, details: &[&str]) {
     use bevy::mesh::VertexAttributeValues;
     use clock_engine::resources::GameConfigResource;
     use clock_engine::viewport::{Clock3dCamera, LayoutState, WORLD_HEIGHT};
 
-    let mut app = build_all_worlds_app(MOUNTAINS_SCENE_ID);
+    let mut app = build_all_worlds_app(scene);
     if !app.is_plugin_added::<TransformPlugin>() {
         app.add_plugins(TransformPlugin);
     }
@@ -519,7 +531,7 @@ fn alpine_rim_fits_a_square_scene_at_maximum_answer_scale() {
         .query::<(&Name, &Mesh3d, &GlobalTransform)>()
         .iter(world)
     {
-        if !matches!(name.as_str(), "TurnedWalnut" | "AlpineBrass") {
+        if !details.contains(&name.as_str()) {
             continue;
         }
         let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();

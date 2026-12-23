@@ -128,6 +128,11 @@ fn desert_wgsl_sky_palette_tracks_diurnal_day_and_night() {
             "DesertDuneUniform",
         ),
         (
+            "desert_relief.wgsl",
+            include_str!("../src/desert_relief.wgsl"),
+            "DesertReliefUniform",
+        ),
+        (
             "desert_water.wgsl",
             include_str!("../src/desert_water.wgsl"),
             "DesertWaterUniform",
@@ -136,6 +141,12 @@ fn desert_wgsl_sky_palette_tracks_diurnal_day_and_night() {
         assert!(wgsl.contains("@group(2) @binding(0)"), "{name} bind group");
         assert!(wgsl.contains("@fragment"), "{name} fragment entry");
         assert!(wgsl.contains(struct_name), "{name} uniform struct");
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let module =
+            naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|err| panic!("{name}: {err}"));
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap_or_else(|err| panic!("{name}: {err}"));
     }
 }
 
@@ -212,7 +223,7 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
     );
     assert_eq!(extras.bezel_emissive, LinearRgba::BLACK);
 
-    // Verify all 4 custom Desert WGSL materials are spawned (3 pyramids = 6 faces, 4 dunes, 1 water, 1 moon).
+    // Check the materials for the six pyramid faces, four dunes, water and moon.
     assert_eq!(
         app.world()
             .resource::<Assets<DesertPyramidMaterial>>()
@@ -233,7 +244,7 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
     assert_eq!(
         app.world().resource::<Assets<DesertMoonMaterial>>().len(),
         1,
-        "Expected 1 WGSL cratered moon"
+        "Expected one crescent moon"
     );
 
     // Advance to AwaitingAnswer and submit the exact right answer -> bursts celebratory particles!
@@ -246,6 +257,23 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
     );
 
     let target = app.world().resource::<GameClockState>().target;
+    // Each pair of faces must pick up the light from the visible side of the sky.
+    for (hour, sun) in [(12, true), (0, false)] {
+        let time = GameTime::new(hour, 0, 0).unwrap().to_continuous();
+        app.world_mut()
+            .resource_mut::<GameClockState>()
+            .set_continuous(time, &cfg);
+        app.update();
+        let stones = app.world().resource::<Assets<DesertPyramidMaterial>>();
+        assert_eq!(stones.len(), 6);
+        for (_, material) in stones.iter() {
+            let left = material.data.lighting.y > 0.5;
+            assert_eq!(material.data.lighting.x > 0.5, left == sun);
+        }
+    }
+    app.world_mut()
+        .resource_mut::<GameClockState>()
+        .set_continuous(target.to_continuous(), &cfg);
     let t12 = target.to_12h(&cfg.day_periods);
     app.world_mut()
         .write_message(SubmitAnswerRequest(PlayerAnswer::TwelveHour {

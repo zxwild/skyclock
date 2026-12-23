@@ -121,11 +121,15 @@ The [bubble shader](../crates/clock-ui/src/hint.wgsl) tints each bubble with the
 
 The top-level `hints_enabled` option defaults to `false`. A choice in Settings overrides the configuration for all players in `profiles.json`. Older saves use the configured default.
 
+### Golden Desert
+
+[Framing](../crates/clock-scenes/src/desert.rs) keeps the pyramids and village on opposite sides of the dial. The rocky horizon and dunes stretch with the viewport. The caravan, date palms and village keep their proportions. The small oasis shares the village transform, so the reflected window lights stay beneath the buildings. The sun moves above the pyramids and the crescent moon above the village. As night falls, the opposite faces of the pyramids and dunes catch the moonlight. The scene caches its meshes on the first visit. The [relief shader](../crates/clock-scenes/src/desert_relief.wgsl) uses local coordinates so the rock strata stay in place as the panel slides. The gold and turquoise lotus inlays use two meshes shared across the entire rim.
+
 ### Alpine Mountains
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Alpine Mountains and Mayan Jungle, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains and Mayan Jungle, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
 
 ## Configuration and difficulty
 

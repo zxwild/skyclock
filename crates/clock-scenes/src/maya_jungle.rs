@@ -207,24 +207,6 @@ fn sun() -> Mesh {
     a.mesh()
 }
 
-fn moon() -> Mesh {
-    let mut a = Art::default();
-    a.disc(Vec2::ZERO, Vec2::splat(71.), 0x9de6ff, 0.55, 0.);
-    for i in 0..24 {
-        let points = |j: i32| {
-            let t = j as f32 / 24.;
-            let angle = (t - 0.5) * 3.84;
-            let outer = vec2(-angle.cos(), angle.sin()) * 36.;
-            let inner = vec2(12. - 23. * (4. * t * (1. - t)), outer.y);
-            (outer, inner)
-        };
-        let (p, q) = points(i);
-        let (r, s) = points(i + 1);
-        a.poly(&[p.into(), q.into(), s.into(), r.into()], 0xffffe0);
-    }
-    a.mesh()
-}
-
 impl Stage {
     fn new(meshes: &mut Assets<Mesh>, mats: &mut Materials) -> Self {
         use Motion::*;
@@ -284,7 +266,7 @@ impl Stage {
             Surface::Color(sun_mat.clone()),
         );
         add(
-            moon(),
+            crate::art::crescent_moon(36.),
             vec3(0., 0., -8.9),
             0.,
             Moon,

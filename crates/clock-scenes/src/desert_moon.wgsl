@@ -37,19 +37,18 @@ fn fragment(in: MoonVertexOutput) -> @location(0) vec4<f32> {
 
     // Outer lunar circle minus an offset cutout circle -> classic unmistakable crescent moon!
     let outer_disc = 1.0 - smoothstep(disc_r - 0.018, disc_r + 0.018, r);
-    let cutout_center = vec2<f32>(0.21, 0.11);
-    let cutout_r = disc_r * 0.86;
+    let cutout_center = vec2<f32>(0.245, 0.105);
+    let cutout_r = disc_r * 0.96;
     let d_cut = length(p - cutout_center);
     let cutout_mask = smoothstep(cutout_r - 0.018, cutout_r + 0.018, d_cut);
 
     let crescent = outer_disc * cutout_mask;
 
     // Soft silvery atmospheric halo hugging the crescent (letting night stars show through the hollow).
-    let d_halo = length(p + vec2<f32>(0.10, 0.05));
-    let halo = exp(-max(d_halo - disc_r * 0.55, 0.0) * 4.4)
-        * 0.42
-        * (1.0 - smoothstep(0.42, 1.0, r))
-        * (0.35 + 0.65 * cutout_mask);
+    let d_halo = length(p + vec2<f32>(0.19, 0.09));
+    let halo = 0.29 * (1.0 - smoothstep(0.1, 0.88, d_halo))
+        * (1.0 - smoothstep(0.52, 0.99, r))
+        * smoothstep(0.10, 0.65, d_cut);
 
     if (crescent < 0.001 && halo < 0.004) {
         return vec4<f32>(0.0, 0.0, 0.0, 0.0);

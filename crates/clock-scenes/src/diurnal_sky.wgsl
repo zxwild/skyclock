@@ -70,7 +70,7 @@ fn fragment(in: SkyVertexOutput) -> @location(0) vec4<f32> {
     col = mix(col, sky.zenith_color.rgb, smoothstep(0.24, 1.0, grad_t));
 
     // Aspect-corrected sky coordinates for circular celestial halos.
-    let aspect = vec2<f32>(2.1, 1.0);
+    let aspect = vec2<f32>(abs(dpdy(in.uv.y)) / max(abs(dpdx(in.uv.x)), 0.000001), 1.0);
 
     // Volumetric solar glow, soft rays & horizon scatter when sun is near or above horizon.
     let sun_vis = smoothstep(-0.28, 0.20, sky.sun_params.z);
@@ -126,7 +126,7 @@ fn fragment(in: SkyVertexOutput) -> @location(0) vec4<f32> {
         col += mw_col;
 
         // Primary bright stars with individual twinkle rates and warm/cool tints.
-        let grid = in.uv * vec2<f32>(148.0, 76.0);
+        let grid = in.uv * vec2<f32>(148.0, 148.0 / aspect.x);
         let cell = floor(grid);
         let local = fract(grid) - 0.5;
         let rnd = hash21(cell);

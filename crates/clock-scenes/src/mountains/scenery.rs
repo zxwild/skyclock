@@ -9,23 +9,12 @@ fn noise(i: i32) -> f32 {
     (x >> 8) as f32 / 16777216.
 }
 
-pub fn sky_disc(moon: bool) -> Mesh {
+pub fn sun() -> Mesh {
     let mut a = Art::default();
-    let c = if moon { 0xcbefff } else { 0xfff4af };
     for (r, opacity) in [(109., 0.07), (68., 0.16), (45., 0.22)] {
-        a.disc(Vec2::ZERO, Vec2::splat(r), c, opacity, 0.);
+        a.disc(Vec2::ZERO, Vec2::splat(r), 0xfff4af, opacity, 0.);
     }
-    a.oval(0., 0., 29., 29., if moon { 0xf3fcff } else { 0xffffdb });
-    if moon {
-        for (x, y, r) in [
-            (-12., 10., 6.),
-            (-9., -3., 3.),
-            (11., -9., 8.),
-            (17., 3., 3.),
-        ] {
-            a.oval(x, y, r, r * 0.9, 0xdceaf5);
-        }
-    }
+    a.oval(0., 0., 29., 29., 0xffffdb);
     a.mesh()
 }
 

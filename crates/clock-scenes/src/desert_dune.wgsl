@@ -1,7 +1,7 @@
 // Procedural sculpted desert sand dune WGSL shader:
 // crisp sunlit ridge crest, wind-carved sand ripples on windward slope,
-// colored leeward shadow (violet-blue by day, deep indigo by night),
-// warm torch bounce near oasis, and optional sand-mist dimming.
+// leeward shadows in ochre by day and indigo by night,
+// fine wind ripples in the foreground and optional sand mist.
 
 struct DuneVertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -15,11 +15,11 @@ struct DesertDuneUniform {
     shadow_color: vec4<f32>,
     crest_rim_color: vec4<f32>,
     haze_color: vec4<f32>,
-    // x = sun_azimuth [-1..1], y = daylight [0..1], z = elapsed_secs, w = ripple_scale
+    // x = sun_azimuth [-1..1], y = daylight [0..1], z = elapsed_secs, w = night weight
     params: vec4<f32>,
     // x = ridge_freq, y = ridge_phase, z = distance_haze [0..1], w = sand_mist_dim [0..1]
     contour: vec4<f32>,
-    // x = torch_u [0..1], y = torch_strength [0..1], z = celebration_boost, w = layer_depth
+    // x = morning weight, y = evening weight, z = celebration_boost, w = layer_depth
     accent: vec4<f32>,
 };
 
@@ -32,69 +32,46 @@ fn hash21(p: vec2<f32>) -> f32 {
     return fract(q.x * q.y);
 }
 
-fn value_noise(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), u.x),
-        mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), u.x),
-        u.y
-    );
-}
-
 @fragment
 fn fragment(in: DuneVertexOutput) -> @location(0) vec4<f32> {
-    // uv.x = horizontal ribbon position [0..1]; uv.y = 0 at bottom -> 1.0 right along crest edge.
     let u = in.uv.x;
     let v = in.uv.y;
-    let sun_x = dune.params.x;
-    let daylight = dune.params.y;
-    let time_s = dune.params.z;
-    let ripple_scale = dune.params.w;
-
-    // Derivative of the dune ridge wave determines windward vs leeward slope facing the sun!
-    let wave_arg = u * 6.2831853 * dune.contour.x + dune.contour.y;
-    let slope_dir = cos(wave_arg) + 0.45 * cos(wave_arg * 2.05 + 0.8);
-    // Sunlit side flips smoothly as sun travels from east (sun_x < 0) to west (sun_x > 0).
-    let sun_bias = mix(0.55, -0.55, clamp(sun_x * 0.5 + 0.5, 0.0, 1.0));
-    let slip_face = smoothstep(-0.32, 0.42, slope_dir * sign(sun_bias + 0.001) + (v - 0.58) * 0.65);
-
-    // Sculpted S-curve shadow edge descending diagonally from the sharp ridge crest.
-    let ridge_shadow_band = smoothstep(0.15, 0.88, slip_face);
-    var col = mix(dune.shadow_color.rgb, dune.sunlit_color.rgb, ridge_shadow_band);
-
-    // Fine wind-carved sand ripples across windward sunlit slopes.
-    let warp = value_noise(vec2<f32>(u * 14.0, v * 8.0)) * 0.45;
-    let ripple_phase = (v * 34.0 + u * 16.0 + warp * 5.0) * ripple_scale;
-    let ripple = sin(ripple_phase) * 0.5 + 0.5;
-    let ripple_strength = (0.045 + 0.055 * ridge_shadow_band) * smoothstep(0.10, 0.92, v);
-    col *= 1.0 + (ripple - 0.5) * ripple_strength;
-
-    // Subtle crystalline sand grain sparkle in bright daylight.
-    let grain = (value_noise(vec2<f32>(u * 160.0, v * 75.0)) - 0.5) * 0.045;
-    let sparkle = smoothstep(0.955, 0.995, hash21(floor(vec2<f32>(u * 380.0, v * 160.0 + sin(time_s * 0.4) * 0.05))))
-        * daylight * ridge_shadow_band * 0.16;
-    col += vec3<f32>(grain) + vec3<f32>(1.0, 0.94, 0.74) * sparkle;
-
-    // Crisp luminous wind-blown crest rim highlight right along the top ridge (v -> 1.0).
-    let crest_rim = smoothstep(0.90, 0.995, v) * (0.35 + 0.65 * ridge_shadow_band);
-    col = mix(col, dune.crest_rim_color.rgb, crest_rim * 0.52);
-
-    // Depth darkening gently toward the bottom of the frame for rich foreground grounding.
-    col *= 0.82 + 0.18 * smoothstep(0.0, 0.72, v);
-
-    // Warm flickering oasis torchlight bounce on nearby foreground/midground sand at dusk & night!
-    let torch_strength = dune.accent.y;
-    if (torch_strength > 0.01) {
-        let d_torch = length(vec2<f32>((u - dune.accent.x) * 4.5, (v - 0.78) * 1.4));
-        let bounce = exp(-d_torch * 2.6) * torch_strength;
-        col += vec3<f32>(1.0, 0.56, 0.16) * bounce * 0.34;
+    let depth = dune.accent.w;
+    let y = in.world_position.y;
+    let x = (u - 0.5) * 1284.0;
+    let p = u*6.2831853*dune.contour.x+dune.contour.y;
+    let below = 1.0-v;
+    // Carry each crest down a curved, steep slip face, then feather into the basin.
+    let q = p-below*(4.6+0.60*sin(p+0.8)) + 3.7*below*below;
+    let slope = cos(q)+0.46*cos(2.0*q+0.8);
+    let sun = dune.params.x;
+    let ridge = slope + 0.08 + 0.12*sun;
+    let bank_light = smoothstep(-0.05,0.02+0.14*below,ridge);
+    let leeward = mix(bank_light,1.-bank_light,dune.params.w);
+    var light = mix(0.02+0.22*v,0.48+0.5*v,leeward);
+    light += 0.14*slope*(1.-2.*dune.params.w)-0.14*sin(1.4*q+2.5*below);
+    // Diffuse bounce light in the trough, strongest beneath the steepest bank.
+    light += (1.-leeward)*0.27*smoothstep(0.22,0.49,below);
+    let grain = hash21(floor(vec2f(x,y)*1.28));
+    let warmth = dune.accent.x + dune.accent.y;
+    var texture = 0.93+0.12*grain;
+    if depth>2.5 {
+        // The distance between ripples grows towards the camera. Two slightly
+        // different wave trains produce broken ridges and branching troughs.
+        let bend = 0.76*sin(x*0.029-y*0.025)+0.19*cos(x*0.11+y*0.06);
+        let bank = y+0.18*x+12.0*sin(x*0.012+0.75*below)+2.1*bend;
+        let phase = bank*(1.36+0.06*cos(x*0.008)) / (1.0+0.0011*abs(bank));
+        let wave = sin(phase)+0.42*sin(phase*1.17+bend*1.8)+0.19*sin(phase*2.0);
+        let mask = smoothstep(-0.55,1.0,0.62*bend+0.4*sin(x*0.014+y*0.047));
+        texture += (0.038+0.11*mask)*wave*smoothstep(0.05,0.53,below);
+        light = 0.28 + 0.45*v + 0.27*sin(x*0.015+y*0.038+0.32*bend) + 0.06*bend;
     }
-
-    // Distance atmospheric haze + gentle sand-mist veil during correction feedback.
-    let haze = clamp(dune.contour.z * smoothstep(0.45, 1.0, v) + dune.contour.w * 0.25, 0.0, 0.55);
-    col = mix(col, dune.haze_color.rgb, haze);
-
-    return vec4<f32>(col, 1.0);
+    let tint = mix(dune.shadow_color.rgb,dune.sunlit_color.rgb,clamp(light,0.0,1.0));
+    var col = tint * texture * (0.76+0.23*v+0.02*warmth);
+    let sand = smoothstep(0.92,1.0,v);
+    col = mix(col,dune.crest_rim_color.rgb,sand*(0.22+0.16*leeward));
+    col = mix(col,dune.haze_color.rgb,dune.contour.z + 0.18*dune.contour.w);
+    let spark = smoothstep(0.998,1.0,grain)*max(0.0,sin(u*230.0+dune.params.z*1.5));
+    col += dune.crest_rim_color.rgb * (spark*0.35*dune.params.y + 0.1*dune.accent.z);
+    return vec4f(col,1.0);
 }

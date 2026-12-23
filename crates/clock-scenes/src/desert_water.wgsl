@@ -12,6 +12,7 @@ struct WaterVertexOutput {
 struct DesertWaterUniform {
     sky_zenith: vec4<f32>,
     sky_horizon: vec4<f32>,
+    shore: vec4<f32>,
     deep_water: vec4<f32>,
     glint_color: vec4<f32>,
     // x = elapsed_secs, y = daylight [0..1], z = active_celestial_u [0..1], w = torch_glow [0..1]
@@ -21,8 +22,36 @@ struct DesertWaterUniform {
 @group(2) @binding(0)
 var<uniform> water: DesertWaterUniform;
 
+// Use the village frame for the pool and reflections, keeping both at the same scale.
+fn oasis(uv: vec2<f32>) -> vec4<f32> {
+    let p = (uv*2.0 - 1.0)*1.055;
+    let edge = dot(p,p) + 0.07*sin(p.x*9.0+p.y) - 0.03*sin(p.x*17.0);
+    let depth = uv.y;
+    let t = water.params.x;
+    let wave = sin(depth*59.0 + 1.9*sin(uv.x*17.0 + depth*13.0) + t*1.45);
+    let ripple = 0.53*wave + 0.47*cos(depth*79.0 - t*2.2 + 2.3*sin(uv.x*32.0+t));
+    let u = uv.x + ripple*(0.006+depth*0.026);
+    let day = water.params.y;
+    let city = (u-water.shore.x)/water.shore.y;
+    let height = 0.50 + 0.20*sin(floor(city*0.08)*18.7);
+    let mirror = (1.0-smoothstep(55.0,134.0,abs(city)))*(1.0-smoothstep(0.0,height,depth));
+    let sky = mix(water.sky_horizon.rgb,water.sky_zenith.rgb,0.42+0.21*depth);
+    var rgb = mix(water.deep_water.rgb,sky,0.28+0.12*ripple+water.shore.z*0.15);
+    rgb *= 1.0-mirror*0.78;
+    let window = abs(fract(city/32.0+0.5)-0.5);
+    rgb += vec3f(1.0,0.44,0.055) * (1.0-smoothstep(0.01,0.19,window)) * mirror * water.shore.w * (0.50+wave*0.47);
+    let rel = (u-water.params.z)/(0.07+0.12*depth);
+    let glint = smoothstep(0.62,1.0,ripple);
+    rgb += water.glint_color.rgb * (0.07+0.77*exp(-rel*rel)) * glint;
+    let bank = mix(vec3f(0.016,0.024,0.048),vec3f(0.35,0.19,0.088),day);
+    let shore = edge + 0.035*wave + 0.051*sin(37.0*p.x);
+    rgb = mix(rgb,bank,smoothstep(0.79,0.94,shore));
+    return vec4f(rgb,1.0-smoothstep(0.93,1.0,shore));
+}
+
 @fragment
 fn fragment(in: WaterVertexOutput) -> @location(0) vec4<f32> {
+    if (water.shore.y > 0.0) { return oasis(in.uv); }
     let p = in.uv * 2.0 - 1.0;
     let time_s = water.params.x;
     let daylight = water.params.y;

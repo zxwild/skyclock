@@ -112,6 +112,8 @@ fn update_sky(
 
 The last three arguments to [evaluate_uniform](../crates/clock-scenes/src/sky_shader.rs) are the horizontal and vertical radii of the celestial arc and the horizon height. Use the same values when positioning the sun and moon. The game clock drives daylight. Elapsed seconds drive effects such as drifting clouds.
 
+Draw the moon as a **crescent** in every world. Children use its silhouette to distinguish night from day. Keep the sky visible between the tips and check the silhouette against the clock and profile badge with the answer panel open. For painted scenes use [crescent_moon](../crates/clock-scenes/src/art.rs) with a blended color material. For a cratered crescent use [DesertMoonMaterial](../crates/clock-scenes/src/desert_shaders.rs) on a square quad.
+
 ## 3. Register the scene and music
 
 In [clock-scenes/src/lib.rs](../crates/clock-scenes/src/lib.rs), declare `pub mod jungle;` and add `jungle::JUNGLE_SCENE_ID` to `ALL_SCENE_IDS`. The app uses this list to choose a starting world.
