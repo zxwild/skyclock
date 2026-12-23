@@ -42,6 +42,8 @@ profile-language-label = Sprache
 profile-stats-title = Fortschritt & Statistik
 
 settings-title = Einstellungen
+settings-hints-title = Hinweise
+settings-hints-desc = Tippe auf ein leuchtendes Fragezeichen, um die Zahl zu sehen.
 settings-clock-scale-title = Uhrgröße (Antwortmodus)
 settings-clock-scale-desc = Größe nach dem Einblenden des Panels (50%–120%; beim Drehen 100%)
 settings-panel-width-title = Breite des Antwortfelds

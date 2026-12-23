@@ -107,6 +107,16 @@ panel height in UI units = h / UiScale
 
 Content width is capped at 540 units. Two or three wheels share the row equally and use localized short labels when necessary. The drum radius controls both number projection and drag sensitivity. The profile button occupies at most 46% of the window width and wraps long names.
 
+### Optional hand hints
+
+When the hands stop, [DifficultyStage::missing_dial_labels](../crates/clock-core/src/difficulty.rs) checks the current hour on the 12-hour dial and the minute and second values on the outer scale. A hidden second hand never gets a hint. If the hour label is missing, the hint uses the answer format. For example, a 24-hour question at 23:59 reveals 23 for the hour even though the short hand is almost at 12.
+
+The [hint overlay](../crates/clock-ui/src/hints.rs) places up to three buttons just outside the bezel. Their positions follow the actual hand angles and the current scene viewport. The layout reserves space for the larger revealed discs and moves them along the rim to clear the profile button, window edges and one another. Short localized units distinguish nearby hands.
+
+The [glass shader](../crates/clock-ui/src/hint.wgsl) combines colors from the clock theme and the four daylight weights. Each disc uses one UI quad for its animated rim and glow. A tap briefly expands the quad to draw sparks. Each value remains visible through feedback. The hints disappear as the panel slides out. Revealing a value leaves the wheels, scoring and adaptive progression unchanged.
+
+The top-level `hints_enabled` option defaults to `false`. A choice in Settings overrides the configuration for all players in `profiles.json`. Older saves use the configured default.
+
 ### Alpine Mountains
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.

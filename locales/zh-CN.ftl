@@ -42,6 +42,8 @@ profile-language-label = 语言
 profile-stats-title = 进度与统计
 
 settings-title = 设置
+settings-hints-title = 提示
+settings-hints-desc = 轻触发光的问号，查看缺少的数字。
 settings-clock-scale-title = 答题时的时钟大小
 settings-clock-scale-desc = 面板滑出后的缩放比例（50%–120%；旋转时保持 100%）
 settings-panel-width-title = 答题面板宽度

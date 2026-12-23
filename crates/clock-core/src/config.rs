@@ -510,6 +510,9 @@ pub struct GameConfig {
     #[serde(default = "default_language")]
     pub default_language: String,
     pub default_scene: String,
+    /// Optional, tap-to-reveal hints for unlabelled hands.
+    #[serde(default)]
+    pub hints_enabled: bool,
     pub day_periods: DayPeriodConfig,
     pub diurnal: DiurnalConfig,
     pub layout: LayoutConfig,
@@ -523,6 +526,7 @@ impl Default for GameConfig {
         Self {
             default_language: default_language(),
             default_scene: "desert".to_string(),
+            hints_enabled: false,
             day_periods: DayPeriodConfig::default(),
             diurnal: DiurnalConfig::default(),
             layout: LayoutConfig::default(),

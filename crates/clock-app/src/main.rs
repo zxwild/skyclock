@@ -47,6 +47,9 @@ fn main() {
     if let Some(ref mgr) = profile_mgr_opt {
         config.layout.answer_clock_scale_percent = mgr.answer_clock_scale_percent();
         config.layout.answer_panel_width_percent = mgr.answer_panel_width_percent();
+        if let Some(enabled) = mgr.hints_enabled() {
+            config.hints_enabled = enabled;
+        }
         saved_window_size = mgr.saved_window_size();
     }
 

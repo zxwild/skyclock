@@ -1164,6 +1164,8 @@ fn all_bundled_locales_have_complete_key_parity() {
         "profile-language-label",
         "profile-stats-title",
         "settings-title",
+        "settings-hints-title",
+        "settings-hints-desc",
         "settings-clock-scale-title",
         "settings-clock-scale-desc",
         "scene-select-title",
@@ -1299,4 +1301,87 @@ fn panel_width_is_global_persistent_and_compatible_with_v1() {
     assert_eq!(manager.set_answer_panel_width_percent(33).unwrap(), 35);
     manager.create_profile("Alex", "fox").unwrap();
     assert_eq!(load().answer_panel_width_percent(), 35);
+}
+
+#[test]
+fn dial_hints_match_each_printed_scale_and_the_answer_format() {
+    let mut stage = default_difficulty_stages()[0].clone();
+    stage.show_second_hand = true;
+    stage.time_format = TimeFormat::TwentyFourHour;
+    for hours in [
+        HourLabels::All,
+        HourLabels::Cardinals,
+        HourLabels::TopOnly,
+        HourLabels::None,
+    ] {
+        stage.hour_labels = hours;
+        for rim in [
+            MinuteLabels::EveryFive,
+            MinuteLabels::Quarters,
+            MinuteLabels::None,
+        ] {
+            stage.minute_labels = rim;
+            for minute in 0..60 {
+                let hour = minute % 24;
+                let second = 59 - minute;
+                let time = GameTime::new(hour, minute, second).unwrap();
+                let values = stage.missing_dial_labels(time);
+                assert_eq!(
+                    values[0].is_none(),
+                    hours.visible_hours().contains(&time.hour_12())
+                );
+                assert_eq!(values[1].is_none(), rim.visible_minutes().contains(&minute));
+                assert_eq!(values[2].is_none(), rim.visible_minutes().contains(&second));
+            }
+        }
+    }
+    let midnight = GameTime::new(0, 0, 0).unwrap();
+    let last = GameTime::new(23, 59, 58).unwrap();
+    assert_eq!(stage.missing_dial_labels(midnight), [Some(0); 3]);
+    assert_eq!(
+        stage.missing_dial_labels(last),
+        [Some(23), Some(59), Some(58)]
+    );
+    stage.show_second_hand = false;
+    stage.time_format = TimeFormat::TwelveHour;
+    assert_eq!(
+        stage.missing_dial_labels(midnight),
+        [Some(12), Some(0), None]
+    );
+    assert_eq!(stage.missing_dial_labels(last), [Some(11), Some(59), None]);
+    stage.hour_labels = HourLabels::TopOnly;
+    stage.minute_labels = MinuteLabels::Quarters;
+    assert_eq!(stage.missing_dial_labels(midnight), [None; 3]);
+}
+
+#[test]
+fn hints_are_opt_in_and_old_saves_follow_the_config() {
+    let source = fs::read_to_string(workspace_root().join("config/default_config.toml")).unwrap();
+    assert!(!GameConfig::default().hints_enabled);
+    assert!(!GameConfig::from_toml_str(&source).unwrap().hints_enabled);
+    assert!(
+        !GameConfig::from_toml_str(&source.replace("hints_enabled = false", ""))
+            .unwrap()
+            .hints_enabled
+    );
+    let cfg =
+        GameConfig::from_toml_str(&source.replace("hints_enabled = false", "hints_enabled = true"))
+            .unwrap();
+    assert!(cfg.hints_enabled);
+    let tmp = TempDir::new().unwrap();
+    let paths = StoragePaths::from_root(tmp.path());
+    paths.ensure_dirs().unwrap();
+    fs::write(
+        paths.profiles_file(),
+        r#"{"schema_version":1,"active_profile_id":null,"global_language":"de","profiles":[]}"#,
+    )
+    .unwrap();
+    let storage = JsonFileStorage::new(paths);
+    let mut mgr = ProfileManager::load_or_init(storage.clone(), "en").unwrap();
+    assert_eq!(mgr.hints_enabled(), None);
+    assert!(mgr.hints_enabled().unwrap_or(cfg.hints_enabled));
+    mgr.set_hints_enabled(false).unwrap();
+    let saved = ProfileManager::load_or_init(storage, "en").unwrap();
+    assert_eq!(saved.hints_enabled(), Some(false));
+    assert_eq!(saved.effective_language(), "de");
 }

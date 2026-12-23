@@ -5,6 +5,9 @@
 default_language = "en"
 default_scene = "desert"
 
+# Show tappable hints for missing dial numbers until a player changes this in Settings.
+hints_enabled = false
+
 [day_periods]
 # Centralized 12-hour Day / Night boundaries shared by all scenes and 12h answer checking.
 # Night: [00:00, 12:00) -> 12 o'clock Night = midnight (00:00)

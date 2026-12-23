@@ -10,6 +10,9 @@ use crate::modals::{ActiveModal, UiScreenState};
 use crate::style::{palette, ui_font};
 
 #[derive(Component)]
+pub(crate) struct HudBar;
+
+#[derive(Component)]
 struct HudProfileAvatar;
 
 #[derive(Component)]
@@ -33,6 +36,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
     commands
         .spawn((
             Name::new("TopHudBar"),
+            HudBar,
             Node {
                 position_type: PositionType::Absolute,
                 top: Val::Px(14.0),

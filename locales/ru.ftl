@@ -42,6 +42,8 @@ profile-language-label = Язык
 profile-stats-title = Прогресс и статистика
 
 settings-title = Настройки
+settings-hints-title = Подсказки
+settings-hints-desc = Нажми на светящийся знак «?», чтобы узнать число.
 settings-clock-scale-title = Размер часов при ответе
 settings-clock-scale-desc = Масштаб после сдвига панели (50%–120%; при раскрутке — 100%)
 settings-panel-width-title = Ширина панели ответа

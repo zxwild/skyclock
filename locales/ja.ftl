@@ -42,6 +42,8 @@ profile-language-label = ことば
 profile-stats-title = きろくとせいせき
 
 settings-title = せってい
+settings-hints-title = ヒント
+settings-hints-desc = 光る「？」をタップすると、かくれた数字が見えるよ。
 settings-clock-scale-title = 回答時の時計サイズ
 settings-clock-scale-desc = パネル表示後の拡大率（50%〜120%、回転中は100%）
 settings-panel-width-title = 回答パネルの幅

@@ -210,6 +210,22 @@ impl DifficultyStage {
         Ok(())
     }
 
+    /// Missing values for the hour, minute and second hands, in that order.
+    /// The dial always has 12 hours. Minutes and seconds share the outer scale.
+    pub fn missing_dial_labels(&self, time: GameTime) -> [Option<u8>; 3] {
+        let hour = match self.time_format {
+            TimeFormat::TwelveHour => time.hour_12(),
+            TimeFormat::TwentyFourHour => time.hour(),
+        };
+        let hours = self.hour_labels.visible_hours();
+        let rim = self.minute_labels.visible_minutes();
+        [
+            (!hours.contains(&time.hour_12())).then_some(hour),
+            (!rim.contains(&time.minute())).then_some(time.minute()),
+            (self.show_second_hand && !rim.contains(&time.second())).then_some(time.second()),
+        ]
+    }
+
     /// Valid selectable values for the hour roller at this stage.
     pub fn valid_hour_roller_values(&self) -> Vec<u8> {
         let step = self.hour_roller_step.max(1);

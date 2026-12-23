@@ -12,6 +12,8 @@ SkyClock is a desktop game that teaches children to read an analog clock. The sc
 
 Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally.
 
+Turn on **Settings → Hints** to see a glowing **?** beside each hand whose number is missing from the dial. Tap one to reveal just that value. It stays lit until the end of the round. Hints are off by default and the choice is shared across profiles.
+
 Open **Settings** to adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Both settings apply to all profiles. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
 
 SkyClock starts in English by default. Open **Settings → Language** to switch to Russian, Spanish, German, French, Simplified Chinese or Japanese. The game remembers your choice.

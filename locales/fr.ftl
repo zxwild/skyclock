@@ -42,6 +42,8 @@ profile-language-label = Langue
 profile-stats-title = Progrès et statistiques
 
 settings-title = Paramètres
+settings-hints-title = Indices
+settings-hints-desc = Touche un « ? » lumineux pour voir le nombre manquant.
 settings-clock-scale-title = Taille de l'horloge (réponse)
 settings-clock-scale-desc = Échelle après l'ouverture du panneau (50%–120% ; 100% pendant la rotation)
 settings-panel-width-title = Largeur du panneau de réponse

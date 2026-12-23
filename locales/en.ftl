@@ -42,6 +42,8 @@ profile-language-label = Language
 profile-stats-title = Progress & Statistics
 
 settings-title = Settings
+settings-hints-title = Hints
+settings-hints-desc = Tap a glowing ? to reveal a missing number.
 settings-clock-scale-title = Clock Size (Answer Mode)
 settings-clock-scale-desc = Scale after panel slides in (50%–120%; spinning stays 100%)
 settings-panel-width-title = Answer Panel Width

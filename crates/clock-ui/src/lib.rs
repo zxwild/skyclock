@@ -8,6 +8,7 @@
 //! - Top HUD bar and full Profiles / Statistics / Language / Scene selection modals ([`hud`], [`modals`])
 
 pub mod answer_panel;
+mod hints;
 pub mod hud;
 pub mod icons;
 pub mod modals;
@@ -30,6 +31,7 @@ impl Plugin for ClockUiPlugin {
         app.add_systems(Startup, init_ui_icons).add_plugins((
             AnswerPanelUiPlugin,
             HudPlugin,
+            hints::HintsPlugin,
             ModalScreensPlugin,
         ));
     }

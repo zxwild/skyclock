@@ -544,3 +544,127 @@ fn standard_panel_retains_original_geometry() {
         (32., 18., 64., 22., 68., 28.)
     );
 }
+
+#[test]
+fn hints_switch_persists_and_taps_reveal_only_one_hand_until_the_next_question() {
+    use bevy::camera::NormalizedRenderTarget;
+    use bevy::picking::{
+        backend::HitData,
+        events::Pointer,
+        pointer::{Location, PointerId},
+    };
+    use clock_core::GameTime;
+    use clock_engine::resources::GameConfigResource;
+
+    fn find(world: &mut World, name: &str) -> Option<Entity> {
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, n)| n.as_str() == name)
+            .map(|(e, _)| e)
+    }
+    fn click(world: &mut World, name: &str) {
+        let entity = find(world, name).unwrap();
+        world.trigger(PointerClick {
+            entity,
+            pointer: Pointer::new(
+                PointerId::Mouse,
+                Location {
+                    target: NormalizedRenderTarget::None {
+                        width: 1280,
+                        height: 720,
+                    },
+                    position: Vec2::ZERO,
+                },
+            ),
+            button: PointerButton::Primary,
+            hit: HitData::new(Entity::PLACEHOLDER, 0., None, None),
+            duration: Duration::from_millis(50),
+            count: 1,
+        });
+    }
+    fn label(world: &mut World, name: &str) -> String {
+        let root = find(world, name).unwrap();
+        world
+            .get::<Children>(root)
+            .unwrap()
+            .iter()
+            .find_map(|e| world.get::<Text>(e))
+            .unwrap()
+            .0
+            .clone()
+    }
+
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+    let world = app.world_mut();
+    let cfg = world.resource::<GameConfigResource>().0.clone();
+    world.insert_resource(ActiveDifficulty::from_config(&cfg, 18));
+    world.insert_resource(GameClockState::from_time(
+        GameTime::new(22, 7, 43).unwrap(),
+        &cfg,
+    ));
+    world.resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    world
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    app.update();
+    assert!(find(app.world_mut(), "HourHint").is_none());
+    click(app.world_mut(), "HintsSwitch");
+    app.update();
+    assert!(app.world().resource::<GameConfigResource>().0.hints_enabled);
+    let reload = || {
+        ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+            "en",
+        )
+        .unwrap()
+        .hints_enabled()
+    };
+    assert_eq!(reload(), Some(true));
+
+    // An open dialog blocks taps, including taps outside the card.
+    click(app.world_mut(), "HourHint");
+    app.update();
+    assert_eq!(label(app.world_mut(), "HourHint"), "?");
+    app.world_mut().resource_mut::<UiScreenState>().close();
+    app.update();
+    click(app.world_mut(), "MinuteHint");
+    app.update();
+    assert_eq!(label(app.world_mut(), "HourHint"), "?");
+    assert_eq!(label(app.world_mut(), "MinuteHint"), "07");
+    assert_eq!(label(app.world_mut(), "SecondHint"), "?");
+    click(app.world_mut(), "HourHint");
+    click(app.world_mut(), "SecondHint");
+    app.world_mut()
+        .write_message(UiProfileAction::SetAnswerPanelWidth(20));
+    for _ in 0..18 {
+        app.update();
+    }
+    for (name, number) in [
+        ("HourHint", "22"),
+        ("MinuteHint", "07"),
+        ("SecondHint", "43"),
+    ] {
+        assert_eq!(label(app.world_mut(), name), number);
+    }
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::AwaitingAnswer
+    );
+    // The next question must clear all the numbers even if it repeats the same target.
+    app.world_mut().resource_mut::<GameLoopState>().round_number += 1;
+    app.update();
+    for name in ["HourHint", "MinuteHint", "SecondHint"] {
+        assert_eq!(label(app.world_mut(), name), "?");
+    }
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::PanelSlidingOut;
+    app.update();
+    assert!(find(app.world_mut(), "MinuteHint").is_none());
+    app.world_mut()
+        .write_message(UiProfileAction::SetHintsEnabled(false));
+    app.update();
+    assert!(!app.world().resource::<GameConfigResource>().0.hints_enabled);
+    assert_eq!(reload(), Some(false));
+}

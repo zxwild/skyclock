@@ -108,6 +108,7 @@ pub enum UiProfileAction {
     SelectScene(SceneId),
     SetAnswerClockScale(u16),
     SetAnswerPanelWidth(u16),
+    SetHintsEnabled(bool),
 }
 
 #[derive(Component)]
@@ -444,6 +445,16 @@ fn process_ui_profile_actions(
                 screen.close();
             }
 
+            UiProfileAction::SetHintsEnabled(enabled) => {
+                config.0.hints_enabled = *enabled;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_hints_enabled(*enabled)
+                {
+                    warn!("Failed to save hints setting: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
             UiProfileAction::SetAnswerPanelWidth(percent) => {
                 let width = snap_answer_panel_width_percent(*percent);
                 config.0.layout.answer_panel_width_percent = width;
@@ -675,6 +686,112 @@ fn spawn_modal_scroll_body(
         ))
         .observe(on_drag_modal_scroll)
         .with_children(populate);
+}
+
+fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResource, enabled: bool) {
+    let accent = if enabled {
+        palette::ANSWER_BTN_BG
+    } else {
+        palette::INK_MUTED
+    };
+    scroll
+        .spawn((
+            Name::new("HintsSwitch"),
+            Node {
+                width: percent(100),
+                flex_shrink: 0.,
+                padding: UiRect::all(px(16)),
+                border: UiRect::all(px(3)),
+                border_radius: BorderRadius::all(px(16)),
+                align_items: AlignItems::Center,
+                column_gap: px(14),
+                ..default()
+            },
+            BackgroundColor(palette::CARD_BG),
+            BorderColor::all(if enabled {
+                accent
+            } else {
+                palette::CARD_BORDER
+            }),
+        ))
+        .observe(
+            move |_: On<PointerClick>, mut actions: MessageWriter<UiProfileAction>| {
+                actions.write(UiProfileAction::SetHintsEnabled(!enabled));
+            },
+        )
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    width: px(44),
+                    height: px(44),
+                    flex_shrink: 0.,
+                    border_radius: BorderRadius::MAX,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                BackgroundColor(palette::NIGHT_ACTIVE_BG),
+                Pickable::IGNORE,
+            ))
+            .with_child((
+                Text::new("?"),
+                ui_font_bold(28.),
+                TextColor(palette::DAY_ACTIVE_BG),
+                Pickable::IGNORE,
+            ));
+            row.spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.,
+                    flex_basis: px(0),
+                    min_width: px(0),
+                    row_gap: px(3),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_children(|text| {
+                text.spawn((
+                    Text::new(i18n.0.tr("settings-hints-title")),
+                    ui_font_bold(22.),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+                text.spawn((
+                    Text::new(i18n.0.tr("settings-hints-desc")),
+                    ui_font(15.),
+                    TextColor(palette::INK_MUTED),
+                    Pickable::IGNORE,
+                ));
+            });
+            row.spawn((
+                Node {
+                    width: px(72),
+                    height: px(40),
+                    flex_shrink: 0.,
+                    border_radius: BorderRadius::MAX,
+                    padding: UiRect::all(px(4)),
+                    justify_content: if enabled {
+                        JustifyContent::End
+                    } else {
+                        JustifyContent::Start
+                    },
+                    ..default()
+                },
+                BackgroundColor(accent),
+                Pickable::IGNORE,
+            ))
+            .with_child((
+                Node {
+                    width: px(32),
+                    height: px(32),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(Color::WHITE),
+                Pickable::IGNORE,
+            ));
+        });
 }
 
 struct PercentCard {
@@ -1020,6 +1137,7 @@ fn build_settings_modal(
         spawn_modal_header(card, &title, &back, ActiveModal::None, true);
 
         spawn_modal_scroll_body(card, |scroll| {
+            spawn_hints_card(scroll, i18n, config.0.hints_enabled);
             let layout = &config.0.layout;
             spawn_percent_card(
                 scroll,
