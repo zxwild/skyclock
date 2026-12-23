@@ -42,6 +42,8 @@ profile-language-label = ことば
 profile-stats-title = きろくとせいせき
 
 settings-title = せってい
+settings-tab-general = 一般
+settings-tab-interface = インターフェース
 settings-hints-title = ヒント
 settings-hints-desc = 光る「？」をタップすると、かくれた数字が見えるよ。
 settings-clock-scale-title = 回答時の時計サイズ

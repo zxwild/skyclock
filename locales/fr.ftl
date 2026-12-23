@@ -42,6 +42,8 @@ profile-language-label = Langue
 profile-stats-title = Progrès et statistiques
 
 settings-title = Paramètres
+settings-tab-general = Général
+settings-tab-interface = Interface
 settings-hints-title = Indices
 settings-hints-desc = Touche un « ? » lumineux pour voir le nombre manquant.
 settings-clock-scale-title = Taille de l'horloge (réponse)

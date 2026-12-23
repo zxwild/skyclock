@@ -1,7 +1,13 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use bevy::camera::NormalizedRenderTarget;
 use bevy::input::keyboard::KeyboardInput;
+use bevy::picking::{
+    backend::HitData,
+    events::Pointer,
+    pointer::{Location, PointerId},
+};
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{PrimaryWindow, WindowResolution};
@@ -29,6 +35,34 @@ fn workspace_root() -> PathBuf {
         .parent()
         .expect("root")
         .to_path_buf()
+}
+
+fn find(world: &mut World, name: &str) -> Option<Entity> {
+    world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, n)| n.as_str() == name)
+        .map(|(e, _)| e)
+}
+fn click(world: &mut World, name: &str) {
+    let entity = find(world, name).unwrap_or_else(|| panic!("missing {name}"));
+    world.trigger(PointerClick {
+        entity,
+        pointer: Pointer::new(
+            PointerId::Mouse,
+            Location {
+                target: NormalizedRenderTarget::None {
+                    width: 1280,
+                    height: 720,
+                },
+                position: Vec2::ZERO,
+            },
+        ),
+        button: PointerButton::Primary,
+        hit: HitData::new(Entity::PLACEHOLDER, 0., None, None),
+        duration: Duration::from_millis(50),
+        count: 1,
+    });
 }
 
 fn fast_config() -> GameConfig {
@@ -342,15 +376,88 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
 }
 
 #[test]
+fn settings_tabs_group_cards_and_restore_the_page_on_back() {
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    app.update();
+
+    let cards = |world: &mut World| {
+        let area = find(world, "ModalScrollArea").unwrap();
+        world
+            .get::<Children>(area)
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>()
+    };
+    let general = [
+        "profile-language-label",
+        "profile-title",
+        "profile-stats-title",
+    ];
+    assert_eq!(
+        cards(app.world_mut()),
+        general.map(|name| find(app.world_mut(), name).unwrap())
+    );
+    assert!(find(app.world_mut(), "HintsSwitch").is_none());
+    for (name, modal) in general.into_iter().zip([
+        ActiveModal::Language,
+        ActiveModal::Profiles,
+        ActiveModal::Stats,
+    ]) {
+        click(app.world_mut(), name);
+        app.update();
+        assert_eq!(app.world().resource::<UiScreenState>().active_modal, modal);
+        click(app.world_mut(), "ModalBackButton");
+        app.update();
+        assert!(find(app.world_mut(), "profile-title").is_some());
+    }
+
+    click(app.world_mut(), "SettingsInterfaceTab");
+    app.update();
+    let interface = cards(app.world_mut());
+    assert_eq!(interface.len(), 4);
+    assert_eq!(
+        Some(interface[0]),
+        find(app.world_mut(), "scene-select-title")
+    );
+    assert_eq!(Some(interface[1]), find(app.world_mut(), "HintsSwitch"));
+    assert!(find(app.world_mut(), "profile-title").is_none());
+    click(app.world_mut(), "scene-select-title");
+    app.update();
+    click(app.world_mut(), "ModalBackButton");
+    app.update();
+    assert!(find(app.world_mut(), "HintsSwitch").is_some());
+
+    click(app.world_mut(), "ModalBackButton");
+    app.update();
+    // The HUD avatar opens Profiles directly, without a Settings page underneath.
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Profiles);
+    app.update();
+    click(app.world_mut(), "ModalBackButton");
+    app.update();
+    assert_eq!(
+        app.world().resource::<UiScreenState>().active_modal,
+        ActiveModal::None
+    );
+}
+
+#[test]
 fn settings_answer_clock_scale_updates_runtime_clamps_bounds_and_persists() {
     let tmp = TempDir::new().unwrap();
     let mut app = build_ui_test_app(&tmp);
     app.update();
 
-    // Open the Settings modal so its answer-clock-scale card builds cleanly.
     app.world_mut()
         .resource_mut::<UiScreenState>()
         .open_modal(ActiveModal::Settings);
+    app.update();
+    click(app.world_mut(), "SettingsInterfaceTab");
     app.update();
     assert_eq!(
         app.world().resource::<UiScreenState>().active_modal,
@@ -413,6 +520,9 @@ fn settings_answer_panel_width_snaps_updates_runtime_and_persists() {
     app.world_mut()
         .resource_mut::<UiScreenState>()
         .open_modal(ActiveModal::Settings);
+    app.update();
+    click(app.world_mut(), "SettingsInterfaceTab");
+    app.update();
     for (requested, expected) in [(5, 20), (95, 50), (33, 35)] {
         app.world_mut()
             .write_message(UiProfileAction::SetAnswerPanelWidth(requested));
@@ -547,42 +657,9 @@ fn standard_panel_retains_original_geometry() {
 
 #[test]
 fn hints_switch_persists_and_taps_reveal_only_one_hand_until_the_next_question() {
-    use bevy::camera::NormalizedRenderTarget;
-    use bevy::picking::{
-        backend::HitData,
-        events::Pointer,
-        pointer::{Location, PointerId},
-    };
     use clock_core::GameTime;
     use clock_engine::resources::GameConfigResource;
 
-    fn find(world: &mut World, name: &str) -> Option<Entity> {
-        world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, n)| n.as_str() == name)
-            .map(|(e, _)| e)
-    }
-    fn click(world: &mut World, name: &str) {
-        let entity = find(world, name).unwrap();
-        world.trigger(PointerClick {
-            entity,
-            pointer: Pointer::new(
-                PointerId::Mouse,
-                Location {
-                    target: NormalizedRenderTarget::None {
-                        width: 1280,
-                        height: 720,
-                    },
-                    position: Vec2::ZERO,
-                },
-            ),
-            button: PointerButton::Primary,
-            hit: HitData::new(Entity::PLACEHOLDER, 0., None, None),
-            duration: Duration::from_millis(50),
-            count: 1,
-        });
-    }
     fn label(world: &mut World, name: &str) -> String {
         let root = find(world, name).unwrap();
         world
@@ -609,6 +686,8 @@ fn hints_switch_persists_and_taps_reveal_only_one_hand_until_the_next_question()
     world
         .resource_mut::<UiScreenState>()
         .open_modal(ActiveModal::Settings);
+    app.update();
+    click(app.world_mut(), "SettingsInterfaceTab");
     app.update();
     assert!(find(app.world_mut(), "HourHint").is_none());
     click(app.world_mut(), "HintsSwitch");

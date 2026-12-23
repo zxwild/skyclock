@@ -42,6 +42,8 @@ profile-language-label = Language
 profile-stats-title = Progress & Statistics
 
 settings-title = Settings
+settings-tab-general = General
+settings-tab-interface = Interface
 settings-hints-title = Hints
 settings-hints-desc = Tap a glowing ? to reveal a missing number.
 settings-clock-scale-title = Clock Size (Answer Mode)

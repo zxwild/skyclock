@@ -4,7 +4,7 @@ SkyClock uses [Project Fluent](https://projectfluent.org/). Each language has on
 
 ## Choosing a language
 
-**English is the default.** Players can change the interface under **Settings → Language**. SkyClock saves the choice globally and also records it in the active profile, if there is one.
+**English is the default.** Players can change the interface under **Settings → General → Language**. SkyClock saves the choice globally and also records it in the active profile, if there is one.
 
 | Language | File | Name in the menu |
 | --- | --- | --- |

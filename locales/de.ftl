@@ -42,6 +42,8 @@ profile-language-label = Sprache
 profile-stats-title = Fortschritt & Statistik
 
 settings-title = Einstellungen
+settings-tab-general = Allgemein
+settings-tab-interface = Oberfläche
 settings-hints-title = Hinweise
 settings-hints-desc = Tippe auf ein leuchtendes Fragezeichen, um die Zahl zu sehen.
 settings-clock-scale-title = Uhrgröße (Antwortmodus)

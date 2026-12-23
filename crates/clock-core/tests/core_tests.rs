@@ -1164,6 +1164,8 @@ fn all_bundled_locales_have_complete_key_parity() {
         "profile-language-label",
         "profile-stats-title",
         "settings-title",
+        "settings-tab-general",
+        "settings-tab-interface",
         "settings-hints-title",
         "settings-hints-desc",
         "settings-clock-scale-title",

@@ -42,6 +42,8 @@ profile-language-label = 语言
 profile-stats-title = 进度与统计
 
 settings-title = 设置
+settings-tab-general = 常规
+settings-tab-interface = 界面
 settings-hints-title = 提示
 settings-hints-desc = 轻触发光的问号，查看缺少的数字。
 settings-clock-scale-title = 答题时的时钟大小

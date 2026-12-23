@@ -107,6 +107,10 @@ panel height in UI units = h / UiScale
 
 Content width is capped at 540 units. Two or three wheels share the row equally and use localized short labels when necessary. The drum radius controls both number projection and drag sensitivity. The profile button occupies at most 46% of the window width and wraps long names.
 
+### Settings
+
+The [settings dialog](../crates/clock-ui/src/modals.rs) opens on **General** for language, profiles and progress. **Interface** contains world selection, hints, clock size and answer panel width. The header and tabs stay in place while the list scrolls. Each tab retains its scroll position across setting changes and visits to subpages until the dialog closes.
+
 ### Optional hand hints
 
 When the hands stop, [DifficultyStage::missing_dial_labels](../crates/clock-core/src/difficulty.rs) checks the current hour on the 12-hour dial and the minute and second values on the outer scale. A hidden second hand never gets a hint. If the hour label is missing, the hint uses the answer format. For example, a 24-hour question at 23:59 reveals 23 for the hour even though the short hand is almost at 12.

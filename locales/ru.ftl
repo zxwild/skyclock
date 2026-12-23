@@ -42,6 +42,8 @@ profile-language-label = Язык
 profile-stats-title = Прогресс и статистика
 
 settings-title = Настройки
+settings-tab-general = Общие
+settings-tab-interface = Интерфейс
 settings-hints-title = Подсказки
 settings-hints-desc = Нажми на светящийся знак «?», чтобы узнать число.
 settings-clock-scale-title = Размер часов при ответе

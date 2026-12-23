@@ -31,6 +31,14 @@ pub enum ActiveModal {
     SceneSelect,
 }
 
+/// The active settings page also marks its scroll area during a rebuild.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsTab {
+    #[default]
+    General,
+    Interface,
+}
+
 /// Editable form state for creating or editing a child profile.
 #[derive(Debug, Clone)]
 pub struct ProfileEditorForm {
@@ -57,18 +65,24 @@ impl Default for ProfileEditorForm {
 #[derive(Resource, Debug, Default)]
 pub struct UiScreenState {
     pub active_modal: ActiveModal,
+    /// Kept while visiting a subpage, including Profiles opened from General.
+    pub settings_tab: Option<SettingsTab>,
     pub editor: ProfileEditorForm,
     pub dirty: bool,
 }
 
 impl UiScreenState {
     pub fn open_modal(&mut self, modal: ActiveModal) {
+        if modal == ActiveModal::Settings {
+            self.settings_tab.get_or_insert_default();
+        }
         self.active_modal = modal;
         self.dirty = true;
     }
 
     pub fn close(&mut self) {
         self.active_modal = ActiveModal::None;
+        self.settings_tab = None;
         self.editor.error_text = None;
         self.dirty = true;
     }
@@ -165,6 +179,10 @@ impl Plugin for ModalScreensPlugin {
             .add_message::<UiProfileAction>()
             .add_systems(PostStartup, spawn_modal_shell)
             .add_systems(
+                PostUpdate,
+                sync_modal_scroll_buttons.after(bevy::ui::UiSystems::Layout),
+            )
+            .add_systems(
                 Update,
                 (
                     handle_editor_keyboard_input,
@@ -208,7 +226,6 @@ fn spawn_modal_shell(
                     Node {
                         width: Val::Percent(72.0),
                         max_width: Val::Px(820.0),
-                        max_height: Val::Percent(86.0),
                         padding: UiRect::all(Val::Px(24.0)),
                         border: UiRect::all(Val::Px(4.0)),
                         border_radius: BorderRadius::all(Val::Px(24.0)),
@@ -514,8 +531,10 @@ fn rebuild_modal_ui_if_dirty(
     icons: Res<UiIcons>,
     registry: Res<SceneRegistryResource>,
     active_scene: Res<ActiveScene>,
-    mut backdrop_q: Query<&mut Node, With<ModalBackdropRoot>>,
-    body_q: Query<(Entity, Option<&Children>), With<ModalCardBody>>,
+    mut backdrop_q: Query<&mut Node, (With<ModalBackdropRoot>, Without<ModalCardBody>)>,
+    mut body_q: Query<(Entity, Option<&Children>, &mut Node), With<ModalCardBody>>,
+    settings_scroll: Query<(&SettingsTab, &ScrollPosition)>,
+    mut offsets: Local<[f32; 2]>,
 ) {
     if !screen.dirty {
         return;
@@ -525,10 +544,14 @@ fn rebuild_modal_ui_if_dirty(
     let Ok(mut backdrop_node) = backdrop_q.single_mut() else {
         return;
     };
-    let Ok((body_entity, children_opt)) = body_q.single() else {
+    let Ok((body_entity, children_opt, mut body_node)) = body_q.single_mut() else {
         return;
     };
 
+    // Rebuilding after a change must keep the tapped control under the pointer.
+    if let Ok((tab, position)) = settings_scroll.single() {
+        offsets[*tab as usize] = position.y;
+    }
     if let Some(children) = children_opt {
         for child in children.iter() {
             commands.entity(child).despawn();
@@ -536,26 +559,52 @@ fn rebuild_modal_ui_if_dirty(
     }
 
     if screen.active_modal == ActiveModal::None {
+        *offsets = default();
         backdrop_node.display = Display::None;
         return;
     }
     backdrop_node.display = Display::Flex;
+    // Keep the tabs stationary when the two pages have different content heights.
+    (body_node.height, body_node.max_height) = if screen.active_modal == ActiveModal::Settings {
+        (px(660), percent(88))
+    } else {
+        (Val::Auto, percent(86))
+    };
 
     match screen.active_modal {
         ActiveModal::None => {}
-        ActiveModal::Settings => build_settings_modal(
-            &mut commands,
-            body_entity,
-            profiles.as_deref(),
-            &registry,
-            &active_scene,
-            &i18n,
-            &config,
-            &icons,
-        ),
+        ActiveModal::Settings => {
+            let tab = screen.settings_tab.unwrap_or_default();
+            commands.entity(body_entity).with_children(|card| {
+                spawn_modal_header(
+                    card,
+                    &i18n.0.tr("settings-title"),
+                    &i18n.0.tr("button-back"),
+                    ActiveModal::None,
+                    true,
+                );
+                spawn_settings_tabs(card, &i18n, tab);
+                let area = spawn_modal_scroll_body(card, |scroll| match tab {
+                    SettingsTab::General => {
+                        spawn_general_settings(scroll, profiles.as_deref(), &i18n, &config, &icons)
+                    }
+                    SettingsTab::Interface => {
+                        spawn_interface_settings(scroll, &registry, &active_scene, &i18n, &config)
+                    }
+                });
+                card.commands()
+                    .entity(area)
+                    .insert((tab, ScrollPosition(Vec2::Y * offsets[tab as usize])));
+            });
+        }
         ActiveModal::Profiles => build_profiles_modal(
             &mut commands,
             body_entity,
+            if screen.settings_tab.is_some() {
+                ActiveModal::Settings
+            } else {
+                ActiveModal::None
+            },
             profiles.as_deref(),
             &i18n,
             &config,
@@ -616,6 +665,7 @@ fn spawn_modal_header(
                         actions
                             .spawn((
                                 ModalScrollStepBtn(delta),
+                                Visibility::Hidden,
                                 Node {
                                     padding: UiRect::axes(Val::Px(13.0), Val::Px(8.0)),
                                     border: UiRect::all(Val::Px(2.0)),
@@ -641,6 +691,7 @@ fn spawn_modal_header(
 
                 actions
                     .spawn((
+                        Name::new("ModalBackButton"),
                         ModalBackTarget(back_target),
                         Node {
                             padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
@@ -667,7 +718,7 @@ fn spawn_modal_header(
 fn spawn_modal_scroll_body(
     parent: &mut ChildSpawnerCommands,
     populate: impl FnOnce(&mut ChildSpawnerCommands),
-) {
+) -> Entity {
     parent
         .spawn((
             Name::new("ModalScrollArea"),
@@ -685,7 +736,23 @@ fn spawn_modal_scroll_body(
             },
         ))
         .observe(on_drag_modal_scroll)
-        .with_children(populate);
+        .with_children(populate)
+        .id()
+}
+
+fn sync_modal_scroll_buttons(
+    area: Query<&ComputedNode, With<ModalScrollArea>>,
+    mut buttons: Query<&mut Visibility, With<ModalScrollStepBtn>>,
+) {
+    let Ok(node) = area.single() else { return };
+    let visibility = if node.content_size.y > node.size.y {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut button in &mut buttons {
+        button.set_if_neq(visibility);
+    }
 }
 
 fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResource, enabled: bool) {
@@ -700,7 +767,7 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
             Node {
                 width: percent(100),
                 flex_shrink: 0.,
-                padding: UiRect::all(px(16)),
+                padding: UiRect::axes(px(16), px(10)),
                 border: UiRect::all(px(3)),
                 border_radius: BorderRadius::all(px(16)),
                 align_items: AlignItems::Center,
@@ -825,11 +892,11 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
             Node {
                 width: Val::Percent(100.0),
                 flex_shrink: 0.0,
-                padding: UiRect::all(Val::Px(16.0)),
+                padding: UiRect::axes(px(16), px(10)),
                 border: UiRect::all(Val::Px(3.0)),
                 border_radius: BorderRadius::all(Val::Px(16.0)),
                 flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(12.0),
+                row_gap: px(10),
                 ..default()
             },
             BackgroundColor(palette::CARD_BG),
@@ -1048,26 +1115,183 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
         });
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_settings_modal(
-    commands: &mut Commands,
-    body: Entity,
+fn spawn_settings_tabs(
+    card: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    selected: SettingsTab,
+) {
+    card.spawn(Node {
+        width: percent(100),
+        flex_shrink: 0.,
+        column_gap: px(10),
+        padding: UiRect::right(px(6)),
+        ..default()
+    })
+    .with_children(|tabs| {
+        for (tab, name, key) in [
+            (
+                SettingsTab::General,
+                "SettingsGeneralTab",
+                "settings-tab-general",
+            ),
+            (
+                SettingsTab::Interface,
+                "SettingsInterfaceTab",
+                "settings-tab-interface",
+            ),
+        ] {
+            let active = tab == selected;
+            tabs.spawn((
+                Name::new(name),
+                Node {
+                    flex_basis: px(0),
+                    flex_grow: 1.,
+                    min_height: px(48),
+                    border: UiRect::all(px(2)),
+                    border_radius: BorderRadius::all(px(14)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(if active {
+                    palette::PRIMARY_BTN
+                } else {
+                    palette::DRUM_BG
+                }),
+                BorderColor::all(if active {
+                    palette::PRIMARY_BTN
+                } else {
+                    palette::CARD_BORDER
+                }),
+            ))
+            .observe(
+                move |_: On<PointerClick>,
+                      mut screen: ResMut<UiScreenState>,
+                      mut audio: MessageWriter<AudioCueMessage>| {
+                    if screen.settings_tab != Some(tab) {
+                        screen.settings_tab = Some(tab);
+                        screen.dirty = true;
+                        audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                    }
+                },
+            )
+            .with_children(|button| {
+                button.spawn((
+                    Text::new(i18n.0.tr(key)),
+                    ui_font_bold(19.),
+                    TextColor(if active {
+                        Color::WHITE
+                    } else {
+                        palette::INK_DARK
+                    }),
+                    Pickable::IGNORE,
+                ));
+            });
+        }
+    });
+}
+
+struct SettingsMenuItem {
+    label_key: &'static str,
+    subtitle: String,
+    target: ActiveModal,
+    accent: Color,
+    icon: Option<Handle<Image>>,
+}
+
+fn spawn_settings_item(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    item: SettingsMenuItem,
+) {
+    let item_title = i18n.0.tr(item.label_key);
+    let general = item.target != ActiveModal::SceneSelect;
+    scroll
+        .spawn((
+            Name::new(item.label_key),
+            SettingsMenuBtn(item.target),
+            Node {
+                width: Val::Percent(100.0),
+                flex_shrink: 0.0,
+                flex_grow: 1.0,
+                padding: UiRect::axes(px(16), px(10)),
+                border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(14.0),
+                ..default()
+            },
+            BackgroundColor(palette::CARD_BG),
+            BorderColor::all(palette::CARD_BORDER),
+        ))
+        .observe(on_click_settings_menu)
+        .with_children(|row| {
+            if let Some(icon) = item.icon {
+                row.spawn((
+                    ImageNode::new(icon),
+                    Node {
+                        width: px(56),
+                        height: px(56),
+                        flex_shrink: 0.,
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+            } else {
+                row.spawn((
+                    Node {
+                        width: px(18),
+                        height: px(if general { 56 } else { 42 }),
+                        margin: UiRect::horizontal(px(if general { 19 } else { 0 })),
+                        flex_shrink: 0.,
+                        border_radius: BorderRadius::all(Val::Px(9.0)),
+                        ..default()
+                    },
+                    BackgroundColor(item.accent),
+                    Pickable::IGNORE,
+                ));
+            }
+            row.spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(3),
+                    flex_grow: 1.,
+                    min_width: px(0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_children(|info| {
+                info.spawn((
+                    Text::new(item_title),
+                    ui_font_bold(if general { 24. } else { 22. }),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+                info.spawn((
+                    Text::new(item.subtitle),
+                    ui_font(if general { 18. } else { 15. }),
+                    TextColor(palette::INK_MUTED),
+                    Pickable::IGNORE,
+                ));
+            });
+            row.spawn((
+                Text::new("›"),
+                ui_font_bold(28.),
+                TextColor(palette::INK_MUTED),
+                Pickable::IGNORE,
+            ));
+        });
+}
+
+fn spawn_general_settings(
+    scroll: &mut ChildSpawnerCommands,
     profiles: Option<&ProfileManagerResource>,
-    registry: &SceneRegistryResource,
-    active_scene: &ActiveScene,
     i18n: &LocalizationResource,
     config: &GameConfigResource,
     icons: &UiIcons,
 ) {
-    let title = i18n.0.tr("settings-title");
-    let back = i18n.0.tr("button-back");
-
-    let current_scene_name = registry
-        .0
-        .get(&active_scene.current)
-        .map(|m| i18n.0.tr(&m.title_i18n_key))
-        .unwrap_or_else(|| active_scene.current.as_str().to_string());
-
     let current_lang_name = i18n
         .0
         .available_locales()
@@ -1094,34 +1318,12 @@ fn build_settings_modal(
             (fallback.clone(), fallback, "fox".to_string())
         });
 
-    struct SettingsMenuItem {
-        label_key: &'static str,
-        subtitle: String,
-        target: ActiveModal,
-        accent: Color,
-        icon: Option<Handle<Image>>,
-    }
-
-    let items = [
-        SettingsMenuItem {
-            label_key: "scene-select-title",
-            subtitle: current_scene_name,
-            target: ActiveModal::SceneSelect,
-            accent: Color::srgb(0.24, 0.62, 0.56),
-            icon: None,
-        },
+    for item in [
         SettingsMenuItem {
             label_key: "profile-language-label",
             subtitle: current_lang_name,
             target: ActiveModal::Language,
             accent: Color::srgb(0.28, 0.48, 0.80),
-            icon: None,
-        },
-        SettingsMenuItem {
-            label_key: "profile-stats-title",
-            subtitle: stats_subtitle,
-            target: ActiveModal::Stats,
-            accent: Color::srgb(0.88, 0.60, 0.18),
             icon: None,
         },
         SettingsMenuItem {
@@ -1131,115 +1333,76 @@ fn build_settings_modal(
             accent: Color::srgb(0.62, 0.40, 0.76),
             icon: Some(icons.avatar(&avatar_id)),
         },
-    ];
+        SettingsMenuItem {
+            label_key: "profile-stats-title",
+            subtitle: stats_subtitle,
+            target: ActiveModal::Stats,
+            accent: Color::srgb(0.88, 0.60, 0.18),
+            icon: None,
+        },
+    ] {
+        spawn_settings_item(scroll, i18n, item);
+    }
+}
 
-    commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::None, true);
+fn spawn_interface_settings(
+    scroll: &mut ChildSpawnerCommands,
+    registry: &SceneRegistryResource,
+    active_scene: &ActiveScene,
+    i18n: &LocalizationResource,
+    config: &GameConfigResource,
+) {
+    let current_scene_name = registry
+        .0
+        .get(&active_scene.current)
+        .map(|m| i18n.0.tr(&m.title_i18n_key))
+        .unwrap_or_else(|| active_scene.current.as_str().to_string());
 
-        spawn_modal_scroll_body(card, |scroll| {
-            spawn_hints_card(scroll, i18n, config.0.hints_enabled);
-            let layout = &config.0.layout;
-            spawn_percent_card(
-                scroll,
-                PercentCard {
-                    title: i18n.0.tr("settings-clock-scale-title"),
-                    description: i18n.0.tr("settings-clock-scale-desc"),
-                    value: layout.answer_clock_scale_percent,
-                    min: MIN_ANSWER_CLOCK_SCALE_PERCENT,
-                    max: MAX_ANSWER_CLOCK_SCALE_PERCENT,
-                    step: 5,
-                    choices: &[50, 65, 75, 85, 100, 120],
-                    target: PercentTargetBtn::ClockScale,
-                },
-            );
-            spawn_percent_card(
-                scroll,
-                PercentCard {
-                    title: i18n.0.tr("settings-panel-width-title"),
-                    description: i18n.0.tr("settings-panel-width-desc"),
-                    value: snap_answer_panel_width_percent(layout.answer_panel_width_percent),
-                    min: MIN_ANSWER_PANEL_WIDTH_PERCENT,
-                    max: MAX_ANSWER_PANEL_WIDTH_PERCENT,
-                    step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
-                    choices: &[20, 25, 30, 35, 40, 45, 50],
-                    target: PercentTargetBtn::PanelWidth,
-                },
-            );
-
-            for item in items {
-                let item_title = i18n.0.tr(item.label_key);
-                scroll
-                    .spawn((
-                        SettingsMenuBtn(item.target),
-                        Node {
-                            width: Val::Percent(100.0),
-                            flex_shrink: 0.0,
-                            padding: UiRect::all(Val::Px(16.0)),
-                            border: UiRect::all(Val::Px(3.0)),
-                            border_radius: BorderRadius::all(Val::Px(16.0)),
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: Val::Px(14.0),
-                            ..default()
-                        },
-                        BackgroundColor(palette::CARD_BG),
-                        BorderColor::all(palette::CARD_BORDER),
-                    ))
-                    .observe(on_click_settings_menu)
-                    .with_children(|row| {
-                        if let Some(icon) = item.icon {
-                            row.spawn((
-                                ImageNode::new(icon),
-                                Node {
-                                    width: Val::Px(42.0),
-                                    height: Val::Px(42.0),
-                                    ..default()
-                                },
-                                Pickable::IGNORE,
-                            ));
-                        } else {
-                            row.spawn((
-                                Node {
-                                    width: Val::Px(18.0),
-                                    height: Val::Px(42.0),
-                                    border_radius: BorderRadius::all(Val::Px(9.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(item.accent),
-                                Pickable::IGNORE,
-                            ));
-                        }
-                        row.spawn((
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                row_gap: Val::Px(3.0),
-                                ..default()
-                            },
-                            Pickable::IGNORE,
-                        ))
-                        .with_children(|info| {
-                            info.spawn((
-                                Text::new(item_title),
-                                ui_font(22.0),
-                                TextColor(palette::INK_DARK),
-                                Pickable::IGNORE,
-                            ));
-                            info.spawn((
-                                Text::new(item.subtitle),
-                                ui_font(15.0),
-                                TextColor(palette::INK_MUTED),
-                                Pickable::IGNORE,
-                            ));
-                        });
-                    });
-            }
-        });
-    });
+    spawn_settings_item(
+        scroll,
+        i18n,
+        SettingsMenuItem {
+            label_key: "scene-select-title",
+            subtitle: current_scene_name,
+            target: ActiveModal::SceneSelect,
+            accent: Color::srgb(0.24, 0.62, 0.56),
+            icon: None,
+        },
+    );
+    spawn_hints_card(scroll, i18n, config.0.hints_enabled);
+    let layout = &config.0.layout;
+    spawn_percent_card(
+        scroll,
+        PercentCard {
+            title: i18n.0.tr("settings-clock-scale-title"),
+            description: i18n.0.tr("settings-clock-scale-desc"),
+            value: layout.answer_clock_scale_percent,
+            min: MIN_ANSWER_CLOCK_SCALE_PERCENT,
+            max: MAX_ANSWER_CLOCK_SCALE_PERCENT,
+            step: 5,
+            choices: &[50, 65, 75, 85, 100, 120],
+            target: PercentTargetBtn::ClockScale,
+        },
+    );
+    spawn_percent_card(
+        scroll,
+        PercentCard {
+            title: i18n.0.tr("settings-panel-width-title"),
+            description: i18n.0.tr("settings-panel-width-desc"),
+            value: snap_answer_panel_width_percent(layout.answer_panel_width_percent),
+            min: MIN_ANSWER_PANEL_WIDTH_PERCENT,
+            max: MAX_ANSWER_PANEL_WIDTH_PERCENT,
+            step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
+            choices: &[20, 25, 30, 35, 40, 45, 50],
+            target: PercentTargetBtn::PanelWidth,
+        },
+    );
 }
 
 fn build_profiles_modal(
     commands: &mut Commands,
     body: Entity,
+    back_target: ActiveModal,
     profiles: Option<&ProfileManagerResource>,
     i18n: &LocalizationResource,
     config: &GameConfigResource,
@@ -1253,7 +1416,7 @@ fn build_profiles_modal(
     let total_stages = config.0.adaptive.stages.len();
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::None, true);
+        spawn_modal_header(card, &title, &back, back_target, true);
 
         spawn_modal_scroll_body(card, |scroll| {
             if let Some(pm) = profiles {
@@ -1734,7 +1897,7 @@ fn build_language_modal(commands: &mut Commands, body: Entity, i18n: &Localizati
     let active = i18n.0.active_locale().to_string();
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::Settings, false);
+        spawn_modal_header(card, &title, &back, ActiveModal::Settings, true);
 
         spawn_modal_scroll_body(card, |scroll| {
             scroll

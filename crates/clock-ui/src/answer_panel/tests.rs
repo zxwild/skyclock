@@ -229,6 +229,77 @@ fn interactive_rects_fit() {
 }
 
 #[test]
+fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
+    use crate::modals::{SettingsTab, UiProfileAction};
+    use bevy::input::{
+        ButtonState,
+        keyboard::{Key, KeyboardInput},
+    };
+
+    fn bounds(world: &mut World) -> (Rect, Rect) {
+        let (area, children) = world
+            .query_filtered::<(Entity, &Children), With<SettingsTab>>()
+            .single(world)
+            .unwrap();
+        let rect = |id| {
+            let node = world.get::<ComputedNode>(id).unwrap();
+            let transform = world.get::<UiGlobalTransform>(id).unwrap();
+            Rect::from_center_size(transform.translation, node.size())
+        };
+        (rect(area), rect(*children.last().unwrap()))
+    }
+
+    let mut app = layout_app();
+    let world = app.world_mut();
+    let (window, mut win) = world
+        .query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>()
+        .single_mut(world)
+        .unwrap();
+    // A narrow window and long French descriptions require extra lines.
+    win.resolution = WindowResolution::new(1060, 720);
+    world
+        .resource_mut::<LocalizationResource>()
+        .0
+        .set_locale("fr")
+        .unwrap();
+    let mut screen = world.resource_mut::<UiScreenState>();
+    screen.open_modal(ActiveModal::Settings);
+    screen.settings_tab = Some(SettingsTab::Interface);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let (viewport, last) = bounds(app.world_mut());
+    assert!(last.max.y > viewport.max.y);
+    app.world_mut().write_message(KeyboardInput {
+        key_code: KeyCode::PageDown,
+        logical_key: Key::PageDown,
+        state: ButtonState::Pressed,
+        text: None,
+        repeat: false,
+        window,
+    });
+    app.update();
+    let (after, visible) = bounds(app.world_mut());
+    assert_eq!(after, viewport);
+    assert!(
+        viewport.inflate(1.).contains(visible.min) && viewport.inflate(1.).contains(visible.max)
+    );
+
+    app.world_mut()
+        .write_message(UiProfileAction::SetAnswerPanelWidth(40));
+    app.update();
+    assert_eq!(bounds(app.world_mut()), (viewport, visible));
+    for tab in [SettingsTab::General, SettingsTab::Interface] {
+        let mut screen = app.world_mut().resource_mut::<UiScreenState>();
+        screen.settings_tab = Some(tab);
+        screen.dirty = true;
+        app.update();
+    }
+    assert_eq!(bounds(app.world_mut()), (viewport, visible));
+}
+
+#[test]
 fn hud_fits_beside_the_widest_panel() {
     let mut app = layout_app();
     app.update();
