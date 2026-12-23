@@ -144,6 +144,14 @@ impl LocalizationManager {
         Ok(())
     }
 
+    /// Restore a preference without carrying the previous player's language
+    /// across profiles when a translation pack is no longer installed.
+    pub fn set_locale_or_default(&mut self, locale: &str) {
+        if self.set_locale(locale).is_err() {
+            self.active_locale.clone_from(&self.default_locale);
+        }
+    }
+
     /// Translates a message key without arguments, falling back to the default locale and finally
     /// returning the key itself if missing everywhere.
     pub fn tr(&self, key: &str) -> String {

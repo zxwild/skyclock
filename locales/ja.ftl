@@ -36,6 +36,7 @@ profile-title = プレイヤー
 profile-create = あたらしいプレイヤー
 profile-edit = プロフィールへんしゅう
 profile-name-label = なまえ
+profile-name-suggestions = あおい, はる, そら, ひな, りく, ゆい
 profile-avatar-label = アバター
 profile-language-label = ことば
 profile-stats-title = きろくとせいせき

@@ -1,6 +1,7 @@
 # Centralized configuration for the Children's Analog Clock Learning Game.
 # All parameters are validated on load by `clock_core::GameConfig`.
 
+# Initial language for a new installation. Saved player preferences take priority.
 default_language = "en"
 default_scene = "desert"
 

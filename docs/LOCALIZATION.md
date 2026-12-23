@@ -1,59 +1,68 @@
-# Локализация и добавление новых языков
+# Localizing SkyClock
 
-Локализация построена на базе **Project Fluent** (`fluent-bundle` + `unic-langid`). Все тексты вынесены в отдельные `.ftl`-файлы в каталоге `locales/`.
+SkyClock uses [Project Fluent](https://projectfluent.org/). Each language has one UTF-8 `.ftl` file in [locales](../locales). Use [en.ftl](../locales/en.ftl) as the reference for message IDs, variables and English wording.
 
-Добавление нового языка **не требует изменения игровой логики или перекомпиляции** (при запуске рядом с каталогом `locales/` файл обнаруживается автоматически).
+## Choosing a language
 
-## Встроенные языки
+**English is the default.** Players can change the interface under **Settings → Language**. SkyClock saves the choice globally and also records it in the active profile, if there is one.
 
-| Код (BCP 47) | Файл | Язык |
+| Language | File | Name in the menu |
 | --- | --- | --- |
-| `en` | `locales/en.ftl` | English *(по умолчанию)* |
-| `ru` | `locales/ru.ftl` | Русский *(полные склонения one/few/many)* |
-| `es` | `locales/es.ftl` | Español |
-| `de` | `locales/de.ftl` | Deutsch |
-| `fr` | `locales/fr.ftl` | Français |
-| `zh-CN` | `locales/zh-CN.ftl` | 简体中文 |
-| `ja` | `locales/ja.ftl` | 日本語 |
+| English | [en.ftl](../locales/en.ftl) | English |
+| Russian | [ru.ftl](../locales/ru.ftl) | Русский |
+| Spanish | [es.ftl](../locales/es.ftl) | Español |
+| German | [de.ftl](../locales/de.ftl) | Deutsch |
+| French | [fr.ftl](../locales/fr.ftl) | Français |
+| Simplified Chinese | [zh-CN.ftl](../locales/zh-CN.ftl) | 简体中文 |
+| Japanese | [ja.ftl](../locales/ja.ftl) | 日本語 |
 
----
+On a fresh installation, `default_language` in [the configuration](../config/default_config.toml) sets the initial language. With an existing save, a player's `preferred_language` takes priority over `global_language`. An omitted configuration or global language field defaults to `en`.
 
-## Как добавить новый язык
+[LocalizationManager](../crates/clock-core/src/i18n.rs) tries the exact language code, then a case-insensitive match, then the primary language. For example, `de-AT` resolves to `de`. If a saved language is unavailable, SkyClock displays English and keeps the saved preference. A missing message falls back to English, then to the message ID.
 
-1. Скопируйте эталонный файл `locales/en.ftl` в `locales/<lang-code>.ftl`, используя валидный BCP 47 идентификатор (например, `locales/it.ftl`, `locales/pt-BR.ftl`, `locales/kk.ftl`, `locales/uk.ftl`).
-2. Переведите значения всех ключей, начиная с `language-name` (это название отобразится в меню выбора языка):
-   ```fluent
-   language-name = Italiano
+## Adding a translation
 
-   app-title = Orologio del Sole
-   question-what-time = Che ore sono?
-   button-answer = Rispondi
-   ```
-3. **Обязательное правило для 12-часового формата:**
-   Ключи `period-day` и `period-night` **всегда** переводятся как «День» и «Ночь» на целевом языке — **никогда не используйте обозначения `AM` / `PM`**.
-   ```fluent
-   period-day = Giorno
-   period-night = Notte
-   time-format-12h = { $time } ({ $period })
-   ```
-4. **Склонения и множественное число:**
-   Fluent автоматически применяет правила CLDR для выбранного кода языка. Используйте селекторы `[one]`, `[few]`, `[many]`, `*[other]` для ключей `unit-hours`, `unit-minutes`, `unit-seconds`, `stats-correct-count`, `stats-wrong-count`, `stats-streak-count`:
-   ```fluent
-   # Пример для русского языка (3 формы склонения)
-   stats-correct-count = { $count ->
-       [one] { $count } правильный ответ
-       [few] { $count } правильных ответа
-      *[many] { $count } правильных ответов
-   }
-   ```
-5. **Откат (fallback):** если какой-либо ключ временно отсутствует в новом файле, `LocalizationManager` автоматически подставит перевод из английского языка (`en.ftl`).
+1. Copy `locales/en.ftl` to a file named with a BCP 47 language tag, such as `it.ftl` or `pt-BR.ftl`.
+2. Translate the values. Keep the message IDs and variables such as `$time`, `$period`, `$stage` and `$count` intact. Use the language's own name for `language-name`.
+3. Restart SkyClock and choose the language in Settings. Adding an external file requires no rebuild.
 
-## Проверка полноты и валидности переводов
+An Italian translation could start with these entries.
 
-Запустите автотесты ядра — тест `all_bundled_locales_have_complete_key_parity` автоматически загрузит все `.ftl`-файлы из `locales/`, проверит синтаксис Fluent, наличие всех обязательных ключей, корректность подстановки параметров, склонения и отсутствие `AM`/`PM`:
-
-```bash
-cargo test -p clock-core localization all_bundled_locales_have_complete_key_parity
+```fluent
+language-name = Italiano
+app-title = Orologio del Sole
+question-what-time = Che ore sono?
+button-answer = Rispondi
+profile-name-suggestions = Alice, Luca, Sofia, Marco, Luna, Leo
+period-night = Notte e mattina
+period-day = Giorno e sera
+time-format-12h = { $time } ({ $period })
 ```
 
-Если вы хотите, чтобы новый язык также был встроен внутрь портативного бинарника (на случай запуска без внешнего каталога `locales/`), добавьте его строку `include_str!` в `load_localization` в `crates/clock-app/src/main.rs`.
+- **Time of day.** Use words children know for both halves of the 12-hour clock. Avoid AM and PM in the buttons. With the default settings, `period-night` covers midnight through 11:59 and `period-day` covers noon through 23:59. The four `phase-*` messages describe the scenery separately.
+- **Short labels.** Keep `roller-hours-short`, `roller-minutes-short` and `roller-seconds-short` short enough for three wheels side by side on a narrow panel.
+- **Names.** Supply six short suggestions for the profile editor, separated by ASCII commas.
+- **Plurals.** Fluent chooses a CLDR category for the language and number. Translate `unit-hours`, `unit-minutes`, `unit-seconds`, `stats-correct-count`, `stats-wrong-count` and `stats-streak-count`. Mark one default variant with `*`. Languages such as Russian also use `few` and `many`.
+
+```fluent
+stats-correct-count = { $count ->
+    [one] { $count } risposta corretta
+   *[other] { $count } risposte corrette
+}
+```
+
+## Packaging and testing
+
+SkyClock looks for `locales/` in the working directory, then beside the executable and up to three parent directories above it. A valid external directory supplies the entire language list. Keep an up-to-date `en.ftl` and every language you want to offer there. If the directory is absent or fails to load, the game uses its embedded translations.
+
+To ship a new language inside the executable, add an entry such as `("it", include_str!("../../../locales/it.ftl"))` to `load_localization` in [clock-app](../crates/clock-app/src/main.rs) and rebuild.
+
+Run the localization and profile tests from the workspace root.
+
+```sh
+cargo test --locked -p clock-core --test core_tests
+```
+
+The `all_bundled_locales_have_complete_key_parity` test loads each file in isolation so that English fallback cannot conceal missing required labels. When adding a message, update the test in [core_tests.rs](../crates/clock-core/tests/core_tests.rs) and all language files.
+
+In the game, check the window title, profile suggestions and feedback. Try the narrowest answer panel (20%) at 800×600 with seconds visible. Check noon and midnight in 12-hour mode, then restart to confirm the saved language.

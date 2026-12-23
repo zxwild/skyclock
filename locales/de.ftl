@@ -36,6 +36,7 @@ profile-title = Spielerprofile
 profile-create = Neuer Spieler
 profile-edit = Profil bearbeiten
 profile-name-label = Name
+profile-name-suggestions = Mia, Finn, Sofia, Max, Lina, Leo
 profile-avatar-label = Avatar
 profile-language-label = Sprache
 profile-stats-title = Fortschritt & Statistik

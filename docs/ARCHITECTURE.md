@@ -1,24 +1,18 @@
-# Архитектура проекта
+# SkyClock architecture
 
-Проект организован как модульный Cargo workspace из 6 независимых крейтов со строгим разделением логики, рендеринга, интерфейса, процедурного аудио и контента сцен.
+SkyClock is a Rust 2024 workspace with six crates. The game rules live in [clock-core](../crates/clock-core/src/lib.rs), which runs without Bevy, a window, a GPU or an audio device. The other crates turn those rules into a playable desktop game.
 
-## Структура workspace и граф зависимостей
+## Workspace
+
+Each arrow points from a crate to a workspace dependency.
 
 ```mermaid
 graph TD
-    APP[clock-app<br/>Точка входа и сборка плагинов]
-    UI[clock-ui<br/>Ролики, День/Ночь, HUD, профили]
-    AUDIO[clock-audio<br/>Реалтайм DSP-синтез и музыка]
-    SCENES[clock-scenes<br/>WGSL-шейдеры, частицы, Пустыня, Замок]
-    ENGINE[clock-engine<br/>Bevy ECS, 3 камеры, шторка, 3D-часы, цикл]
-    CORE[clock-core<br/>Чистое ядро без рендера и Bevy]
-
-    APP --> ENGINE
-    APP --> UI
-    APP --> AUDIO
-    APP --> SCENES
-    APP --> CORE
-
+    APP[clock-app] --> ENGINE[clock-engine]
+    APP --> UI[clock-ui]
+    APP --> AUDIO[clock-audio]
+    APP --> SCENES[clock-scenes]
+    APP --> CORE[clock-core]
     UI --> ENGINE
     UI --> CORE
     AUDIO --> ENGINE
@@ -28,90 +22,109 @@ graph TD
     ENGINE --> CORE
 ```
 
-| Крейт | Назначение | Зависимости от Bevy / GPU |
-| --- | --- | --- |
-| `crates/clock-core` | Модель времени, суточный цикл, математика стрелок, проверка 12/24 ч ответов, TOML-конфиги, 20-этапная адаптивная сложность, профили, OS-хранилище, Fluent-локализация, типажи реестра сцен | **Нет (0 зависимостей от рендера)** |
-| `crates/clock-engine` | Каркас Bevy ECS: окно 4:3+, три камеры с настраиваемой шириной сцены, адаптивный `UiScale`, `ClockScenePlugin`, театральная шторка, процедурные 3D-часы с 2D/3D-раскруткой, 9-шаговый игровой цикл | Bevy 0.20 |
-| `crates/clock-ui` | Адаптивная правая панель ответа с объёмными цилиндрическими роликами, SDF-иконками Солнца/Луны/аватаров, переключателем «День/Ночь», верхней панелью HUD и модалками профилей, статистики, языка и сцен | Bevy 0.20 |
-| `crates/clock-audio` | Полифонический 48-голосный процедурный синтезатор на базе `cpal 0.17`: 11 тембров, ADSR, фильтры, стерео-реверберация Шрёдера, ping-pong дилей, SFX и расширяемый реестр музыкальных профилей сцен | `cpal`, Bevy 0.20 |
-| `crates/clock-scenes` | Встроенный GPU WGSL-шейдер суточного неба (`diurnal_sky.wgsl`), SVG-тесселятор с триангуляцией вогнутых контуров, переиспользуемая 2D-система частиц, плагины `DesertScenePlugin` и `CastleScenePlugin` | Bevy 0.20 (`Material2d`, WGSL) |
-| `crates/clock-app` | Исполняемый бинарник: загрузка конфигов и профилей из системных каталогов ОС, инициализация локализации и регистрация всех плагинов | Все крейты |
+| Crate | Responsibilities |
+| --- | --- |
+| [clock-core](../crates/clock-core/src) | Time, hand angles, answer checking, difficulty, configuration, profiles, storage, Fluent translations and the scene registry |
+| [clock-engine](../crates/clock-engine/src) | Bevy systems, window and cameras, 3D clock, curtain, scene lifecycle and game loop |
+| [clock-ui](../crates/clock-ui/src) | Answer panel, cylindrical number wheels, icons, profile button and settings dialogs |
+| [clock-audio](../crates/clock-audio/src) | Procedural instruments, music profiles, effects, mixing and audio output through `cpal` |
+| [clock-scenes](../crates/clock-scenes/src) | World plugins, shared sky and material shaders, indexed geometry, SVG tessellation and particles |
+| [clock-app](../crates/clock-app/src/main.rs) | Startup, configuration and profile loading, language selection and plugin registration |
 
----
+## Startup and saved preferences
 
-## Единая модель игрового времени
+`clock-app` first checks for a user-supplied `game_config.toml`, then [config/default_config.toml](../config/default_config.toml), then the defaults in `GameConfig`. The app looks for project files in the working directory and near the executable. See [local file locations](../README.md#local-files).
 
-Центральный источник истины — ресурс `GameClockState` (`clock-engine`), синхронизируемый из `ContinuousGameTime` (`clock-core`):
+English (`en`) is the initial language and the translation fallback. On a new installation, `default_language` initializes the global preference. A saved profile can override that preference. The app resolves the language before setting the window title. See [Localization](LOCALIZATION.md) for the lookup order and how to add translations.
 
-- `ContinuousGameTime` хранит непрерывное время в секундах (`f64`), которое может превышать `86 400` секунд во время многооборотной раскрутки стрелок (`SpinTrajectory`).
-- Из одного и того же значения детерминированно и синхронно рассчитываются:
-  1. **Углы всех трёх стрелок** (`HandAngles::from_continuous`) с точными передаточными отношениями (`1 : 12 : 720`).
-  2. **Сектор текущего часа** (`HourSector::from_continuous`) для визуальной подсветки пограничных значений вроде `11:55`.
-  3. **Состояние суток** (`DiurnalState`): фаза (`Morning`, `Day`, `Evening`, `Night`), гладкие C1-веса палитр (`PhaseWeights`, сумма = `1.0`), азимут/высота Солнца и антиподальной Луны, коэффициент дневного света `daylight_factor`.
-  4. **Настроение 3D-освещения часов и процедурной музыки** (смягчение фильтра и темпа ночью, смена тембров).
+`ProfileManager` restores the active player's progress. The clock scale, panel width and last window size are shared across profiles. The app chooses the starting world from `ALL_SCENE_IDS` and registers each scene with the engine.
 
----
+## One clock for visuals and sound
 
-## Трёхкамерная композиция и адаптивность (4:3 – 21:9)
+[GameClockState](../crates/clock-engine/src/resources.rs) holds the target time and the current `ContinuousGameTime`. The latter counts seconds as an `f64` and can exceed 86,400 while `SpinTrajectory` turns the hands through multiple days. When the spin finishes, the engine sets the clock to the exact target.
 
-Панель ответа занимает **N% ширины окна**, где N задаётся от 20 до 50 с шагом 5. По умолчанию N = 40. При выезде панели сцена плавно сужается со 100% до (100 − N)%. Часы остаются в центре сцены благодаря трём камерам на независимых `RenderLayers`.
+Each sample drives four parts of the game.
 
-1. **`Scene2dCamera` (слой `0`, `order = 0`)** — ортографическая камера с `ScalingMode::FixedVertical { viewport_height: 720.0 }`. При сужении `Camera::viewport.physical_size.x` вертикальный масштаб остаётся неизменным, а горизонтальная область обзора обрезается **строго симметрично слева и справа**.
-2. **`Clock3dCamera` (слой `1`, `order = 1`, `ClearColorConfig::None`)** — перспективная 3D-камера с вертикальным FOV `34°`, расположенная на расстоянии, при котором вертикальный охват в плоскости `z = 0` точно равен `720.0`. Получает идентичный `Viewport`, благодаря чему 3D-часы всегда идеально центрированы и поддерживают 3D-наклон при раскрутке и праздновании.
-3. **`UiOverlayCamera` (слой `2`, `order = 2`, `IsDefaultUiCamera`)** — полнооконная камера без обрезки для выдвижной панели ответа, верхнего HUD, модальных окон и театральной шторки (`GlobalZIndex(1000)`).
+- `HandAngles::from_continuous` computes the hour, minute and second hand angles. Their angular speeds have a ratio of 1 to 12 to 720.
+- `HourSector::from_continuous` identifies the current hour. At 11:55, for example, the hint still highlights the sector starting at 11.
+- `DiurnalState` supplies the morning, day, evening and night phases, sun and moon positions, and `daylight_factor`. The four smooth `PhaseWeights` sum to 1.
+- The clock lighting and audio systems use the same daylight and phase values to adjust colors, timbre and tempo.
 
-### Расчёт безопасного размера часов и адаптивного UI
+The two 12-hour answer periods are separate from the four lighting phases. Morning light can appear while the correct answer still uses **Night & Morning**.
 
-- **Ширину и выезд панели** задают две независимые величины в `LayoutState`. При запуске `panel_width_ratio` сразу получает сохранённую долю. При изменении настройки открытой панели эта доля плавно меняется за 0,25 с. Один и тот же промежуточный результат задаёт ширину панели, кадрирование обеих камер сцены и масштаб часов. При обычном выезде меняется только степень открытия `panel_reveal`. Видимая доля окна под панелью равна `panel_width_ratio × panel_reveal`.
-- **Базовый размер часов** определяется по меньшей стороне сцены при полностью открытой панели. `FrameLayout` умножает её на `clock_diameter_margin_ratio`, а `compute_clock_world_scale` переводит результат в мировые единицы. При выезде панели базовый размер постоянен. Отдельная настройка размера часов при ответе по умолчанию равна 100%.
-- **Минимальные пропорции 4:3** обеспечиваются одновременно через `WindowResizeConstraints` (`min_width = 800`, `min_height = 600`) и динамический контроль в `enforce_min_aspect_ratio`.
-- **Глобальный масштаб UI** задаётся формулой `UiScale = min(h / 720, w / 1060).clamp(0.76, 1.45)`. Метод `LayoutState::panel_size_ui()` делит полную ширину панели `w × panel_width_ratio` и высоту окна `h` на этот масштаб. Положение левого края при выезде на размеры содержимого не влияет.
-- **Вёрстка панели** рассчитывается в `AnswerPanelMetrics` по полной ширине в единицах UI до вычета отступов. При ширине менее 300 (`Narrow`) кнопки периодов идут одна под другой. От 300 до 422 (`Compact`) они стоят в ряд. В обоих режимах у настроек видна только шестерёнка. От 422 (`Regular`) возвращаются исходные размеры и подпись настроек. Область содержимого ограничена 540 единицами. Две или три колонки получают равную ширину. Если полные названия единиц времени не помещаются, используются короткие подписи текущего языка. Радиус барабана определяет и проекцию цифр, и расстояние перетаскивания на один шаг.
-- **Верхний HUD** занимает до 46% ширины окна. Длинное имя переносится внутри кнопки профиля, оставляя место для аватара и номера этапа.
-- **HiDPI / Retina:** `Viewport::physical_size` рассчитывается непосредственно в физических пикселях окна (`window.resolution.physical_size()`), обеспечивая одинаковый результат при масштабах `1.0x`, `1.5x`, `2.0x`.
+## A round of play
 
----
-
-### Кадрирование и отрисовка «Горных вершин»
-
-`mountains::Framing` переводит видимую область камеры в координаты сцены высотой 720 единиц. При выезде панели хребты и берег озера сжимаются по горизонтали. Шале и водопад сохраняют пропорции. Радиус часов ограничивает размер шале и влияет на высоту канатной дороги. Кабина движется по той же кривой, по которой нарисован трос.
-
-При первом посещении мира `AlpineState` сохраняет геометрию и материалы слоёв. При возвращении в горы сцена использует те же ресурсы. Шейдер `alpine.wgsl` рисует снег, воду, лес, водопад и туман в пределах соответствующих поверхностей. В горах и джунглях майя три камеры отключают MSAA, а камера часов применяет FXAA до наложения интерфейса. При переходе в остальные миры восстанавливаются прежние настройки камер.
-
-## 9-шаговый игровой цикл (`GameLoopPhase`)
+[GameLoopPhase](../crates/clock-core/src/scene.rs) defines nine states. [The engine](../crates/clock-engine/src/game_loop.rs) advances them and sends messages to the UI, scene and audio systems.
 
 ```mermaid
 stateDiagram-v2
     [*] --> CurtainClosing
-    CurtainClosing --> CurtainOpening : Смена сцены за шторкой
-    CurtainOpening --> Spinning : Шторка поднята
-    Spinning --> PostStopPause : Остановка на целевом времени
-    PostStopPause --> PanelSlidingIn : Пауза наблюдения
-    PanelSlidingIn --> AwaitingAnswer : Панель открыта на N% ширины окна, сцена занимает (100 − N)%
-    AwaitingAnswer --> Celebrating : Верный ответ (марш + частицы)
-    AwaitingAnswer --> ShowingCorrection : Ошибка (грустная мелодия + правильный ответ)
+    CurtainClosing --> CurtainOpening : Swap worlds behind the curtain
+    CurtainOpening --> Spinning : Reveal the world
+    Spinning --> PostStopPause : Reach the target time
+    PostStopPause --> PanelSlidingIn : Finish the observation pause
+    PanelSlidingIn --> AwaitingAnswer : Open the answer panel
+    AwaitingAnswer --> Celebrating : Correct answer
+    AwaitingAnswer --> ShowingCorrection : Show the correct time
     Celebrating --> PanelSlidingOut
     ShowingCorrection --> PanelSlidingOut
-    PanelSlidingOut --> Spinning : Следующее задание
+    PanelSlidingOut --> CurtainClosing : Choose the next world
 ```
 
----
+The engine avoids repeating the current world when another is available. Once the curtain closes, it removes outgoing `SceneRoot` entities, resets `ClockVisualExtras` and queues `SpawnSceneMessage` for the incoming scene. See [Adding a world](ADDING_SCENES.md).
 
-## Адаптивная сложность и конфигурация
+## Cameras and layout
 
-- Централизованный файл [`config/default_config.toml`](../config/default_config.toml) задаёт границы 12-часовых периодов (`day_periods`), фазы суток (`diurnal`), параметры окна и ширину панели ответа (`layout`), длительности шагов цикла (`game_loop`), громкости (`audio`), пороги переходов (`adaptive.thresholds`) и матрицу из 20 этапов (`adaptive.stages`).
-- Поле `layout.answer_panel_width_percent` принимает 20, 25, 30, 35, 40, 45 или 50. Загрузчик TOML переводит старое поле `answer_panel_width_ratio` в ближайший допустимый процент. Если указаны оба поля, приоритет у процента. При запуске игра переносит ширину из общего сохранения `SaveData` в рабочий конфиг. В старых сохранениях без этого поля используется 40%. Версия схемы сохраняется.
-- На загрузке `GameConfig::validate()` проверяет все инварианты:
-  - Периоды «День» и «Ночь» обязаны составлять ровно по 12 часов.
-  - При `12` делениях циферблата точность минут и секунд обязана быть кратна `5`.
-  - Шаг каждого ролика обязан делить соответствующую точность и `60` (чтобы любое сгенерированное задание всегда можно было однозначно набрать доступными роликами).
-- Повышение этапа происходит при серии верных ответов (`promote_streak = 3`) или высокой точности в скользящем окне (`>= 80%` за 6 попыток); возврат на этап назад — при `demote_streak = 2` или точности `<= 40%`.
+The [viewport systems](../crates/clock-engine/src/viewport.rs) keep the clock centered as the answer panel opens. If the panel occupies N% of the window, the visible scene narrows from 100% to (100 − N)%. The default split is 60% scene and 40% panel.
 
----
+| Camera | Layer and order | Projection and coverage |
+| --- | --- | --- |
+| `Scene2dCamera` | 0 | Orthographic, fixed vertical span of 720 world units. Narrowing the viewport crops the same amount on both sides. |
+| `Clock3dCamera` | 1 | Perspective, 34° vertical field of view. Its span at `z = 0` is also 720 units. It shares the scene viewport and preserves the background with `ClearColorConfig::None`. |
+| `UiOverlayCamera` | 2 | Full window. `IsDefaultUiCamera` routes the panel, profile button, dialogs and curtain here. The curtain uses `GlobalZIndex(1000)`. |
 
-## Процедурный аудиосинтез (`clock-audio`)
+### Panel width and clock size
 
-- Аудиопоток выполняется в отдельном потоке реального времени (`cpal 0.17`) без блокировок и аллокаций в звуковом колбэке; обмен событиями из ECS идёт через ограниченный `crossbeam-channel` (`AudioCommand`).
-- **64-голосный полифонический пул** с вытеснением самого тихого голоса, процедурные тембры, ADSR-огибающие, пер-голосовой SVF-фильтр, стереопанорама равной мощности, 4-гребенчатый + 2-allpass ревербератор Шрёдера, стерео ping-pong дилей, суточная фильтрация тепла и аналоговый soft-limiter (`tanh`).
-- Во время марша победы или грустной мелодии фоновая музыка плавно приглушается (ducking до `20%`) и мягко возвращается после завершения. При отсутствии звукового устройства (CI / контейнер) активируется тихий headless-режим.
-- В «Горных вершинах» звучит вальс «Эхо альпийской долины» в ре мажоре. Восемь тактов по три доли при темпе 80 ударов в минуту занимают 18 секунд. Ночью темп замедляется, а цикл растягивается до 20 секунд. Чтобы различать утро и вечер при одинаковой освещённости, `SetTwilight` передаёт разность весов этих фаз из модели времени. Секвенсор меняет громкость партий при запуске нот, сохраняя позицию в партитуре.
+`LayoutState` tracks the panel's full width separately from how far it has slid into view. The visible fraction is `panel_width_ratio × panel_reveal`. Startup uses the saved width immediately. Changing the width while the panel is open interpolates the ratio over 0.25 seconds. The panel, scene cameras and clock use the same intermediate value.
+
+[FrameLayout](../crates/clock-core/src/layout.rs) multiplies the shorter side of the fully open scene by `clock_diameter_margin_ratio`. `compute_clock_world_scale` converts the resulting diameter to world units. This base size stays fixed during an ordinary slide. A separate answer-mode scale ranges from 50% to 120% and defaults to 100%.
+
+Window constraints set a minimum of 800×600. `enforce_min_aspect_ratio` maintains at least 4:3. Camera viewports use physical pixels for HiDPI displays. UI calculations use logical window width `w` and height `h`.
+
+```text
+UiScale = min(h / 720, w / 1060).clamp(0.76, 1.45)
+panel width in UI units  = w × panel_width_ratio / UiScale
+panel height in UI units = h / UiScale
+```
+
+`LayoutState::panel_size_ui()` uses the full panel size, so sliding the panel does not reflow its contents. [AnswerPanelMetrics](../crates/clock-ui/src/panel_metrics.rs) selects a mode before subtracting padding.
+
+| Full width in UI units | Mode | Period buttons | Settings |
+| --- | --- | --- | --- |
+| Below 300 | `Narrow` | Stacked | Gear icon |
+| 300 to under 422 | `Compact` | Side by side | Gear icon |
+| 422 or more | `Regular` | Side by side | Gear icon and label |
+
+Content width is capped at 540 units. Two or three wheels share the row equally and use localized short labels when necessary. The drum radius controls both number projection and drag sensitivity. The profile button occupies at most 46% of the window width and wraps long names.
+
+### Alpine Mountains
+
+[Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
+
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Alpine Mountains and Mayan Jungle, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+
+## Configuration and difficulty
+
+The [default configuration](../config/default_config.toml) defines `day_periods`, `diurnal`, `layout`, `game_loop`, `audio`, `adaptive.thresholds` and 20 entries in `adaptive.stages`.
+
+- `layout.answer_panel_width_percent` accepts 20 through 50 in increments of 5. The TOML loader rounds the legacy `answer_panel_width_ratio` to the nearest supported percentage. An explicit percentage takes precedence. Older saves without the field use 40% with the same schema version.
+- `GameConfig::validate()` requires two 12-hour periods. With 12 tick marks, minute and second precision must be multiples of five. The hour step must divide the hour cycle. Each minute or second step must divide both its precision and 60, so the player can enter every generated answer.
+- By default, three consecutive correct answers or at least 80% accuracy over the last six attempts move the player up a stage. Two consecutive errors or at most 40% accuracy over six attempts move the player down. [DifficultyProgress](../crates/clock-core/src/difficulty.rs) tracks these outcomes per player.
+
+## Procedural audio
+
+The Bevy systems send `AudioCommand` messages through a bounded `crossbeam-channel` to the `cpal` audio callback. If no output device is available, the game runs silently.
+
+The synthesizer shares 64 voices and reuses a quiet voice when the pool fills. Voices use ADSR envelopes, state-variable filters and equal-power stereo panning. The mix includes Schroeder reverb, a stereo ping-pong delay, daylight filtering and a `tanh` soft limiter. Victory and correction cues briefly lower the background music to 18% before it recovers.
+
+[Echoes of the Valley](../crates/clock-audio/src/music/mountains.rs) is a D major waltz. Its eight bars of three beats take 18 seconds at 80 BPM and 20 seconds at night. `SetTwilight` sends the morning weight minus the evening weight so dawn and dusk sound different at the same daylight level. The sequencer adjusts new notes without restarting the score.

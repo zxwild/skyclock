@@ -36,6 +36,7 @@ profile-title = Player Profiles
 profile-create = New Player
 profile-edit = Edit Player
 profile-name-label = Name
+profile-name-suggestions = Alice, Ben, Sophie, Max, Luna, Leo
 profile-avatar-label = Avatar
 profile-language-label = Language
 profile-stats-title = Progress & Statistics

@@ -36,6 +36,7 @@ profile-title = Профили игроков
 profile-create = Новый игрок
 profile-edit = Изменить профиль
 profile-name-label = Имя
+profile-name-suggestions = Алиса, Миша, Соня, Макс, Луна, Лев
 profile-avatar-label = Аватар
 profile-language-label = Язык
 profile-stats-title = Прогресс и статистика

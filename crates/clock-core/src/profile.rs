@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::config::{
     AdaptiveConfig, DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
     MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
-    default_answer_clock_scale_percent, default_answer_panel_width_percent,
+    default_answer_clock_scale_percent, default_answer_panel_width_percent, default_language,
     snap_answer_panel_width_percent,
 };
 use crate::difficulty::{DifficultyProgress, DifficultyTransition};
@@ -133,6 +133,7 @@ pub struct SavedWindowSize {
 pub struct SaveData {
     pub schema_version: u32,
     pub active_profile_id: Option<Uuid>,
+    #[serde(default = "default_language")]
     pub global_language: String,
     /// Saved answer-mode clock scale percentage (`50..=120`, default `100`).
     #[serde(default = "default_answer_clock_scale_percent")]

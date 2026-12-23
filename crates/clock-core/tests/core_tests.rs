@@ -873,6 +873,44 @@ fn profile_lifecycle_autosave_and_reload() {
 // ---------------------------------------------------------------------------
 
 #[test]
+fn english_is_the_default_for_configs_and_saves_without_a_language() {
+    let source = fs::read_to_string(workspace_root().join("config/default_config.toml")).unwrap();
+    let config = GameConfig::from_toml_str(&source).unwrap();
+    assert_eq!(config.default_language, "en");
+    assert_eq!(GameConfig::default().default_language, "en");
+
+    let mut table = toml::from_str::<toml::Table>(&source).unwrap();
+    table.remove("default_language").unwrap();
+    let config = GameConfig::from_toml_str(&toml::to_string(&table).unwrap()).unwrap();
+    assert_eq!(config.default_language, "en");
+
+    let tmp = TempDir::new().unwrap();
+    let paths = StoragePaths::from_root(tmp.path());
+    let storage = JsonFileStorage::new(paths.clone());
+    let mut mgr = ProfileManager::load_or_init(storage.clone(), &config.default_language).unwrap();
+    let id = mgr.create_profile("Taylor", "fox").unwrap().id;
+    assert_eq!(mgr.effective_language(), "en");
+
+    let path = paths.profiles_file();
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    old.as_object_mut()
+        .unwrap()
+        .remove("global_language")
+        .unwrap();
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let mut restored = ProfileManager::load_or_init(storage.clone(), "en").unwrap();
+    assert_eq!(restored.active_profile_id(), Some(id));
+    assert_eq!(restored.effective_language(), "en");
+    restored.set_global_language("fr").unwrap();
+    assert_eq!(
+        ProfileManager::load_or_init(storage, "en")
+            .unwrap()
+            .effective_language(),
+        "fr"
+    );
+}
+
+#[test]
 fn localization_loads_all_world_languages_and_plural_declensions() {
     let locales_dir = workspace_root().join("locales");
     let mut i18n = LocalizationManager::load_from_dir(&locales_dir, "en").unwrap();
@@ -965,11 +1003,16 @@ fn dropping_a_new_ftl_file_adds_language_with_english_fallback() {
     )
     .unwrap();
 
-    let mut i18n = LocalizationManager::load_from_dir(tmp.path(), "en").unwrap();
-    i18n.set_locale("it").unwrap();
+    let mut i18n =
+        LocalizationManager::load_from_dir(tmp.path(), clock_core::DEFAULT_LANGUAGE).unwrap();
+    i18n.set_locale_or_default("it");
     assert_eq!(i18n.tr("question-what-time"), "Che ore sono?");
     // Missing key falls back cleanly to default locale (English).
     assert_eq!(i18n.tr("button-answer"), "Answer");
+    // A removed locale must not leave the previous player's UI in Italian.
+    i18n.set_locale_or_default("missing");
+    assert_eq!(i18n.active_locale(), "en");
+    assert_eq!(i18n.tr("question-what-time"), "What time is it?");
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,7 +1126,8 @@ fn edge_cases_same_target_spin_stage_clamping_and_stale_active_profile() {
 #[test]
 fn all_bundled_locales_have_complete_key_parity() {
     let locales_dir = workspace_root().join("locales");
-    let mut i18n = LocalizationManager::load_from_dir(&locales_dir, "en").unwrap();
+    let catalog =
+        LocalizationManager::load_from_dir(&locales_dir, clock_core::DEFAULT_LANGUAGE).unwrap();
 
     let required_keys = [
         "language-name",
@@ -1115,10 +1159,13 @@ fn all_bundled_locales_have_complete_key_parity() {
         "profile-create",
         "profile-edit",
         "profile-name-label",
+        "profile-name-suggestions",
         "profile-avatar-label",
         "profile-language-label",
         "profile-stats-title",
         "settings-title",
+        "settings-clock-scale-title",
+        "settings-clock-scale-desc",
         "scene-select-title",
         "scene-desert-title",
         "scene-desert-desc",
@@ -1148,8 +1195,13 @@ fn all_bundled_locales_have_complete_key_parity() {
         "scene-spaceport-desc",
     ];
 
-    for loc in i18n.available_locales().to_vec() {
-        i18n.set_locale(&loc.code).unwrap();
+    for loc in catalog.available_locales() {
+        // Test each file in isolation so English fallback cannot mask missing translations.
+        let source = fs::read_to_string(locales_dir.join(format!("{}.ftl", loc.code))).unwrap();
+        let i18n = LocalizationManager::from_entries(&[(&loc.code, &source)], &loc.code).unwrap();
+        let suggestions = i18n.tr("profile-name-suggestions");
+        assert_eq!(suggestions.split(',').count(), 6, "{}", loc.code);
+        assert!(suggestions.split(',').all(|name| !name.trim().is_empty()));
         for &key in &required_keys {
             let val = i18n.tr(key);
             assert_ne!(

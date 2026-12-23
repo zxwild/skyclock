@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 use clock_audio::ClockAudioPlugin;
-use clock_core::{GameConfig, JsonFileStorage, LocalizationManager, ProfileManager, SceneId};
+use clock_core::{
+    DEFAULT_LANGUAGE, GameConfig, JsonFileStorage, LocalizationManager, ProfileManager, SceneId,
+};
 use clock_engine::ClockEnginePlugin;
 use clock_engine::resources::ProfileManagerResource;
 use clock_engine::scene_plugin::AppClockSceneExt;
@@ -33,12 +35,16 @@ fn pick_random_initial_scene() -> String {
 
 fn main() {
     let mut config = load_game_config();
-    let mut localization = load_localization(&config.default_language);
+    let mut localization = load_localization();
 
     let (profile_mgr_opt, initial_stage) = load_profile_manager(&config.default_language);
+    let language = profile_mgr_opt.as_ref().map_or(
+        config.default_language.as_str(),
+        ProfileManager::effective_language,
+    );
+    localization.set_locale_or_default(language);
     let mut saved_window_size = None;
     if let Some(ref mgr) = profile_mgr_opt {
-        let _ = localization.set_locale(mgr.effective_language());
         config.layout.answer_clock_scale_percent = mgr.answer_clock_scale_percent();
         config.layout.answer_panel_width_percent = mgr.answer_panel_width_percent();
         saved_window_size = mgr.saved_window_size();
@@ -135,9 +141,10 @@ fn load_game_config() -> GameConfig {
     GameConfig::default()
 }
 
-fn load_localization(default_lang: &str) -> LocalizationManager {
+// Keep the translation fallback independent of the chosen startup language.
+fn load_localization() -> LocalizationManager {
     if let Some(dir) = resolve_asset_dir("locales") {
-        match LocalizationManager::load_from_dir(&dir, default_lang) {
+        match LocalizationManager::load_from_dir(&dir, DEFAULT_LANGUAGE) {
             Ok(mgr) => return mgr,
             Err(err) => eprintln!(
                 "Warning: failed to load locales from {}: {err}",
@@ -147,7 +154,7 @@ fn load_localization(default_lang: &str) -> LocalizationManager {
     }
     LocalizationManager::from_entries(
         &[
-            ("en", include_str!("../../../locales/en.ftl")),
+            (DEFAULT_LANGUAGE, include_str!("../../../locales/en.ftl")),
             ("ru", include_str!("../../../locales/ru.ftl")),
             ("es", include_str!("../../../locales/es.ftl")),
             ("de", include_str!("../../../locales/de.ftl")),
@@ -155,7 +162,7 @@ fn load_localization(default_lang: &str) -> LocalizationManager {
             ("zh-CN", include_str!("../../../locales/zh-CN.ftl")),
             ("ja", include_str!("../../../locales/ja.ftl")),
         ],
-        default_lang,
+        DEFAULT_LANGUAGE,
     )
     .expect("embedded locales must parse")
 }

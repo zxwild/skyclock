@@ -1,4 +1,4 @@
-// Procedural crescent moon (месяц) WGSL shader with subtle crater relief,
+// Procedural crescent moon WGSL shader with subtle crater relief,
 // spherical limb shading, crisp anti-aliased horns, and soft silvery atmospheric aura.
 
 struct MoonVertexOutput {

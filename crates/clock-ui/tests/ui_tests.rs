@@ -46,10 +46,14 @@ fn fast_config() -> GameConfig {
 
 fn build_ui_test_app(tmp: &TempDir) -> App {
     let cfg = fast_config();
-    let i18n = LocalizationManager::load_from_dir(workspace_root().join("locales"), "en")
-        .expect("locales load");
+    let i18n = LocalizationManager::load_from_dir(
+        workspace_root().join("locales"),
+        clock_core::DEFAULT_LANGUAGE,
+    )
+    .expect("locales load");
     let storage = JsonFileStorage::new(StoragePaths::from_root(tmp.path()));
-    let profiles = ProfileManager::load_or_init(storage, "en").expect("profile store init");
+    let profiles =
+        ProfileManager::load_or_init(storage, &cfg.default_language).expect("profile store init");
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
@@ -65,7 +69,7 @@ fn build_ui_test_app(tmp: &TempDir) -> App {
 
     app.world_mut().spawn((
         Window {
-            title: "Sunny Clock".to_string(),
+            title: i18n.tr("app-title"),
             resolution: WindowResolution::new(1280, 720),
             ..default()
         },
@@ -199,6 +203,15 @@ fn profile_creation_editing_language_switching_and_12h_24h_answer_flow() {
         app.world().resource::<UiScreenState>().active_modal,
         ActiveModal::ProfileEditor
     );
+
+    let world = app.world_mut();
+    assert_eq!(
+        world.resource::<LocalizationResource>().0.active_locale(),
+        "en"
+    );
+    let mut labels = world.query::<&Text>();
+    assert!(labels.iter(world).any(|label| label.0 == "Alice"));
+    assert!(!labels.iter(world).any(|label| label.0 == "Алиса"));
 
     // 2. Create child profile "Алиса" with "owl" avatar -> saves to disk and closes modal.
     {

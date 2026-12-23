@@ -497,9 +497,17 @@ impl AudioConfig {
     }
 }
 
+/// Initial UI language and fallback for missing translations in SkyClock.
+pub const DEFAULT_LANGUAGE: &str = "en";
+
+pub(crate) fn default_language() -> String {
+    DEFAULT_LANGUAGE.to_owned()
+}
+
 /// Root centralized game configuration loadable from TOML.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameConfig {
+    #[serde(default = "default_language")]
     pub default_language: String,
     pub default_scene: String,
     pub day_periods: DayPeriodConfig,
@@ -513,7 +521,7 @@ pub struct GameConfig {
 impl Default for GameConfig {
     fn default() -> Self {
         Self {
-            default_language: "en".to_string(),
+            default_language: default_language(),
             default_scene: "desert".to_string(),
             day_periods: DayPeriodConfig::default(),
             diurnal: DiurnalConfig::default(),

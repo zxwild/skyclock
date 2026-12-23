@@ -14,7 +14,7 @@ Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from 
 
 Open **Settings** to adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Both settings apply to all profiles. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
 
-The interface is available in English, Russian, Spanish, German, French, Simplified Chinese and Japanese.
+SkyClock starts in English by default. Open **Settings → Language** to switch to Russian, Spanish, German, French, Simplified Chinese or Japanese. The game remembers your choice.
 
 ## 13 worlds
 
@@ -96,6 +96,6 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
-Project guides in Russian cover [architecture](docs/ARCHITECTURE.md), [adding worlds](docs/ADDING_SCENES.md) and [localization](docs/LOCALIZATION.md).
+The developer guides cover [architecture](docs/ARCHITECTURE.md), [adding worlds](docs/ADDING_SCENES.md) and [localization](docs/LOCALIZATION.md).
 
 [MIT License](LICENSE)

@@ -486,7 +486,7 @@ fn sync_active_profile_into_runtime(
 
     let eff_lang = pm.0.effective_language();
     if i18n.0.active_locale() != eff_lang {
-        let _ = i18n.0.set_locale(eff_lang);
+        i18n.0.set_locale_or_default(eff_lang);
     }
     if let Ok(mut win) = windows.single_mut() {
         win.title = i18n.0.tr("app-title");
@@ -1346,7 +1346,12 @@ fn build_profile_editor_modal(
             ..default()
         })
         .with_children(|chips| {
-            for preset in ["Алиса", "Миша", "Соня", "Max", "Luna", "Leo"] {
+            let suggestions = i18n.0.tr("profile-name-suggestions");
+            for preset in suggestions
+                .split(',')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+            {
                 chips
                     .spawn((
                         QuickNameBtn(preset.to_string()),

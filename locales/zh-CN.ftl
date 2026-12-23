@@ -36,6 +36,7 @@ profile-title = 玩家档案
 profile-create = 新建玩家
 profile-edit = 编辑档案
 profile-name-label = 名字
+profile-name-suggestions = 小雨, 乐乐, 小明, 欢欢, 星星, 小林
 profile-avatar-label = 头像
 profile-language-label = 语言
 profile-stats-title = 进度与统计

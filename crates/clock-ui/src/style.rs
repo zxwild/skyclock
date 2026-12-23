@@ -14,7 +14,7 @@ pub fn ui_font(size: f32) -> TextFont {
 }
 
 /// Heavy extra-bold font variant (`FontWeight::BLACK` / 900) for high-emphasis labels
-/// such as roller headers ("Часы", "Минуты", "Секунды").
+/// such as roller headers ("Hours", "Minutes", "Seconds").
 pub fn ui_font_bold(size: f32) -> TextFont {
     TextFont {
         font: FontSource::families(UI_FONT_FAMILIES),
