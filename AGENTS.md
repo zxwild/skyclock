@@ -15,7 +15,6 @@ Apply these rules across the repository. The latest explicit user request takes 
 
 ## Workflow
 
-- Use GitHub Issues. Create or reuse an issue, comment with the plan and results, then close via PR or after verification. Respect the requested branch, including `main` when specified.
 - Before a world redesign or major feature, present a short plan and wait for approval. Cover the clock, shaders, composition and music for a world. Work on one world at a time. Separate graphics and audio for complex worlds. Leave music untouched on graphics-only tasks.
 - Read relevant code and tests first. Keep changes focused. Give concise, evidence-based reports in the user's language and identify unverified claims.
 
