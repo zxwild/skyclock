@@ -490,6 +490,55 @@ fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
     assert_eq!(bounds(app.world_mut()), (viewport, visible));
 }
 
+fn hud_rect(app: &mut App) -> Rect {
+    let world = app.world_mut();
+    let (_, node, transform) = world
+        .query::<(&Name, &ComputedNode, &UiGlobalTransform)>()
+        .iter(world)
+        .find(|(name, ..)| name.as_str() == "HudProfileButton")
+        .unwrap();
+    Rect::from_center_size(transform.translation, node.size())
+}
+
+#[test]
+fn hud_makes_room_for_a_visible_celestial_disc_and_restores_after_scene_change() {
+    use clock_engine::scene_plugin::CelestialDisc;
+
+    let mut app = layout_app();
+    app.world_mut()
+        .resource_mut::<ActiveDifficulty>()
+        .stage_index = 11;
+    app.update();
+    let full = hud_rect(&mut app);
+    let frame = &app.world().resource::<LayoutState>().frame;
+    let scene = vec2(frame.scene_viewport.width, frame.scene_viewport.height);
+    let scale = scene.y / clock_engine::viewport::WORLD_HEIGHT;
+    let center = full.max - vec2(20., 15.);
+    let p = (center - scene * 0.5) * vec2(1., -1.) / scale;
+    let disc = app
+        .world_mut()
+        .spawn((
+            CelestialDisc(30.),
+            Transform::from_translation(p.extend(0.)),
+            Visibility::Hidden,
+        ))
+        .id();
+    app.update();
+    assert_eq!(hud_rect(&mut app), full);
+    app.world_mut()
+        .entity_mut(disc)
+        .insert(Visibility::Inherited);
+    for _ in 0..4 {
+        app.update();
+        let compact = hud_rect(&mut app);
+        assert!(compact.max.x < center.x - 30. * scale);
+        assert!(compact.height() >= 40. * 0.76 && compact.width() > 2. * compact.height());
+    }
+    app.world_mut().despawn(disc);
+    app.update();
+    assert_eq!(hud_rect(&mut app), full);
+}
+
 #[test]
 fn hud_fits_beside_the_widest_panel() {
     let mut app = layout_app();
@@ -500,15 +549,6 @@ fn hud_fits_beside_the_widest_panel() {
         .layout
         .answer_panel_width_percent = 50;
     app.update();
-    let hud_rect = |app: &mut App| {
-        let world = app.world_mut();
-        let (_, node, transform) = world
-            .query::<(&Name, &ComputedNode, &UiGlobalTransform)>()
-            .iter(world)
-            .find(|(name, ..)| name.as_str() == "HudProfileButton")
-            .unwrap();
-        Rect::from_center_size(transform.translation, node.size())
-    };
     let rect = hud_rect(&mut app);
     assert!(rect.max.x <= 400. && rect.height() <= 50., "{rect:?}");
     let temp = tempfile::TempDir::new().unwrap();

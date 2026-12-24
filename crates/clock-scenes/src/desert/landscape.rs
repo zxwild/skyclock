@@ -9,12 +9,14 @@ fn hash(i: i32) -> f32 {
     ((x ^ (x >> 16)).wrapping_mul(0x85ebca6b) >> 8) as f32 / 16777216.
 }
 
+pub(super) const SUN_RADIUS: f32 = 24.;
+
 pub(super) fn sun() -> Mesh {
     let mut a = Art::default();
     for (radius, opacity) in [(132., 0.14), (72., 0.28), (44., 0.68)] {
         a.disc(Vec2::ZERO, Vec2::splat(radius), 0xffe7ab, opacity, 0.);
     }
-    a.oval(0., 0., 24., 24., 0xffffef);
+    a.oval(0., 0., SUN_RADIUS, SUN_RADIUS, 0xffffef);
     a.mesh()
 }
 

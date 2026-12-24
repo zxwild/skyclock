@@ -15,7 +15,7 @@ struct DesertDuneUniform {
     shadow_color: vec4<f32>,
     crest_rim_color: vec4<f32>,
     haze_color: vec4<f32>,
-    // x = sun_azimuth [-1..1], y = daylight [0..1], z = elapsed_secs, w = night weight
+    // x = light azimuth [-1..1], y = daylight [0..1], z = elapsed_secs, w = light elevation
     params: vec4<f32>,
     // x = ridge_freq, y = ridge_phase, z = distance_haze [0..1], w = sand_mist_dim [0..1]
     contour: vec4<f32>,
@@ -44,12 +44,13 @@ fn fragment(in: DuneVertexOutput) -> @location(0) vec4<f32> {
     // Carry each crest down a curved, steep slip face, then feather into the basin.
     let q = p-below*(4.6+0.60*sin(p+0.8)) + 3.7*below*below;
     let slope = cos(q)+0.46*cos(2.0*q+0.8);
-    let sun = dune.params.x;
-    let ridge = slope + 0.08 + 0.12*sun;
+    let azimuth = dune.params.x;
+    let ridge = slope + 0.08 + 0.12*azimuth;
     let bank_light = smoothstep(-0.05,0.02+0.14*below,ridge);
-    let leeward = mix(bank_light,1.-bank_light,dune.params.w);
+    // As either light crosses the zenith, shallow slopes catch more light.
+    let leeward = clamp(0.5 + (0.5-bank_light)*azimuth + (0.27-0.30*abs(slope))*dune.params.w, 0.0, 1.0);
     var light = mix(0.02+0.22*v,0.48+0.5*v,leeward);
-    light += 0.14*slope*(1.-2.*dune.params.w)-0.14*sin(1.4*q+2.5*below);
+    light -= 0.14*slope*azimuth + 0.14*sin(1.4*q+2.5*below);
     // Diffuse bounce light in the trough, strongest beneath the steepest bank.
     light += (1.-leeward)*0.27*smoothstep(0.22,0.49,below);
     let grain = hash21(floor(vec2f(x,y)*1.28));

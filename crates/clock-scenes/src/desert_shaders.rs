@@ -50,7 +50,7 @@ pub struct DesertPyramidUniform {
     pub lit_color: LinearRgba,
     pub shade_color: LinearRgba,
     pub haze_color: LinearRgba,
-    /// `x` = face_lit `[0..1]`, `y` = is_left_face (`1.0`/`0.0`), `z` = daylight `[0..1]`, `w` = sun_azimuth.
+    /// `x` = face_lit `[0..1]`, `y` = is_left_face (`1.0`/`0.0`), `z` = daylight `[0..1]`, `w` = light azimuth.
     pub lighting: Vec4,
     /// `x` = limestone courses, `y` = aerial_haze `[0..1]`, `z` = celebration_boost, `w` = sand_haze_dim.
     pub details: Vec4,
@@ -92,7 +92,7 @@ pub struct DesertDuneUniform {
     pub shadow_color: LinearRgba,
     pub crest_rim_color: LinearRgba,
     pub haze_color: LinearRgba,
-    /// `x` = sun_azimuth, `y` = daylight, `z` = elapsed_secs, `w` = night weight.
+    /// `x` = light azimuth, `y` = daylight, `z` = elapsed_secs, `w` = light elevation.
     pub params: Vec4,
     /// `x` = ridge_freq, `y` = ridge_phase, `z` = distance_haze, `w` = sand_mist_dim.
     pub contour: Vec4,

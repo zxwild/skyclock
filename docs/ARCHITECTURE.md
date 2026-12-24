@@ -123,7 +123,11 @@ The top-level `hints_enabled` option defaults to `false`. A choice in Settings o
 
 ### Golden Desert
 
-[Framing](../crates/clock-scenes/src/desert.rs) keeps the pyramids and village on opposite sides of the dial. The rocky horizon and dunes stretch with the viewport. The caravan, date palms and village keep their proportions. The small oasis shares the village transform, so the reflected window lights stay beneath the buildings. The sun moves above the pyramids and the crescent moon above the village. As night falls, the opposite faces of the pyramids and dunes catch the moonlight. The scene caches its meshes on the first visit. The [relief shader](../crates/clock-scenes/src/desert_relief.wgsl) uses local coordinates so the rock strata stay in place as the panel slides. The gold and turquoise lotus inlays use two meshes shared across the entire rim.
+[Framing](../crates/clock-scenes/src/desert.rs) keeps the pyramids and village on opposite sides of the dial. The rocky horizon and dunes stretch with the viewport. The caravan, date palms and village keep their proportions. The small oasis shares the village transform, so the reflected window lights stay beneath the buildings.
+
+The sun and crescent moon follow the same clockwise orbit around the dial, 12 game hours apart. Both rise on the left, pass above the dial and set on the right. The sky shader uses the same projection as the discs to keep their halos aligned. The moving light illuminates the pyramids and dunes and reflects in the oasis. If the profile would cover a visible `CelestialDisc` after the hands stop, the HUD temporarily shows just the avatar and stage.
+
+The scene caches its meshes on the first visit. The [relief shader](../crates/clock-scenes/src/desert_relief.wgsl) uses local coordinates so the rock strata stay in place as the panel slides. The gold and turquoise lotus inlays use two meshes shared across the entire rim.
 
 ### Alpine Mountains
 

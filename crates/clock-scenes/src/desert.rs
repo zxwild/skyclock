@@ -7,14 +7,14 @@ use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
-use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
+use clock_core::{CelestialBodyState, GameLoopPhase, SceneId, SceneMetadata};
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
     AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
     GameClockState, SpawnSceneMessage,
 };
-use clock_engine::scene_plugin::{ActiveScene, ClockScenePlugin, SceneRoot};
-use clock_engine::viewport::{LayoutState, SCENE_2D_LAYER, WORLD_HEIGHT};
+use clock_engine::scene_plugin::{ActiveScene, CelestialDisc, ClockScenePlugin, SceneRoot};
+use clock_engine::viewport::{BASE_CLOCK_DIAMETER, LayoutState, SCENE_2D_LAYER, WORLD_HEIGHT};
 
 use crate::desert_shaders::{
     DesertDuneMaterial, DesertDuneUniform, DesertMoonMaterial, DesertPyramidMaterial,
@@ -30,6 +30,8 @@ pub const DESERT_SCENE_ID: &str = "desert";
 const SKY_W: f32 = 1920.;
 const SKY_H: f32 = 420.;
 const SKY_TOP: f32 = 368.;
+const SKY_CENTER_Y: f32 = SKY_TOP - SKY_H * 0.5;
+const MOON_RADIUS: f32 = 35.;
 const HALF: f32 = 640.;
 const WATER_Y: f32 = -158.;
 
@@ -234,7 +236,11 @@ impl Stage {
         let mut push = |layer, mesh, surface| layers.push((layer, meshes.add(mesh), surface));
         push(Sky, Mesh::from(Rectangle::new(SKY_W, SKY_H)), Surface::Sky);
         push(Sun, landscape::sun(), Surface::Paint(sun.clone()));
-        push(Moon, Mesh::from(Rectangle::new(140., 140.)), Surface::Moon);
+        push(
+            Moon,
+            Mesh::from(Rectangle::from_size(Vec2::splat(4. * MOON_RADIUS))),
+            Surface::Moon,
+        );
         push(Panorama, landscape::mesas(), Surface::Relief(1));
         for (i, &(_, _, height, split)) in PYRAMIDS.iter().enumerate() {
             if i == 0 || i == 2 {
@@ -313,9 +319,15 @@ fn spawn(
             Transform::from_xyz(0., 0., -12. + n as f32 * 0.25),
             RenderLayers::layer(SCENE_2D_LAYER),
         ));
+        if let Layer::Sun = layer {
+            e.insert(CelestialDisc(landscape::SUN_RADIUS));
+        }
         match surface {
             Surface::Sky => e.insert(MeshMaterial2d(stage.sky.clone())),
-            Surface::Moon => e.insert(MeshMaterial2d(stage.moon.clone())),
+            Surface::Moon => e.insert((
+                MeshMaterial2d(stage.moon.clone()),
+                CelestialDisc(MOON_RADIUS),
+            )),
             Surface::Water => e.insert(MeshMaterial2d(stage.water.clone())),
             Surface::Sand(i) => e.insert(MeshMaterial2d(stage.sand[*i].clone())),
             Surface::Stone(i) => e.insert(MeshMaterial2d(stage.stone[*i].clone())),
@@ -333,7 +345,7 @@ struct Framing {
     town: Vec2,
     near: f32,
     far: f32,
-    radius: f32,
+    dial_radius: f32,
 }
 impl Framing {
     fn new(layout: &LayoutState) -> Self {
@@ -353,29 +365,49 @@ impl Framing {
             town,
             near,
             far,
-            radius,
+            dial_radius: layout.clock_world_scale * BASE_CLOCK_DIAMETER * 0.5,
         }
     }
 
-    fn celestial_scale(&self) -> f32 {
-        (self.half / 450.).clamp(0.66, 1.)
+    fn orbit(&self) -> SkyOrbit {
+        // In a tight view, leave the upper left corner free for the compact profile.
+        let side_gap = (self.half - self.dial_radius) * 0.5;
+        let radius = (MOON_RADIUS * (self.half / 450.).clamp(0.66, 1.)).min(side_gap.max(14.));
+        let rx = (self.half * 0.76).max(345.).min(self.half - radius - 9.);
+        // Raise both ends together when a narrow viewport leaves little space beside the dial.
+        let clearance = self.dial_radius + radius + 6.;
+        let horizon = (self.tip.y + 15.).max((clearance * clearance - rx * rx).max(0.).sqrt());
+        let peak = ((WORLD_HEIGHT * 0.5 + self.dial_radius) * 0.5).max(265.);
+        SkyOrbit {
+            radii: vec2(rx, peak - horizon),
+            horizon,
+            radius,
+            dial_radius: self.dial_radius,
+        }
+    }
+}
+
+/// The sun, crescent and both shader halos share one projection of the game clock.
+struct SkyOrbit {
+    radii: Vec2,
+    horizon: f32,
+    radius: f32,
+    dial_radius: f32,
+}
+
+impl SkyOrbit {
+    fn opacity(body: CelestialBodyState) -> f32 {
+        ((body.elevation + 0.14) / 0.24).clamp(0., 1.)
     }
 
-    // Complementary arcs above the pyramids and the town. The left arc stays
-    // below the profile badge and both clear the outer rim on a square stage.
-    fn celestial(&self, sun: bool, azimuth: f32, elevation: f32) -> Vec2 {
-        let r = self.celestial_scale() * 35.;
-        let side = if sun { -1. } else { 1. };
-        let low = if sun { self.tip.y + 42. } else { 167. };
-        let high = if sun { 274. - r } else { 301. };
-        let y = low + (high - low) * elevation.max(0.);
-        let clearance = self.radius + r + 6.;
-        let limit = self.half - r - 9.;
-        let x = (self.half * (0.71 + side * azimuth * 0.17))
-            .max((clearance * clearance - y * y).max(0.).sqrt())
-            .min(limit);
-        let y = y.max((clearance * clearance - x * x).max(0.).sqrt());
-        vec2(x * side, y)
+    fn position(&self, body: CelestialBodyState) -> Vec2 {
+        vec2(body.azimuth_x, body.elevation) * self.radii + Vec2::Y * self.horizon
+    }
+
+    fn scale(&self, position: Vec2) -> f32 {
+        // At high clock zoom, fit the disc into the gap above the rim without bending its path.
+        let gap = (position.length() - self.dial_radius).min(WORLD_HEIGHT * 0.5 - position.y);
+        self.radius.min(0.9 * gap.max(0.)) / MOON_RADIUS
     }
 }
 
@@ -411,7 +443,8 @@ fn animate(
     );
     let light = ((1. - day).powi(2) * 1.06 + glow * 0.48).min(1.);
     let fade = |a: f32| Color::srgba(1., 1., 1., a.clamp(0., 1.));
-    let sun_alpha = ((d.sun.elevation + 0.015) / 0.018).clamp(0., 1.);
+    let sun_alpha = SkyOrbit::opacity(d.sun);
+    let moon_alpha = SkyOrbit::opacity(d.moon);
     for (h, color) in [
         (&stage.sun, fade(sun_alpha)),
         (&stage.lights, fade(light * (0.96 + 0.04 * (t * 6.4).sin()))),
@@ -422,22 +455,24 @@ fn animate(
             m.color = color;
         }
     }
-    let sun = f.celestial(true, d.sun.azimuth_x, d.sun.elevation);
-    let moon = f.celestial(false, d.moon.azimuth_x, d.moon.elevation);
-    let mut sky = DESERT_SKY_PALETTE.evaluate_uniform(d, t, glow, SKY_W, SKY_H, 0., 0., 0.);
-    // Let the afterglow sink below the horizon when the solar disc sets.
-    let halo = sun.lerp(vec2(sun.x, -55.), 1. - sun_alpha);
-    for (body, pos) in [(&mut sky.sun_params, halo), (&mut sky.moon_params, moon)] {
-        body.x = 0.5 + pos.x / SKY_W;
-        body.y = (SKY_TOP - pos.y) / SKY_H;
-    }
+    let orbit = f.orbit();
+    let sky = DESERT_SKY_PALETTE.evaluate_uniform(
+        d,
+        t,
+        glow,
+        SKY_W,
+        SKY_H,
+        orbit.radii.x,
+        orbit.radii.y,
+        orbit.horizon - SKY_CENTER_Y,
+    );
     if let Some(mut m) = mat.sky.get_mut(&stage.sky) {
         m.data = sky;
     }
     if let Some(mut m) = mat.moon.get_mut(&stage.moon) {
-        m.data.params = vec4(1. - sun_alpha, t, day, glow);
+        m.data.params = vec4(moon_alpha, t, day, glow);
     }
-    let az = d.sun.azimuth_x * (day * 2. - 1.);
+    let az = d.moon.azimuth_x.lerp(d.sun.azimuth_x, day);
     // The relief and stone have no time-dependent noise. Reuse their GPU
     // uniforms while the clock is stationary and there is no answer effect.
     for (i, h) in stage.relief.iter().enumerate() {
@@ -466,14 +501,15 @@ fn animate(
     );
     for (i, h) in stage.stone.iter().enumerate() {
         let left = i % 2 == 0;
-        // The sun crosses the left sky, the crescent crosses the right.
-        let sunward = if left {
-            0.86 - az * 0.13
+        // The broad left face catches more overhead light than the steep right face.
+        let normal = if left {
+            vec2(-0.64, 0.77)
         } else {
-            0.03 + az * 0.07
+            vec2(0.85, 0.53)
         };
-        let moonward = if left { 0.11 } else { 0.89 };
-        let facing = sunward + (moonward - sunward) * w.night;
+        let exposure =
+            |body: CelestialBodyState| normal.dot(vec2(body.azimuth_x, body.elevation)).max(0.);
+        let facing = 0.06 + 0.90 * exposure(d.moon).lerp(exposure(d.sun), day);
         let data = DesertPyramidUniform {
             lit_color: lit,
             shade_color: shade,
@@ -512,7 +548,7 @@ fn animate(
                 shadow_color: shadow,
                 crest_rim_color: lit,
                 haze_color: sky.horizon_color,
-                params: vec4(az, day, t, w.night),
+                params: vec4(az, day, t, d.sun.elevation.abs()),
                 contour: vec4(frequency, phase, [0.47, 0.27, 0.10, 0.][i], mist),
                 accent: vec4(w.morning, w.evening, glow, i as f32),
             };
@@ -546,16 +582,19 @@ fn animate(
         let mut angle = 0.;
         let mut show = true;
         let pos = match *layer {
-            Sky => vec2(0., SKY_TOP - SKY_H * 0.5),
+            Sky => vec2(0., SKY_CENTER_Y),
             Sun | Moon => {
-                let is_sun = matches!(layer, Sun);
-                show = if is_sun {
-                    sun_alpha > 0.
+                let (body, alpha) = if matches!(layer, Sun) {
+                    (d.sun, sun_alpha)
                 } else {
-                    sun_alpha < 1.
+                    (d.moon, moon_alpha)
                 };
-                s *= f.celestial_scale();
-                if is_sun { sun } else { moon }
+                let p = orbit.position(body);
+                show = alpha > 0.;
+                if show {
+                    s *= orbit.scale(p);
+                }
+                p
             }
             Panorama => {
                 s.x = zoom;
@@ -779,13 +818,29 @@ fn emit_desert_particles_and_feedback(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clock_core::{FrameLayout, GameConfig};
+    use clock_core::{FrameLayout, GameConfig, GameTime};
     use clock_engine::viewport::{compute_clock_world_scale, compute_effective_clock_scale};
 
     #[test]
     fn crescent_and_sun_clear_the_dial_and_oasis_stays_local_to_the_village() {
-        let mut cfg = GameConfig::default().layout;
-        for (w, h) in [(800., 600.), (1280., 720.), (1280., 800.), (3440., 1440.)] {
+        let config = GameConfig::default();
+        let mut cfg = config.layout;
+        let day: Vec<_> = (0..24)
+            .flat_map(|h| (0..60).step_by(10).map(move |m| (h, m)))
+            .map(|(h, m)| {
+                GameTime::new(h, m, 0)
+                    .unwrap()
+                    .to_continuous()
+                    .diurnal_state(&config.diurnal)
+            })
+            .collect();
+        for (w, h) in [
+            (800., 600.),
+            (1280., 720.),
+            (1280., 800.),
+            (1440., 720.),
+            (3440., 1440.),
+        ] {
             for panel in (20..=50).step_by(5) {
                 cfg.answer_panel_width_percent = panel;
                 for scale in [50, 100, 120] {
@@ -801,13 +856,28 @@ mod tests {
                         let left = f.town.x - (landscape::POOL_WIDTH * 0.5 + 24.) * f.far;
                         let right = left + landscape::POOL_WIDTH * f.far;
                         assert!(left > 0. && right < f.half);
-                        for j in 0..=24 {
-                            let (elevation, azimuth) = (PI * j as f32 / 24.).sin_cos();
-                            for sun in [false, true] {
-                                let p = f.celestial(sun, azimuth, elevation);
-                                let r = 35. * f.celestial_scale();
+                        let orbit = f.orbit();
+                        let center = Vec2::Y * orbit.horizon;
+                        let mut previous = None;
+                        for d in &day {
+                            let sun = orbit.position(d.sun);
+                            let moon = orbit.position(d.moon);
+                            assert!((sun + moon).distance(2. * center) < 0.001);
+                            if let Some(prev) = previous {
+                                assert!((sun - center).perp_dot(prev - center) > 0.);
+                            }
+                            previous = Some(sun);
+                            for (body, p) in [(d.sun, sun), (d.moon, moon)] {
+                                if SkyOrbit::opacity(body) == 0. {
+                                    continue;
+                                }
+                                let r = MOON_RADIUS * orbit.scale(p);
+                                assert!(r > 0.);
                                 assert!(p.x.abs() + r < f.half && p.y + r < WORLD_HEIGHT * 0.5);
-                                assert!(p.length() > layout.clock_world_scale * 280. + r);
+                                assert!(p.length() > f.dial_radius + r);
+                                // Worst-case compact profile bounds at one UI unit per world unit.
+                                let corner = vec2(p.x + f.half, WORLD_HEIGHT * 0.5 - p.y);
+                                assert!(corner.distance(corner.min(vec2(105., 48.))) > r);
                             }
                         }
                     }

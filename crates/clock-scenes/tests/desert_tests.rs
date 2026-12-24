@@ -12,7 +12,9 @@ use clock_engine::resources::{
     ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras, GameClockState,
     SubmitAnswerRequest,
 };
-use clock_engine::scene_plugin::{AppClockSceneExt, SceneRegistryResource, SceneRoot};
+use clock_engine::scene_plugin::{
+    AppClockSceneExt, CelestialDisc, SceneRegistryResource, SceneRoot,
+};
 use clock_scenes::desert::{
     DESERT_SCENE_ID, DESERT_SKY_PALETTE, DesertScenePlugin, build_pyramid_face_mesh,
     desert_clock_theme,
@@ -164,6 +166,8 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
+        // Mirror VisibilityPlugin's Mesh2d registration so the headless animation query runs.
+        .register_required_components::<Mesh2d, Visibility>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
             50,
         )))
@@ -257,18 +261,70 @@ fn desert_scene_plugin_spawns_applies_theme_and_bursts_celebration_particles() {
     );
 
     let target = app.world().resource::<GameClockState>().target;
-    // Each pair of faces must pick up the light from the visible side of the sky.
-    for (hour, sun) in [(12, true), (0, false)] {
+    // Both bodies follow the same path, with the crescent half a day behind the sun.
+    let mut discs = app.world_mut().query_filtered::<(
+        &Transform,
+        &Visibility,
+        Has<MeshMaterial2d<DesertMoonMaterial>>,
+    ), With<CelestialDisc>>();
+    for (hour, side) in [
+        (6, -1.),
+        (8, -1.),
+        (12, 0.),
+        (16, 1.),
+        (18, -1.),
+        (20, -1.),
+        (0, 0.),
+        (4, 1.),
+    ] {
         let time = GameTime::new(hour, 0, 0).unwrap().to_continuous();
         app.world_mut()
             .resource_mut::<GameClockState>()
             .set_continuous(time, &cfg);
         app.update();
+        let skies = app.world().resource::<Assets<DiurnalSkyMaterial>>();
+        let sky = skies.iter().next().unwrap().1.data;
+        let daytime = (6..18).contains(&hour);
+        let twilight = matches!(hour, 6 | 18);
+        assert_eq!(discs.iter(app.world()).count(), 2);
+        for (tr, visibility, moon) in discs.iter(app.world()) {
+            assert_eq!(
+                *visibility != Visibility::Hidden,
+                twilight || moon != daytime
+            );
+            let halo = if moon {
+                sky.moon_params
+            } else {
+                sky.sun_params
+            };
+            assert!((tr.translation.x / 1920. + 0.5 - halo.x).abs() < 1e-5);
+            assert!(((368. - tr.translation.y) / 420. - halo.y).abs() < 1e-5);
+        }
+        let light = if daytime {
+            sky.sun_params
+        } else {
+            sky.moon_params
+        };
+        if side == 0. {
+            assert!((light.x - 0.5).abs() < 1e-5, "off-center at {hour}:00");
+        } else {
+            assert!((light.x - 0.5) * side > 0., "wrong side at {hour}:00");
+        }
+        let moons = app.world().resource::<Assets<DesertMoonMaterial>>();
+        let opacity = moons.iter().next().unwrap().1.data.params.x;
+        if twilight {
+            assert!(opacity > 0. && opacity < 1.);
+            assert!((sky.sun_params.y - sky.moon_params.y).abs() < 1e-5);
+            continue;
+        }
+        assert_eq!(opacity, f32::from(!daytime));
         let stones = app.world().resource::<Assets<DesertPyramidMaterial>>();
         assert_eq!(stones.len(), 6);
         for (_, material) in stones.iter() {
-            let left = material.data.lighting.y > 0.5;
-            assert_eq!(material.data.lighting.x > 0.5, left == sun);
+            if side != 0. {
+                let left = material.data.lighting.y > 0.5;
+                assert_eq!(material.data.lighting.x > 0.5, left == (side < 0.));
+            }
         }
     }
     app.world_mut()

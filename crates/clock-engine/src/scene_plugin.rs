@@ -8,6 +8,11 @@ use crate::resources::{ClockVisualExtras, SpawnSceneMessage};
 #[derive(Component, Debug, Default)]
 pub struct SceneRoot;
 
+/// Unscaled radius of a sun or moon on the 2D scene layer, excluding its glow.
+/// The profile HUD can make room for these discs when the hands stop.
+#[derive(Component)]
+pub struct CelestialDisc(pub f32);
+
 /// Bevy resource holding metadata for all registered scene plugins.
 #[derive(Resource, Debug, Default)]
 pub struct SceneRegistryResource(pub SceneRegistry);
