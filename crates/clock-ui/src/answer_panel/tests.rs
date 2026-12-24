@@ -118,6 +118,61 @@ fn click(world: &mut World, entity: Entity) {
 }
 
 #[test]
+fn russian_roller_headers_match_every_revealed_hint() {
+    let mut app = layout_app();
+    let world = app.world_mut();
+    world
+        .resource_mut::<LocalizationResource>()
+        .0
+        .set_locale("ru")
+        .unwrap();
+    world.resource_mut::<GameConfigResource>().0.hints_enabled = true;
+    let cfg = &world.resource::<GameConfigResource>().0;
+    let stage = ActiveDifficulty::from_config(cfg, 18);
+    // The hour and second hands are close together, the minute hand is isolated.
+    let clock = GameClockState::from_time(GameTime::new(13, 46, 12).unwrap(), cfg);
+    world.insert_resource(stage);
+    world.insert_resource(clock);
+    world.resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    app.update();
+
+    let world = app.world_mut();
+    let hints = [
+        (RollerKind::Hour, "HourHint", "13", "час"),
+        (RollerKind::Minute, "MinuteHint", "46", "мин"),
+        (RollerKind::Second, "SecondHint", "12", "сек"),
+    ]
+    .map(|(kind, name, number, unit)| {
+        let root = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, n)| n.as_str() == name)
+            .unwrap()
+            .0;
+        click(world, root);
+        (kind, root, number, unit)
+    });
+    app.update();
+    let world = app.world_mut();
+    for (kind, root, number, unit) in hints {
+        let visible: Vec<_> = world
+            .get::<Children>(root)
+            .unwrap()
+            .iter()
+            .filter(|&id| world.get::<ComputedNode>(id).unwrap().size().min_element() > 0.)
+            .filter_map(|id| world.get::<Text>(id).map(|t| t.0.as_str()))
+            .collect();
+        assert_eq!(visible, [number, unit]);
+        let (_, header) = world
+            .query::<(&RollerHeaderText, &Text)>()
+            .iter(world)
+            .find(|(header, _)| header.0 == kind)
+            .unwrap();
+        assert_eq!(header.0, unit);
+    }
+}
+
+#[test]
 fn missing_period_prompts_without_submitting_and_resets_each_round() {
     let mut app = layout_app();
     app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;

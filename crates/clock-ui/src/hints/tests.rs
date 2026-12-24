@@ -133,6 +133,7 @@ fn only_a_revealed_bubble_lights_up_and_stays_lit_after_the_burst() {
                 hand: 0,
                 answer: "10".into(),
                 opened: None,
+                show_unit_when_closed: false,
                 size: 1.,
                 label,
                 unit,

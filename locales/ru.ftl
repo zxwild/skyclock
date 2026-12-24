@@ -23,7 +23,7 @@ time-format-12h = { $time } ({ $period })
 roller-hours = Часы
 roller-minutes = Минуты
 roller-seconds = Секунды
-roller-hours-short = ч
+roller-hours-short = час
 roller-minutes-short = мин
 roller-seconds-short = сек
 

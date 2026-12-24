@@ -67,6 +67,7 @@ struct Hint {
     hand: usize,
     answer: String,
     opened: Option<f64>,
+    show_unit_when_closed: bool,
     size: f32,
     label: Entity,
     unit: Entity,
@@ -278,6 +279,7 @@ fn sync_hints(
             hand,
             answer,
             opened: None,
+            show_unit_when_closed: false,
             size: 1.,
             label,
             unit,
@@ -414,20 +416,16 @@ fn place_hints(
         node.left = px(pos.x);
         node.top = px(pos.y);
         hint.size = placement.diameter / DIAMETER;
-        nodes.get_mut(hint.unit).unwrap().display = if placement.show_units[hint.hand] {
-            Display::Flex
-        } else {
-            Display::None
-        };
+        hint.show_unit_when_closed = placement.show_units[hint.hand];
     }
 }
 
 fn animate_hints(
     time: Res<Time>,
-    hints: Query<(Entity, &Hint)>,
+    hints: Query<(Entity, Ref<Hint>)>,
     mut transforms: Query<&mut UiTransform>,
     mut labels: Query<(&mut Text, &mut TextFont, &mut TextColor)>,
-    nodes: Query<&Node>,
+    mut nodes: Query<&mut Node>,
     glass_nodes: Query<&MaterialNode<HintGlass>>,
     mut materials: ResMut<Assets<HintGlass>>,
 ) {
@@ -441,18 +439,25 @@ fn animate_hints(
             transform.scale = Vec2::splat(scale);
         }
         let (mut text, mut font, mut color) = labels.get_mut(hint.label).unwrap();
-        if elapsed.is_some() && text.0 == "?" {
-            text.0.clone_from(&hint.answer);
-        }
-        let compact = nodes.get(hint.unit).unwrap().display != Display::None;
-        let size = match (compact, text.0.len()) {
-            (true, _) => 23.,
-            (false, _) if elapsed.is_none() => 30.,
-            (false, 1) => 34.,
-            _ => 28.,
-        };
-        if font.font_size != bevy::text::FontSize::Px(size) {
-            font.font_size = bevy::text::FontSize::Px(size);
+        if hint.is_changed() {
+            if elapsed.is_some() && text.0 == "?" {
+                text.0.clone_from(&hint.answer);
+            }
+            // Nearby hands need units even before reveal. Every revealed value needs one.
+            let show_unit = elapsed.is_some() || hint.show_unit_when_closed;
+            let display = if show_unit {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            let mut unit = nodes.get_mut(hint.unit).unwrap();
+            if unit.display != display {
+                unit.display = display;
+            }
+            let size = bevy::text::FontSize::Px(if show_unit { 23. } else { 30. });
+            if font.font_size != size {
+                font.font_size = size;
+            }
         }
         // Leave the question mark still. Only the film shifts gently before a tap.
         let Some(elapsed) = elapsed else {
