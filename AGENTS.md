@@ -35,6 +35,7 @@ Apply these rules across the repository. The latest explicit user request takes 
 
 - Reuse [scene patterns](docs/ADDING_SCENES.md) from Mayan Jungle and Alpine Mountains. Give each world distinct scenery, colors and lighting. Keep scenes welcoming for children. Preserve complete silhouettes, natural placement and separation. Place aquatic animals in open water with a foam line.
 - Favor flanks (`|x| ≈ 310–620`), upper sky (`y > 200`) and horizon (`y < −210`). Check full width and answering viewports (50–80%, default 60%) across clock scales.
+- In every world, the Sun and crescent Moon move clockwise around the dial, always 180° apart, completing one orbit per 24 in-game hours. As in [Alpine Mountains](crates/clock-scenes/src/mountains.rs), use `GameClockState::diurnal` to project their circular path onto an ellipse. The Sun rises on the left at 06:00, reaches its highest point above the dial at noon and sets on the right at 18:00. The Moon follows the same arc 12 hours later. Fade both smoothly at the horizon.
 - Use `DesertMoonMaterial` for shader crescents. Preserve the silhouette in painted and SVG scenes. Synchronize sky, lights and reflections with game time. Use `night_face_backlight` and avoid static `emissive` on base clock materials.
 - Preserve frame rate. Reuse meshes and materials. Avoid per-frame rebuilds and allocations. Measure performance before claiming hardware support.
 
