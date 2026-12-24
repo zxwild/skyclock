@@ -9,8 +9,9 @@ use clock_audio::engine::{AudioCommand, AudioSynthEngine};
 use clock_audio::music::{LoopVoiceRole, MusicProfileRegistry, default_storybook_profile};
 use clock_audio::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
 use clock_audio::{AppClockAudioExt, ClockAudioPlugin, ProceduralAudioResource};
-use clock_core::{AudioConfig, AudioCue, GameConfig, LocalizationManager, SceneId};
+use clock_core::{AudioConfig, AudioCue, GameConfig, GameLoopPhase, LocalizationManager, SceneId};
 use clock_engine::ClockEnginePlugin;
+use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::AudioCueMessage;
 
 const TEST_SR: f32 = 44_100.0;
@@ -255,16 +256,12 @@ fn scene_music_profiles_produce_distinct_arrangements_and_duck_during_jingles() 
     );
 }
 
-#[test]
-fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
-    let cfg = GameConfig::default();
+fn headless_audio_app(cfg: GameConfig, stage_index: usize) -> App {
     let i18n = LocalizationManager::from_entries(
         &[("en", "language-name = English\napp-title = Sunny Clock\n")],
         "en",
     )
     .unwrap();
-
-    let (silent_backend, rx) = AudioOutputBackend::headless_silent();
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
@@ -283,16 +280,60 @@ fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
         PrimaryWindow,
     ));
 
-    let mut custom_profile = default_storybook_profile();
-    custom_profile.id = "beach".to_string();
-
     app.add_plugins((
         ClockEnginePlugin::new(cfg, i18n)
             .with_initial_scene(SceneId::new("base_sky"))
+            .with_initial_stage(stage_index)
             .with_seed(7),
         ClockAudioPlugin { headless: true },
-    ))
-    .register_music_profile(custom_profile);
+    ));
+    app
+}
+
+#[test]
+fn second_hand_keeps_the_stop_cue_but_never_ticks_while_awaiting_an_answer() {
+    let cfg = GameConfig::default();
+    let first_seconds = cfg
+        .adaptive
+        .stages
+        .iter()
+        .position(|stage| stage.show_second_hand)
+        .expect("the progression should introduce seconds");
+    let mut app = headless_audio_app(cfg, first_seconds);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        250,
+    )));
+    app.update();
+    let (backend, rx) = AudioOutputBackend::headless_silent();
+    app.insert_resource(ProceduralAudioResource::from_backend(backend));
+
+    // Follow a real spin, then wait through several one-second intervals.
+    let mut tick_phases = Vec::new();
+    for _ in 0..40 {
+        app.update();
+        for command in rx.try_iter() {
+            if let AudioCommand::PlayCue {
+                cue: AudioCue::ClockTick,
+                ..
+            } = command
+            {
+                tick_phases.push(app.world().resource::<GameLoopState>().phase);
+            }
+        }
+    }
+    let state = app.world().resource::<GameLoopState>();
+    assert_eq!(state.phase, GameLoopPhase::AwaitingAnswer);
+    assert!(state.phase_elapsed >= 2.0);
+    assert_eq!(tick_phases, [GameLoopPhase::PostStopPause]);
+}
+
+#[test]
+fn bevy_audio_plugin_forwards_cues_and_custom_scene_profiles_in_post_update() {
+    let mut app = headless_audio_app(GameConfig::default(), 0);
+    let (silent_backend, rx) = AudioOutputBackend::headless_silent();
+    let mut custom_profile = default_storybook_profile();
+    custom_profile.id = "beach".to_string();
+    app.register_music_profile(custom_profile);
 
     // Replace headless backend with our inspectable receiver channel right after Startup.
     app.update();

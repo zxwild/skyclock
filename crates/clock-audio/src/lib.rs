@@ -1,6 +1,6 @@
 //! Independent real-time procedural audio synthesizer crate for the analog clock game.
 //!
-//! Zero external audio files: all UI effects, clock escapement ticking, spinning ratchets,
+//! All UI effects, the clock stop click, spinning ratchets,
 //! curtain whooshes, themed scene background music, victory marches, and sad melodies are
 //! synthesized in real time with polyphonic timbres, ADSR envelopes, filters, stereo delay,
 //! and Schroeder reverb.
@@ -13,11 +13,8 @@ pub mod sfx;
 pub mod voice;
 
 use bevy::prelude::*;
-use clock_core::{AudioCue, DayPeriod, GameLoopPhase};
-use clock_engine::game_loop::GameLoopState;
-use clock_engine::resources::{
-    ActiveDifficulty, AudioCueMessage, GameClockState, GameConfigResource,
-};
+use clock_core::DayPeriod;
+use clock_engine::resources::{AudioCueMessage, GameClockState, GameConfigResource};
 use clock_engine::scene_plugin::{ActiveScene, SceneRegistryResource};
 
 use crate::backend::AudioOutputBackend;
@@ -31,7 +28,6 @@ pub struct ProceduralAudioResource {
     last_profile_id: String,
     last_daylight_sent: f32,
     last_twilight_sent: f32,
-    ambient_tick_timer: f32,
 }
 
 impl ProceduralAudioResource {
@@ -41,7 +37,6 @@ impl ProceduralAudioResource {
             last_profile_id: String::new(),
             last_daylight_sent: -1.0,
             last_twilight_sent: 0.,
-            ambient_tick_timer: 0.0,
         }
     }
 }
@@ -94,7 +89,6 @@ impl Plugin for ClockAudioPlugin {
                 (
                     flush_pending_music_profiles,
                     sync_scene_music_and_diurnal_mood,
-                    tick_ambient_clock_escapement,
                     forward_audio_cues,
                 )
                     .chain(),
@@ -164,29 +158,6 @@ fn sync_scene_music_and_diurnal_mood(
         audio
             .backend
             .send(AudioCommand::SetDaylightFactor(daylight));
-    }
-}
-
-/// Emits a soft rhythmic 1 Hz mechanical clock tick while the child contemplates the clock
-/// when the second hand is active on higher stages.
-fn tick_ambient_clock_escapement(
-    time: Res<Time>,
-    loop_state: Res<GameLoopState>,
-    difficulty: Res<ActiveDifficulty>,
-    mut audio: ResMut<ProceduralAudioResource>,
-) {
-    if loop_state.phase == GameLoopPhase::AwaitingAnswer && difficulty.stage.show_second_hand {
-        audio.ambient_tick_timer += time.delta_secs();
-        if audio.ambient_tick_timer >= 1.0 {
-            audio.ambient_tick_timer -= 1.0;
-            audio.backend.send(AudioCommand::PlayCue {
-                cue: AudioCue::ClockTick,
-                spin_intensity: 0.0,
-                is_day_period: true,
-            });
-        }
-    } else {
-        audio.ambient_tick_timer = 0.0;
     }
 }
 

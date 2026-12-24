@@ -47,6 +47,7 @@ Apply these rules across the repository. The latest explicit user request takes 
 
 ## Audio
 
+- Keep the second hand silent at every difficulty. Never play a repeating tick while waiting for an answer. Preserve the single click when the hands stop, spin sounds and roller feedback.
 - Exclude white noise from wind and tonal instruments. Keep the high-frequency noise test below 0.002.
 - For redesigned music, use 15–30 s loops (typically 24 s, 16 bars, `A / A' / B / C`), all six core `LoopVoiceRole` parts and ≥280 notes. Avoid semitone clashes in chords. Give each world distinct success and error cues. Preserve approved forms such as the Alpine eight-bar waltz.
 
