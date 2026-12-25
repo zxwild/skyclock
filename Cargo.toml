@@ -22,7 +22,33 @@ clock-engine = { path = "crates/clock-engine" }
 clock-ui = { path = "crates/clock-ui" }
 clock-audio = { path = "crates/clock-audio" }
 clock-scenes = { path = "crates/clock-scenes" }
-bevy = "0.20"
+bevy = { version = "0.20", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_winit",
+    "reflect_auto_register",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_light",
+    "bevy_pbr",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_anti_alias",
+    "bevy_text",
+    "bevy_window",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_picking",
+    "ui_picking",
+] }
 chrono = { version = "0.4", features = ["serde"] }
 console_error_panic_hook = "0.1"
 cpal = "0.17"
@@ -42,6 +68,10 @@ uuid = { version = "1.29", features = ["v4", "serde"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = "0.3"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
 
 [profile.wasm-dev]
 inherits = "dev"

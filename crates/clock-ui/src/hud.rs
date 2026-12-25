@@ -42,12 +42,142 @@ struct HudFullscreenButton;
 #[derive(Component)]
 struct HudFullscreenIcon;
 
-/// Compact translucent HUD widgets: top-left user profile pill and bottom-left fullscreen toggle.
+/// Tracks desktop window maximized state across fullscreen transitions so exiting fullscreen
+/// restores maximization when the window was maximized beforehand (even across async OS
+/// transitions such as macOS native fullscreen Spaces).
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Resource, Debug, Default)]
+pub(crate) struct DesktopFullscreenState {
+    last_windowed_maximized: bool,
+    restore_maximized_on_exit: bool,
+    enter_requested: bool,
+    was_fullscreen: bool,
+    primed_in_fullscreen: bool,
+    restore_watch_secs: f32,
+    restore_retry_cooldown_secs: f32,
+    restore_issued_after_exit: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl DesktopFullscreenState {
+    /// Covers async fullscreen exit animations (e.g. macOS Spaces where winit clears
+    /// `fullscreen()` immediately on `set_fullscreen(None)` and only runs
+    /// `restore_state_from_fullscreen()` ~0.7–1.0s later in `windowDidExitFullScreen:`).
+    const POST_EXIT_WATCH_SECS: f32 = 1.5;
+    const RESTORE_RETRY_INTERVAL_SECS: f32 = 0.12;
+
+    /// Records a user click requesting entry into fullscreen before the OS completes the transition.
+    pub(crate) fn note_enter_requested(&mut self, live_maximized: bool) {
+        self.restore_maximized_on_exit = live_maximized || self.last_windowed_maximized;
+        self.enter_requested = true;
+        self.primed_in_fullscreen = false;
+        self.restore_watch_secs = 0.0;
+        self.restore_retry_cooldown_secs = 0.0;
+        self.restore_issued_after_exit = false;
+    }
+
+    /// Records a user click requesting exit from fullscreen.
+    pub(crate) fn note_exit_requested(&mut self) {
+        if self.enter_requested && !self.was_fullscreen {
+            // Cancelled before OS finished entering fullscreen; still restore if needed.
+            self.enter_requested = false;
+            self.primed_in_fullscreen = false;
+            if self.restore_maximized_on_exit {
+                self.restore_maximized_on_exit = false;
+                self.restore_watch_secs = Self::POST_EXIT_WATCH_SECS;
+                self.restore_retry_cooldown_secs = 0.0;
+                self.restore_issued_after_exit = false;
+            }
+        }
+    }
+
+    /// Advances the state machine for one frame. Returns `true` when the caller should issue
+    /// `window.set_maximized(true)` to prime or restore the pre-fullscreen maximized state.
+    ///
+    /// When `prime_in_fullscreen` is `true` (macOS), issuing `set_maximized(true)` once while
+    /// fullscreen and `!live_maximized` primes winit's internal `maximized` flag without leaving
+    /// fullscreen, so `windowDidExitFullScreen:` restores zoom natively; keeping the post-exit
+    /// watch active also catches late un-maximize callbacks if `isZoomed()` stayed true during
+    /// the Space transition.
+    pub(crate) fn step(
+        &mut self,
+        live_fullscreen: bool,
+        live_maximized: bool,
+        window_mode_is_windowed: bool,
+        prime_in_fullscreen: bool,
+        dt: f32,
+    ) -> bool {
+        if live_fullscreen {
+            if !self.was_fullscreen && !self.enter_requested {
+                // Fullscreen entered via OS shortcut / traffic-light button.
+                self.restore_maximized_on_exit = self.last_windowed_maximized;
+                self.primed_in_fullscreen = false;
+            }
+            self.enter_requested = false;
+            self.was_fullscreen = true;
+            self.restore_watch_secs = 0.0;
+            self.restore_retry_cooldown_secs = 0.0;
+            self.restore_issued_after_exit = false;
+            if prime_in_fullscreen
+                && self.restore_maximized_on_exit
+                && !self.primed_in_fullscreen
+                && !live_maximized
+            {
+                self.primed_in_fullscreen = true;
+                return true;
+            }
+            return false;
+        }
+
+        if self.was_fullscreen {
+            // OS just finished leaving fullscreen (or winit began async exit transition).
+            self.was_fullscreen = false;
+            self.primed_in_fullscreen = false;
+            if self.restore_maximized_on_exit {
+                self.restore_maximized_on_exit = false;
+                self.restore_watch_secs = Self::POST_EXIT_WATCH_SECS;
+                self.restore_retry_cooldown_secs = 0.0;
+                self.restore_issued_after_exit = false;
+            }
+        }
+
+        if self.restore_watch_secs > 0.0 {
+            let dt = dt.max(0.0);
+            self.restore_watch_secs = (self.restore_watch_secs - dt).max(0.0);
+            if live_maximized {
+                self.last_windowed_maximized = true;
+                if self.restore_issued_after_exit || !prime_in_fullscreen {
+                    self.restore_watch_secs = 0.0;
+                    self.restore_retry_cooldown_secs = 0.0;
+                }
+                return false;
+            }
+            self.restore_retry_cooldown_secs = (self.restore_retry_cooldown_secs - dt).max(0.0);
+            if self.restore_retry_cooldown_secs <= 0.0 {
+                self.restore_retry_cooldown_secs = Self::RESTORE_RETRY_INTERVAL_SECS;
+                self.restore_issued_after_exit = true;
+                return true;
+            }
+            return false;
+        }
+
+        if window_mode_is_windowed && !self.enter_requested {
+            self.last_windowed_maximized = live_maximized;
+        }
+
+        false
+    }
+}
+
+/// Compact HUD widgets: top-left user profile pill and bottom-left translucent fullscreen toggle.
 /// All secondary controls (World, Language, Statistics) live inside the Settings dialog.
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(not(target_arch = "wasm32"))]
+        app.init_resource::<DesktopFullscreenState>();
+
         app.add_systems(PostStartup, (spawn_top_hud, spawn_fullscreen_hud))
             .add_systems(Update, (sync_top_hud, sync_fullscreen_hud))
             .add_systems(
@@ -279,17 +409,45 @@ fn on_toggle_fullscreen(_trigger: On<PointerClick>, mut audio: MessageWriter<Aud
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn query_winit_fullscreen_and_maximized(entity: Entity) -> Option<(bool, bool)> {
+    bevy::winit::WINIT_WINDOWS.with_borrow(|windows| {
+        windows
+            .get_window(entity)
+            .map(|w| (w.fullscreen().is_some(), w.is_maximized()))
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn on_toggle_fullscreen(
     _trigger: On<PointerClick>,
-    mut windows: Query<&mut Window, With<PrimaryWindow>>,
+    mut windows: Query<(Entity, &mut Window), With<PrimaryWindow>>,
+    mut fs_state: ResMut<DesktopFullscreenState>,
     mut audio: MessageWriter<AudioCueMessage>,
 ) {
     audio.write(AudioCueMessage(AudioCue::ButtonClick));
-    if let Ok(mut window) = windows.single_mut() {
-        window.mode = match window.mode {
-            WindowMode::Windowed => WindowMode::BorderlessFullscreen(MonitorSelection::Current),
-            _ => WindowMode::Windowed,
-        };
+    let Ok((entity, mut window)) = windows.single_mut() else {
+        return;
+    };
+
+    let (live_fullscreen, live_maximized) = query_winit_fullscreen_and_maximized(entity)
+        .unwrap_or((!matches!(window.mode, WindowMode::Windowed), false));
+    let currently_fullscreen = live_fullscreen || !matches!(window.mode, WindowMode::Windowed);
+
+    if currently_fullscreen {
+        fs_state.note_exit_requested();
+        if matches!(window.mode, WindowMode::Windowed) && live_fullscreen {
+            // Entered fullscreen via OS button/shortcut while Bevy still thought mode == Windowed.
+            bevy::winit::WINIT_WINDOWS.with_borrow(|ww| {
+                if let Some(w) = ww.get_window(entity) {
+                    w.set_fullscreen(None);
+                }
+            });
+        } else {
+            window.mode = WindowMode::Windowed;
+        }
+    } else {
+        fs_state.note_enter_requested(live_maximized);
+        window.mode = WindowMode::BorderlessFullscreen(MonitorSelection::Current);
     }
 }
 
@@ -313,23 +471,47 @@ fn sync_fullscreen_hud(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn sync_fullscreen_hud(
+    time: Res<Time>,
     icons: Res<UiIcons>,
-    windows: Query<&Window, With<PrimaryWindow>>,
+    mut fs_state: ResMut<DesktopFullscreenState>,
+    mut windows: Query<(Entity, &mut Window), With<PrimaryWindow>>,
     mut icon_q: Query<&mut ImageNode, With<HudFullscreenIcon>>,
 ) {
-    let Ok(mut img) = icon_q.single_mut() else {
+    let Ok((entity, mut window)) = windows.single_mut() else {
         return;
     };
-    let is_fullscreen = windows
-        .single()
-        .is_ok_and(|w| !matches!(w.mode, WindowMode::Windowed));
-    let target = if is_fullscreen {
-        &icons.fullscreen_exit
-    } else {
-        &icons.fullscreen_enter
-    };
-    if img.image != *target {
-        img.image = target.clone();
+
+    let mode_is_windowed = matches!(window.mode, WindowMode::Windowed);
+    let (live_fullscreen, live_maximized) =
+        query_winit_fullscreen_and_maximized(entity).unwrap_or((!mode_is_windowed, false));
+
+    // If the user exited fullscreen via OS shortcut/button while Bevy still held BorderlessFullscreen,
+    // resync `window.mode` so subsequent clicks work cleanly.
+    if fs_state.was_fullscreen && !live_fullscreen && !mode_is_windowed {
+        window.mode = WindowMode::Windowed;
+    }
+
+    let should_maximize = fs_state.step(
+        live_fullscreen,
+        live_maximized,
+        matches!(window.mode, WindowMode::Windowed),
+        cfg!(target_os = "macos"),
+        time.delta_secs(),
+    );
+    if should_maximize {
+        window.set_maximized(true);
+    }
+
+    if let Ok(mut img) = icon_q.single_mut() {
+        let is_fullscreen = live_fullscreen || !matches!(window.mode, WindowMode::Windowed);
+        let target = if is_fullscreen {
+            &icons.fullscreen_exit
+        } else {
+            &icons.fullscreen_enter
+        };
+        if img.image != *target {
+            img.image = target.clone();
+        }
     }
 }
 
@@ -372,5 +554,102 @@ fn sync_top_hud(
         && txt.0 != stage_badge
     {
         txt.0 = stage_badge;
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::DesktopFullscreenState;
+
+    #[test]
+    fn restores_maximized_state_after_exiting_fullscreen_on_windows_and_linux() {
+        let mut s = DesktopFullscreenState::default();
+
+        // 1. Window is maximized in windowed mode.
+        assert!(!s.step(false, true, true, false, 0.016));
+
+        // 2. User clicks fullscreen button; transition takes a couple of frames.
+        s.note_enter_requested(true);
+        assert!(!s.step(false, false, false, false, 0.05));
+        assert!(!s.step(false, false, false, false, 0.05));
+
+        // 3. OS enters fullscreen (must NOT call set_maximized while fullscreen on Win/Linux).
+        assert!(!s.step(true, false, false, false, 0.05));
+
+        // 4. User clicks exit fullscreen; OS still transitioning out.
+        s.note_exit_requested();
+        assert!(!s.step(true, false, true, false, 0.05));
+
+        // 5. OS exits fullscreen and leaves window un-maximized -> must request maximize!
+        assert!(s.step(false, false, true, false, 0.016));
+
+        // 6. If OS misses first maximize request, retries after cooldown until live_maximized is true.
+        assert!(!s.step(false, false, true, false, 0.05));
+        assert!(s.step(false, false, true, false, 0.08));
+
+        // 7. Once OS reports maximized, stops retrying and remembers maximized state.
+        assert!(!s.step(false, true, true, false, 0.1));
+        assert!(!s.step(false, true, true, false, 0.1));
+    }
+
+    #[test]
+    fn macos_primes_maximized_in_fullscreen_and_catches_late_exit_unmaximize() {
+        // Case A: winit reports !is_zoomed() once in fullscreen -> primes once so
+        // `windowDidExitFullScreen:` restores zoom cleanly.
+        let mut s = DesktopFullscreenState::default();
+        assert!(!s.step(false, true, true, true, 0.016));
+        s.note_enter_requested(true);
+        assert!(s.step(true, false, false, true, 0.016));
+        // Must only prime once while remaining fullscreen.
+        assert!(!s.step(true, false, false, true, 0.016));
+        assert!(!s.step(true, false, false, true, 0.5));
+
+        // Case B: if macOS reported is_zoomed() == true during fullscreen and Space exit
+        // animation, and `restore_state_from_fullscreen()` drops maximize ~0.8s later,
+        // the 1.5s watch window catches the late drop and re-maximizes.
+        let mut s2 = DesktopFullscreenState::default();
+        assert!(!s2.step(false, true, true, true, 0.016));
+        s2.note_enter_requested(true);
+        assert!(!s2.step(true, true, false, true, 0.016));
+        s2.note_exit_requested();
+        // winit clears `fullscreen()` immediately while Space animation runs ~0.8s.
+        assert!(!s2.step(false, true, true, true, 0.4));
+        assert!(!s2.step(false, true, true, true, 0.4));
+        // `windowDidExitFullScreen:` runs and un-maximizes the window -> must restore!
+        assert!(s2.step(false, false, true, true, 0.016));
+        // Once restored, watch stops cleanly.
+        assert!(!s2.step(false, true, true, true, 0.016));
+    }
+
+    #[test]
+    fn does_not_maximize_when_window_was_unmaximized_before_fullscreen() {
+        for prime_in_fullscreen in [false, true] {
+            let mut s = DesktopFullscreenState::default();
+
+            // Windowed & unmaximized.
+            assert!(!s.step(false, false, true, prime_in_fullscreen, 0.016));
+
+            // Enter fullscreen via button -> exit -> must NOT maximize.
+            s.note_enter_requested(false);
+            assert!(!s.step(true, false, false, prime_in_fullscreen, 0.016));
+            s.note_exit_requested();
+            assert!(!s.step(false, false, true, prime_in_fullscreen, 0.016));
+            assert!(!s.step(false, false, true, prime_in_fullscreen, 0.2));
+        }
+    }
+
+    #[test]
+    fn restores_maximized_state_when_fullscreen_toggled_via_os_controls() {
+        let mut s = DesktopFullscreenState::default();
+
+        // Maximized in windowed mode.
+        assert!(!s.step(false, true, true, false, 0.016));
+
+        // OS green button / shortcut enters fullscreen directly without clicking HUD button.
+        assert!(!s.step(true, false, true, false, 0.016));
+
+        // OS shortcut exits fullscreen leaving window un-maximized -> restores maximize!
+        assert!(s.step(false, false, true, false, 0.016));
+        assert!(!s.step(false, true, true, false, 0.016));
     }
 }

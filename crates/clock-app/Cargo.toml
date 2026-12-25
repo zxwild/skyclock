@@ -16,7 +16,12 @@ clock-scenes.workspace = true
 clock-ui.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-bevy = { workspace = true, features = ["system_font_discovery"] }
+bevy = { workspace = true, features = [
+    "multi_threaded",
+    "x11",
+    "wayland",
+    "system_font_discovery",
+] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bevy = { workspace = true, features = ["webgpu"] }
