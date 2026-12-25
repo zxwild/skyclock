@@ -170,6 +170,13 @@ fn beach_scene_spawns_riviera_clock_shaders_moon_and_celebration_particles() {
             .count()
             >= 6
     );
+    assert!(
+        world
+            .resource::<Assets<ColorMaterial>>()
+            .iter()
+            .all(|(_, m)| m.alpha_mode == bevy::sprite_render::AlphaMode2d::Blend),
+        "all beach ColorMaterials (including sun corona and shadows) must use AlphaMode2d::Blend"
+    );
 
     // Advance to AwaitingAnswer so we can verify diurnal tracking and answer celebrations.
     for _ in 0..18 {

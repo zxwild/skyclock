@@ -41,13 +41,13 @@ pub(super) fn top_down_quad(width: f32, height: f32) -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
-/// Radiant Mediterranean sun with layered atmospheric corona rings.
+/// Radiant Mediterranean sun with soft layered atmospheric corona rings.
 pub(super) fn sun() -> Mesh {
     let mut a = Art::default();
-    for (radius, opacity) in [(136.0, 0.13), (76.0, 0.27), (44.0, 0.65)] {
-        a.disc(Vec2::ZERO, Vec2::splat(radius), 0xffe8a6, opacity, 0.0);
+    for (radius, opacity) in [(118.0, 0.12), (66.0, 0.25), (39.0, 0.58)] {
+        a.disc(Vec2::ZERO, Vec2::splat(radius), 0xffe7ab, opacity, 0.0);
     }
-    a.oval(0.0, 0.0, SUN_RADIUS, SUN_RADIUS, 0xfffff2);
+    a.oval(0.0, 0.0, SUN_RADIUS, SUN_RADIUS, 0xffffef);
     a.mesh()
 }
 

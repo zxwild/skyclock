@@ -61,15 +61,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let fg_shade = smoothstep(0.62, 1.0, uv.y);
     dry = mix(dry, dry * sand.shadow_tint.rgb, fg_shade * 0.28);
 
-    // Wet swash zone hugging the upper beach curve (tracks tide timing in beach_water.wgsl).
-    let swash_reach = 0.26 + 0.065 * sin(t * 0.92 + sin(uv.x * 7.2) * 0.65)
-        + 0.03 * vnoise(vec2<f32>(px * 6.0, 2.0));
-    let wet_mask = 1.0 - smoothstep(swash_reach - 0.08, swash_reach + 0.09, uv.y);
+    // Clean damp shoreline band hugging the upper beach curve (tracks tide timing in beach_water.wgsl).
+    let swash_reach = 0.19 + 0.028 * sin(t * 0.92 + sin(uv.x * 7.2) * 0.55)
+        + 0.015 * vnoise(vec2<f32>(px * 8.0, 2.0));
+    let wet_mask = 1.0 - smoothstep(swash_reach - 0.025, swash_reach + 0.032, uv.y);
 
-    // Wet sand catches a silky sheen of sky/sunset/moonlight aligned with the celestial body.
+    // Subtle sheen on damp sand aligned with the active sun or moon.
     let rel_u = (uv.x - cel_u) / 0.24;
-    let sheen_path = 0.35 + 0.65 * exp(-rel_u * rel_u);
-    let wet_base = mix(sand.wet_sand.rgb, sand.sky_reflect.rgb, (0.20 + 0.22 * sheen_path) * (0.45 + 0.55 * day + 0.35 * twilight));
+    let sheen_path = 0.30 + 0.70 * exp(-rel_u * rel_u);
+    let wet_base = mix(sand.wet_sand.rgb, sand.sky_reflect.rgb, (0.12 + 0.14 * sheen_path) * (0.45 + 0.55 * day + 0.35 * twilight));
     var color = mix(dry, wet_base, wet_mask);
 
     // Aspect-corrected circular sunlit sand crystal glints on dry upper sand.

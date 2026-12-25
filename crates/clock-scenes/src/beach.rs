@@ -214,28 +214,25 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
     let sand = paints.sand.add(BeachSandMaterial::default());
     let foliage = std::array::from_fn(|_| paints.foliage.add(BeachFoliageMaterial::default()));
 
-    let sun = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let village = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let windows = paints
-        .color
-        .add(ColorMaterial::from(Color::srgba(1.0, 0.85, 0.45, 0.0)));
-    let beam = paints
-        .color
-        .add(ColorMaterial::from(Color::srgba(1.0, 0.94, 0.72, 0.0)));
-    let palm_trunks = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let boat = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let boat_foam = paints
-        .color
-        .add(ColorMaterial::from(Color::srgba(1.0, 1.0, 1.0, 0.85)));
-    let boat_lantern = paints
-        .color
-        .add(ColorMaterial::from(Color::srgba(1.0, 0.86, 0.50, 0.0)));
-    let dolphin = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let splash = paints
-        .color
-        .add(ColorMaterial::from(Color::srgba(1.0, 1.0, 1.0, 0.0)));
-    let gull = paints.color.add(ColorMaterial::from(Color::WHITE));
-    let props = paints.color.add(ColorMaterial::from(Color::WHITE));
+    let mut blend = |color| {
+        paints.color.add(ColorMaterial {
+            color,
+            alpha_mode: bevy::sprite_render::AlphaMode2d::Blend,
+            ..default()
+        })
+    };
+    let sun = blend(Color::WHITE);
+    let village = blend(Color::WHITE);
+    let windows = blend(Color::srgba(1.0, 0.85, 0.45, 0.0));
+    let beam = blend(Color::srgba(1.0, 0.94, 0.72, 0.0));
+    let palm_trunks = blend(Color::WHITE);
+    let boat = blend(Color::WHITE);
+    let boat_foam = blend(Color::srgba(1.0, 1.0, 1.0, 0.85));
+    let boat_lantern = blend(Color::srgba(1.0, 0.86, 0.50, 0.0));
+    let dolphin = blend(Color::WHITE);
+    let splash = blend(Color::srgba(1.0, 1.0, 1.0, 0.0));
+    let gull = blend(Color::WHITE);
+    let props = blend(Color::WHITE);
 
     let gull_body_mesh = meshes.add(wildlife::seagull_body());
     let gull_wing_l = meshes.add(wildlife::seagull_wing(-1.0));
@@ -259,8 +256,8 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
         (
             BeachLayer::Moon,
             meshes.add(landscape::top_down_quad(
-                MOON_RADIUS * 2.6,
-                MOON_RADIUS * 2.6,
+                MOON_RADIUS * 4.0,
+                MOON_RADIUS * 4.0,
             )),
             SurfacePaint::Moon,
             -21.5,
@@ -697,10 +694,10 @@ fn animate_beach(
         [0.014, 0.055, 0.145],
     );
     let shallow_water = linear(
-        [0.18, 0.66, 0.74],
-        [0.06, 0.76, 0.84],
-        [0.24, 0.46, 0.58],
-        [0.035, 0.16, 0.28],
+        [0.12, 0.56, 0.68],
+        [0.04, 0.64, 0.78],
+        [0.18, 0.38, 0.52],
+        [0.028, 0.14, 0.26],
     );
     let seabed_color = linear(
         [0.64, 0.78, 0.68],
