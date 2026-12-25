@@ -13,6 +13,8 @@ pub struct UiIcons {
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
     pub gear: Handle<Image>,
+    pub fullscreen_enter: Handle<Image>,
+    pub fullscreen_exit: Handle<Image>,
     pub avatars: BTreeMap<String, Handle<Image>>,
 }
 
@@ -29,6 +31,8 @@ pub fn create_ui_icons(images: &mut Assets<Image>) -> UiIcons {
     let sun = images.add(build_sun_icon(64));
     let moon = images.add(build_moon_icon(64));
     let gear = images.add(build_gear_icon(64));
+    let fullscreen_enter = images.add(build_fullscreen_enter_icon(64));
+    let fullscreen_exit = images.add(build_fullscreen_exit_icon(64));
     let mut avatars = BTreeMap::new();
     for &avatar_id in DEFAULT_AVATARS {
         avatars.insert(
@@ -40,6 +44,8 @@ pub fn create_ui_icons(images: &mut Assets<Image>) -> UiIcons {
         sun,
         moon,
         gear,
+        fullscreen_enter,
+        fullscreen_exit,
         avatars,
     }
 }
@@ -317,4 +323,54 @@ fn alpha_over(dst: [f32; 4], src: [f32; 4]) -> [f32; 4] {
     let g = (src[1] * sa + dst[1] * da * (1.0 - sa)) / out_a;
     let b = (src[2] * sa + dst[2] * da * (1.0 - sa)) / out_a;
     [r, g, b, out_a]
+}
+
+fn dist_segment(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let vx = bx - ax;
+    let vy = by - ay;
+    let wx = px - ax;
+    let wy = py - ay;
+    let len_sq = vx * vx + vy * vy;
+    let t = if len_sq > 1e-6 {
+        ((wx * vx + wy * vy) / len_sq).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let dx = wx - vx * t;
+    let dy = wy - vy * t;
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// Renders four corner arrows pointing outward (action: enter fullscreen).
+pub fn build_fullscreen_enter_icon(size: u32) -> Image {
+    render_sdf_icon(size, |nx, ny| {
+        let ax = nx.abs();
+        let ay = ny.abs();
+        let d_h = dist_segment(ax, ay, 0.34, 0.74, 0.74, 0.74);
+        let d_v = dist_segment(ax, ay, 0.74, 0.34, 0.74, 0.74);
+        let d_diag = dist_segment(ax, ay, 0.24, 0.24, 0.68, 0.68);
+        let d = d_h.min(d_v).min(d_diag);
+
+        let halo_a = smooth_edge(0.145 - d, 0.06) * 0.45;
+        let stroke_a = smooth_edge(0.088 - d, 0.045);
+        let base = [1.0, 0.98, 0.92, halo_a];
+        alpha_over(base, [0.15, 0.20, 0.32, stroke_a])
+    })
+}
+
+/// Renders four corner arrows pointing inward toward the center (action: exit fullscreen).
+pub fn build_fullscreen_exit_icon(size: u32) -> Image {
+    render_sdf_icon(size, |nx, ny| {
+        let ax = nx.abs();
+        let ay = ny.abs();
+        let d_h = dist_segment(ax, ay, 0.26, 0.26, 0.64, 0.26);
+        let d_v = dist_segment(ax, ay, 0.26, 0.26, 0.26, 0.64);
+        let d_diag = dist_segment(ax, ay, 0.32, 0.32, 0.76, 0.76);
+        let d = d_h.min(d_v).min(d_diag);
+
+        let halo_a = smooth_edge(0.145 - d, 0.06) * 0.45;
+        let stroke_a = smooth_edge(0.088 - d, 0.045);
+        let base = [1.0, 0.98, 0.92, halo_a];
+        alpha_over(base, [0.15, 0.20, 0.32, stroke_a])
+    })
 }

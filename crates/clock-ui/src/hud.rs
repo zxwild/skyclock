@@ -1,4 +1,6 @@
 use bevy::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
+use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
 use clock_core::{AudioCue, GameLoopPhase};
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
@@ -18,6 +20,9 @@ pub(crate) struct HudBar;
 const HUD_INSET: Vec2 = Vec2::new(16., 14.);
 const HUD_PADDING: UiRect = UiRect::axes(Val::Px(12.), Val::Px(7.));
 const HUD_GAP: Val = Val::Px(8.);
+/// Shared height for the top-left profile pill and bottom-left fullscreen square button
+/// (34px avatar + 7px*2 padding + 2px*2 border = 52px).
+pub(crate) const HUD_CONTROL_HEIGHT: f32 = 52.0;
 
 #[derive(Component)]
 struct HudProfileButton;
@@ -31,19 +36,33 @@ struct HudProfileNameText;
 #[derive(Component)]
 struct HudStageBadgeText;
 
-/// Compact floating top-left HUD pill showing only the active player's icon, name, and stage.
+#[derive(Component)]
+struct HudFullscreenButton;
+
+#[derive(Component)]
+struct HudFullscreenIcon;
+
+/// Compact translucent HUD widgets: top-left user profile pill and bottom-left fullscreen toggle.
 /// All secondary controls (World, Language, Statistics) live inside the Settings dialog.
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostStartup, spawn_top_hud)
-            .add_systems(Update, sync_top_hud)
+        app.add_systems(PostStartup, (spawn_top_hud, spawn_fullscreen_hud))
+            .add_systems(Update, (sync_top_hud, sync_fullscreen_hud))
             .add_systems(
                 PostUpdate,
                 clear_sky_discs.before(bevy::ui::UiSystems::Prepare),
             );
     }
+}
+
+fn hud_fg_tint() -> Color {
+    Color::srgba(1.0, 1.0, 1.0, palette::HUD_FG_ALPHA)
+}
+
+fn hud_ink_color() -> Color {
+    palette::INK_DARK.with_alpha(palette::HUD_FG_ALPHA)
 }
 
 fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<LocalizationResource>) {
@@ -69,6 +88,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                 Name::new("HudProfileButton"),
                 HudProfileButton,
                 Node {
+                    min_height: px(HUD_CONTROL_HEIGHT),
                     padding: HUD_PADDING,
                     border: UiRect::all(Val::Px(2.0)),
                     border_radius: BorderRadius::all(Val::Px(24.0)),
@@ -78,13 +98,15 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                     ..default()
                 },
                 BackgroundColor(palette::HUD_PILL_BG),
-                BorderColor::all(palette::CARD_BORDER),
+                BorderColor::all(palette::HUD_PILL_BORDER),
             ))
             .observe(on_open_profiles)
+            .observe(on_hover_profile_hud)
+            .observe(on_out_profile_hud)
             .with_children(|pill| {
                 pill.spawn((
                     HudProfileAvatar,
-                    ImageNode::new(icons.avatar("fox")),
+                    ImageNode::new(icons.avatar("fox")).with_color(hud_fg_tint()),
                     Node {
                         width: Val::Px(34.0),
                         height: Val::Px(34.0),
@@ -102,7 +124,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                     TextLayout::linebreak(bevy::text::LineBreak::WordOrCharacter),
                     Text::new(i18n.0.tr("profile-create")),
                     ui_font(17.0),
-                    TextColor(palette::INK_DARK),
+                    TextColor(hud_ink_color()),
                     Pickable::IGNORE,
                 ));
                 pill.spawn((
@@ -112,7 +134,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                         border_radius: BorderRadius::all(Val::Px(10.0)),
                         ..default()
                     },
-                    BackgroundColor(palette::DAY_ACTIVE_BG),
+                    BackgroundColor(palette::HUD_BADGE_BG),
                     Pickable::IGNORE,
                 ))
                 .with_children(|badge| {
@@ -120,11 +142,54 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                         HudStageBadgeText,
                         Text::new("1/20"),
                         ui_font(14.0),
-                        TextColor(palette::INK_DARK),
+                        TextColor(hud_ink_color()),
                         Pickable::IGNORE,
                     ));
                 });
             });
+        });
+}
+
+fn spawn_fullscreen_hud(mut commands: Commands, icons: Res<UiIcons>) {
+    #[cfg(target_arch = "wasm32")]
+    if !crate::web_bridge::is_fullscreen_supported() {
+        return;
+    }
+
+    commands
+        .spawn((
+            Name::new("HudFullscreenButton"),
+            HudFullscreenButton,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(HUD_INSET.x),
+                bottom: px(HUD_INSET.y),
+                width: px(HUD_CONTROL_HEIGHT),
+                height: px(HUD_CONTROL_HEIGHT),
+                border: UiRect::all(Val::Px(2.0)),
+                border_radius: BorderRadius::all(Val::Px(14.0)),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(palette::HUD_PILL_BG),
+            BorderColor::all(palette::HUD_PILL_BORDER),
+            GlobalZIndex(300),
+        ))
+        .observe(on_toggle_fullscreen)
+        .observe(on_hover_fullscreen_hud)
+        .observe(on_out_fullscreen_hud)
+        .with_children(|btn| {
+            btn.spawn((
+                HudFullscreenIcon,
+                ImageNode::new(icons.fullscreen_enter.clone()).with_color(hud_fg_tint()),
+                Node {
+                    width: Val::Px(28.0),
+                    height: Val::Px(28.0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
         });
 }
 
@@ -173,6 +238,11 @@ fn clear_sky_discs(
     } else {
         HUD_PADDING
     };
+    pill.min_height = if compact {
+        Val::Auto
+    } else {
+        px(HUD_CONTROL_HEIGHT)
+    };
     pill.column_gap = if compact { px(2.) } else { HUD_GAP };
     name.display = if compact {
         Display::None
@@ -188,6 +258,103 @@ fn on_open_profiles(
 ) {
     audio.write(AudioCueMessage(AudioCue::ButtonClick));
     screen.open_modal(ActiveModal::Profiles);
+}
+
+fn on_hover_profile_hud(
+    _trigger: On<PointerOver>,
+    mut bg_q: Query<&mut BackgroundColor, With<HudProfileButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::HUD_PILL_HOVER_BG;
+    }
+}
+
+fn on_out_profile_hud(
+    _trigger: On<PointerOut>,
+    mut bg_q: Query<&mut BackgroundColor, With<HudProfileButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::HUD_PILL_BG;
+    }
+}
+
+fn on_hover_fullscreen_hud(
+    _trigger: On<PointerOver>,
+    mut bg_q: Query<&mut BackgroundColor, With<HudFullscreenButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::HUD_PILL_HOVER_BG;
+    }
+}
+
+fn on_out_fullscreen_hud(
+    _trigger: On<PointerOut>,
+    mut bg_q: Query<&mut BackgroundColor, With<HudFullscreenButton>>,
+) {
+    if let Ok(mut bg) = bg_q.single_mut() {
+        bg.0 = palette::HUD_PILL_BG;
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn on_toggle_fullscreen(_trigger: On<PointerClick>, mut audio: MessageWriter<AudioCueMessage>) {
+    audio.write(AudioCueMessage(AudioCue::ButtonClick));
+    crate::web_bridge::toggle_fullscreen();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn on_toggle_fullscreen(
+    _trigger: On<PointerClick>,
+    mut windows: Query<&mut Window, With<PrimaryWindow>>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
+    audio.write(AudioCueMessage(AudioCue::ButtonClick));
+    if let Ok(mut window) = windows.single_mut() {
+        window.mode = match window.mode {
+            WindowMode::Windowed => WindowMode::BorderlessFullscreen(MonitorSelection::Current),
+            _ => WindowMode::Windowed,
+        };
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn sync_fullscreen_hud(
+    icons: Res<UiIcons>,
+    mut icon_q: Query<&mut ImageNode, With<HudFullscreenIcon>>,
+) {
+    let Ok(mut img) = icon_q.single_mut() else {
+        return;
+    };
+    let target = if crate::web_bridge::is_fullscreen() {
+        &icons.fullscreen_exit
+    } else {
+        &icons.fullscreen_enter
+    };
+    if img.image != *target {
+        img.image = target.clone();
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn sync_fullscreen_hud(
+    icons: Res<UiIcons>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    mut icon_q: Query<&mut ImageNode, With<HudFullscreenIcon>>,
+) {
+    let Ok(mut img) = icon_q.single_mut() else {
+        return;
+    };
+    let is_fullscreen = windows
+        .single()
+        .is_ok_and(|w| !matches!(w.mode, WindowMode::Windowed));
+    let target = if is_fullscreen {
+        &icons.fullscreen_exit
+    } else {
+        &icons.fullscreen_enter
+    };
+    if img.image != *target {
+        img.image = target.clone();
+    }
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]

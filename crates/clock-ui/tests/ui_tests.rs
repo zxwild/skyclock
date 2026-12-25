@@ -23,7 +23,10 @@ use clock_engine::resources::{
 };
 use clock_ui::ClockUiPlugin;
 use clock_ui::answer_panel::AnswerInputState;
-use clock_ui::icons::{build_avatar_icon, build_gear_icon, build_moon_icon, build_sun_icon};
+use clock_ui::icons::{
+    build_avatar_icon, build_fullscreen_enter_icon, build_fullscreen_exit_icon, build_gear_icon,
+    build_moon_icon, build_sun_icon,
+};
 use clock_ui::modals::{ActiveModal, UiProfileAction, UiScreenState};
 use clock_ui::roller_model::RollerWheel;
 use tempfile::TempDir;
@@ -143,6 +146,14 @@ fn procedural_sun_moon_and_avatar_icons_produce_valid_rgba_images() {
     check_icon(&build_sun_icon(64), "sun");
     check_icon(&build_moon_icon(64), "moon");
     check_icon(&build_gear_icon(64), "gear");
+    let fs_enter = build_fullscreen_enter_icon(64);
+    let fs_exit = build_fullscreen_exit_icon(64);
+    check_icon(&fs_enter, "fullscreen_enter");
+    check_icon(&fs_exit, "fullscreen_exit");
+    assert_ne!(
+        fs_enter.data, fs_exit.data,
+        "enter and exit fullscreen icons must depict distinct actions"
+    );
     for &avatar in DEFAULT_AVATARS {
         check_icon(&build_avatar_icon(avatar, 64), avatar);
     }

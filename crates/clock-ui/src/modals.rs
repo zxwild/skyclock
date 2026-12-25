@@ -168,7 +168,10 @@ struct ModalBackTarget(ActiveModal);
 struct ModalScrollArea;
 
 #[derive(Component)]
-struct ModalScrollStepBtn(f32);
+pub(crate) struct ModalScrollbarTrack;
+
+#[derive(Component)]
+pub(crate) struct ModalScrollbarThumb;
 
 /// Plugin managing Profiles (list/create/edit/delete), Statistics, Language, and Scene modals.
 pub struct ModalScreensPlugin;
@@ -180,7 +183,7 @@ impl Plugin for ModalScreensPlugin {
             .add_systems(PostStartup, spawn_modal_shell)
             .add_systems(
                 PostUpdate,
-                sync_modal_scroll_buttons.after(bevy::ui::UiSystems::Layout),
+                sync_modal_scrollbar.after(bevy::ui::UiSystems::Layout),
             )
             .add_systems(
                 Update,
@@ -587,7 +590,6 @@ fn rebuild_modal_ui_if_dirty(
                     &i18n.0.tr("settings-title"),
                     &i18n.0.tr("button-back"),
                     ActiveModal::None,
-                    true,
                 );
                 spawn_settings_tabs(card, &i18n, tab);
                 let area = spawn_modal_scroll_body(card, |scroll| match tab {
@@ -639,7 +641,6 @@ fn spawn_modal_header(
     title: &str,
     back_label: &str,
     back_target: ActiveModal,
-    show_scroll_buttons: bool,
 ) {
     parent
         .spawn(Node {
@@ -658,106 +659,150 @@ fn spawn_modal_header(
                 TextColor(palette::INK_DARK),
             ));
 
-            hdr.spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(8.0),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|actions| {
-                if show_scroll_buttons {
-                    for (glyph, delta) in [("▲", -200.0_f32), ("▼", 200.0_f32)] {
-                        actions
-                            .spawn((
-                                ModalScrollStepBtn(delta),
-                                Visibility::Hidden,
-                                Node {
-                                    padding: UiRect::axes(Val::Px(13.0), Val::Px(8.0)),
-                                    border: UiRect::all(Val::Px(2.0)),
-                                    border_radius: BorderRadius::all(Val::Px(12.0)),
-                                    justify_content: JustifyContent::Center,
-                                    align_items: AlignItems::Center,
-                                    ..default()
-                                },
-                                BackgroundColor(palette::STEP_BTN_BG),
-                                BorderColor::all(palette::CARD_BORDER),
-                            ))
-                            .observe(on_click_scroll_step)
-                            .with_children(|btn| {
-                                btn.spawn((
-                                    Text::new(glyph),
-                                    ui_font(16.0),
-                                    TextColor(palette::INK_DARK),
-                                    Pickable::IGNORE,
-                                ));
-                            });
-                    }
-                }
-
-                actions
-                    .spawn((
-                        Name::new("ModalBackButton"),
-                        ModalBackTarget(back_target),
-                        Node {
-                            padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
-                            border_radius: BorderRadius::all(Val::Px(14.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::STEP_BTN_BG),
-                    ))
-                    .observe(on_click_modal_back)
-                    .with_children(|btn| {
-                        btn.spawn((
-                            Text::new(back_label),
-                            ui_font(17.0),
-                            TextColor(palette::INK_DARK),
-                            Pickable::IGNORE,
-                        ));
-                    });
+            hdr.spawn((
+                Name::new("ModalBackButton"),
+                ModalBackTarget(back_target),
+                Node {
+                    padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
+                    border_radius: BorderRadius::all(Val::Px(14.0)),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                BackgroundColor(palette::STEP_BTN_BG),
+            ))
+            .observe(on_click_modal_back)
+            .with_children(|btn| {
+                btn.spawn((
+                    Text::new(back_label),
+                    ui_font(17.0),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
             });
         });
 }
 
-/// Spawns a vertically scrollable body viewport inside the modal card, supporting wheel,
-/// trackpad, drag, keyboard arrows, and header scroll buttons without squashing children.
+/// Spawns a vertically scrollable body viewport inside the modal card paired with a styled
+/// proportional scrollbar track that appears automatically whenever content overflows.
 fn spawn_modal_scroll_body(
     parent: &mut ChildSpawnerCommands,
     populate: impl FnOnce(&mut ChildSpawnerCommands),
 ) -> Entity {
+    let mut area_entity = Entity::PLACEHOLDER;
     parent
         .spawn((
-            Name::new("ModalScrollArea"),
-            ModalScrollArea,
-            ScrollPosition::default(),
+            Name::new("ModalScrollContainer"),
             Node {
                 width: Val::Percent(100.0),
                 flex_grow: 1.0,
                 min_height: Val::Px(0.0),
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(12.0),
-                padding: UiRect::right(Val::Px(6.0)),
-                overflow: Overflow::scroll_y(),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Stretch,
+                column_gap: Val::Px(8.0),
                 ..default()
             },
         ))
-        .observe(on_drag_modal_scroll)
-        .with_children(populate)
-        .id()
+        .with_children(|row| {
+            area_entity = row
+                .spawn((
+                    Name::new("ModalScrollArea"),
+                    ModalScrollArea,
+                    ScrollPosition::default(),
+                    Node {
+                        flex_grow: 1.0,
+                        flex_basis: Val::Px(0.0),
+                        min_width: Val::Px(0.0),
+                        height: Val::Percent(100.0),
+                        min_height: Val::Px(0.0),
+                        flex_direction: FlexDirection::Column,
+                        row_gap: Val::Px(12.0),
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                ))
+                .observe(on_drag_modal_scroll)
+                .with_children(populate)
+                .id();
+
+            row.spawn((
+                Name::new("ModalScrollbarTrack"),
+                ModalScrollbarTrack,
+                Visibility::Hidden,
+                Node {
+                    width: Val::Px(10.0),
+                    height: Val::Percent(100.0),
+                    flex_shrink: 0.0,
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(palette::SCROLLBAR_TRACK),
+            ))
+            .observe(on_drag_scrollbar)
+            .observe(on_hover_scrollbar)
+            .observe(on_out_scrollbar)
+            .with_children(|track| {
+                track.spawn((
+                    Name::new("ModalScrollbarThumb"),
+                    ModalScrollbarThumb,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(1.0),
+                        right: Val::Px(1.0),
+                        top: Val::Px(2.0),
+                        height: Val::Px(40.0),
+                        border_radius: BorderRadius::MAX,
+                        ..default()
+                    },
+                    BackgroundColor(palette::SCROLLBAR_THUMB),
+                    Pickable::IGNORE,
+                ));
+            });
+        });
+    area_entity
 }
 
-fn sync_modal_scroll_buttons(
-    area: Query<&ComputedNode, With<ModalScrollArea>>,
-    mut buttons: Query<&mut Visibility, With<ModalScrollStepBtn>>,
+#[allow(clippy::type_complexity)]
+fn sync_modal_scrollbar(
+    area_q: Query<(&ComputedNode, &ScrollPosition), With<ModalScrollArea>>,
+    mut track_q: Query<
+        (&mut Visibility, &ComputedNode),
+        (With<ModalScrollbarTrack>, Without<ModalScrollArea>),
+    >,
+    mut thumb_q: Query<&mut Node, With<ModalScrollbarThumb>>,
 ) {
-    let Ok(node) = area.single() else { return };
-    let visibility = if node.content_size.y > node.size.y {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
+    let Ok((area, scroll)) = area_q.single() else {
+        return;
     };
-    for mut button in &mut buttons {
-        button.set_if_neq(visibility);
+    let Ok((mut track_vis, track_computed)) = track_q.single_mut() else {
+        return;
+    };
+
+    let inv = area.inverse_scale_factor;
+    let viewport_h = area.size.y * inv;
+    let content_h = area.content_size.y * inv;
+    let max_scroll = (content_h - viewport_h).max(0.0);
+
+    if max_scroll <= 1.0 || viewport_h <= 1.0 {
+        track_vis.set_if_neq(Visibility::Hidden);
+        return;
+    }
+
+    track_vis.set_if_neq(Visibility::Inherited);
+    let track_h = (track_computed.size.y * track_computed.inverse_scale_factor).max(viewport_h);
+    let usable = (track_h - 4.0).max(16.0);
+    let thumb_h = ((viewport_h / content_h) * usable).clamp(32.0, usable);
+    let progress = (scroll.0.y / max_scroll).clamp(0.0, 1.0);
+    let thumb_top = 2.0 + progress * (usable - thumb_h);
+
+    if let Ok(mut thumb) = thumb_q.single_mut() {
+        let target_h = px(thumb_h);
+        let target_top = px(thumb_top);
+        if thumb.height != target_h {
+            thumb.height = target_h;
+        }
+        if thumb.top != target_top {
+            thumb.top = target_top;
+        }
     }
 }
 
@@ -1219,8 +1264,7 @@ fn spawn_settings_item(
             Node {
                 width: Val::Percent(100.0),
                 flex_shrink: 0.0,
-                flex_grow: 1.0,
-                padding: UiRect::axes(px(16), px(10)),
+                padding: UiRect::axes(px(16), px(if general { 14 } else { 10 })),
                 border: UiRect::all(Val::Px(3.0)),
                 border_radius: BorderRadius::all(Val::Px(16.0)),
                 flex_direction: FlexDirection::Row,
@@ -1237,8 +1281,8 @@ fn spawn_settings_item(
                 row.spawn((
                     ImageNode::new(icon),
                     Node {
-                        width: px(56),
-                        height: px(56),
+                        width: px(48),
+                        height: px(48),
                         flex_shrink: 0.,
                         ..default()
                     },
@@ -1248,8 +1292,8 @@ fn spawn_settings_item(
                 row.spawn((
                     Node {
                         width: px(18),
-                        height: px(if general { 56 } else { 42 }),
-                        margin: UiRect::horizontal(px(if general { 19 } else { 0 })),
+                        height: px(44),
+                        margin: UiRect::horizontal(px(if general { 15 } else { 0 })),
                         flex_shrink: 0.,
                         border_radius: BorderRadius::all(Val::Px(9.0)),
                         ..default()
@@ -1271,13 +1315,13 @@ fn spawn_settings_item(
             .with_children(|info| {
                 info.spawn((
                     Text::new(item_title),
-                    ui_font_bold(if general { 24. } else { 22. }),
+                    ui_font_bold(22.),
                     TextColor(palette::INK_DARK),
                     Pickable::IGNORE,
                 ));
                 info.spawn((
                     Text::new(item.subtitle),
-                    ui_font(if general { 18. } else { 15. }),
+                    ui_font(16.),
                     TextColor(palette::INK_MUTED),
                     Pickable::IGNORE,
                 ));
@@ -1403,11 +1447,6 @@ fn spawn_interface_settings(
             target: PercentTargetBtn::PanelWidth,
         },
     );
-
-    #[cfg(target_arch = "wasm32")]
-    if crate::web_bridge::is_fullscreen_supported() {
-        spawn_fullscreen_card(scroll, i18n, crate::web_bridge::is_fullscreen());
-    }
 }
 
 fn build_profiles_modal(
@@ -1427,7 +1466,7 @@ fn build_profiles_modal(
     let total_stages = config.0.adaptive.stages.len();
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, back_target, true);
+        spawn_modal_header(card, &title, &back, back_target);
 
         spawn_modal_scroll_body(card, |scroll| {
             if let Some(pm) = profiles {
@@ -1600,7 +1639,7 @@ fn build_profile_editor_modal(
     let avatar_lbl = i18n.0.tr("profile-avatar-label");
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &cancel_lbl, ActiveModal::None, false);
+        spawn_modal_header(card, &title, &cancel_lbl, ActiveModal::None);
 
         // Name input field (live keyboard input + cursor caret).
         card.spawn((
@@ -1768,7 +1807,7 @@ fn build_stats_modal(
     let total_stages = config.0.adaptive.stages.len();
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::Settings, true);
+        spawn_modal_header(card, &title, &back, ActiveModal::Settings);
 
         let Some(profile) = profiles.and_then(|pm| pm.0.active_profile()) else {
             card.spawn((
@@ -1911,7 +1950,7 @@ fn build_language_modal(commands: &mut Commands, body: Entity, i18n: &Localizati
     let active = i18n.0.active_locale().to_string();
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::Settings, true);
+        spawn_modal_header(card, &title, &back, ActiveModal::Settings);
 
         spawn_modal_scroll_body(card, |scroll| {
             scroll
@@ -1976,7 +2015,7 @@ fn build_scene_select_modal(
     let back = i18n.0.tr("button-back");
 
     commands.entity(body).with_children(|card| {
-        spawn_modal_header(card, &title, &back, ActiveModal::Settings, true);
+        spawn_modal_header(card, &title, &back, ActiveModal::Settings);
 
         spawn_modal_scroll_body(card, |scroll| {
             for meta in registry.0.iter() {
@@ -2074,15 +2113,40 @@ fn on_drag_modal_scroll(
     scroll_modal_by(&mut scroll_q, -trigger.delta.y);
 }
 
-fn on_click_scroll_step(
-    trigger: On<PointerClick>,
-    btn_q: Query<&ModalScrollStepBtn>,
+fn on_drag_scrollbar(
+    trigger: On<PointerDrag>,
     mut scroll_q: Query<(&mut ScrollPosition, &ComputedNode), With<ModalScrollArea>>,
-    mut audio: MessageWriter<AudioCueMessage>,
 ) {
-    if let Ok(step) = btn_q.get(trigger.entity) {
-        audio.write(AudioCueMessage(AudioCue::ButtonClick));
-        scroll_modal_by(&mut scroll_q, step.0);
+    if let Ok((mut pos, computed)) = scroll_q.single_mut() {
+        let inv = computed.inverse_scale_factor;
+        let viewport_h = (computed.size.y * inv).max(1.0);
+        let content_h = computed.content_size.y * inv;
+        let max_y = (content_h - viewport_h).max(0.0);
+        if max_y > 1.0 {
+            let usable = (viewport_h - 4.0).max(16.0);
+            let thumb_h = ((viewport_h / content_h) * usable).clamp(32.0, usable);
+            let travel = (usable - thumb_h).max(1.0);
+            let delta_scroll = trigger.delta.y * (max_y / travel);
+            pos.0.y = (pos.0.y + delta_scroll).clamp(0.0, max_y);
+        }
+    }
+}
+
+fn on_hover_scrollbar(
+    _trigger: On<PointerOver>,
+    mut thumb_q: Query<&mut BackgroundColor, With<ModalScrollbarThumb>>,
+) {
+    if let Ok(mut bg) = thumb_q.single_mut() {
+        bg.0 = palette::SCROLLBAR_THUMB_HOVER;
+    }
+}
+
+fn on_out_scrollbar(
+    _trigger: On<PointerOut>,
+    mut thumb_q: Query<&mut BackgroundColor, With<ModalScrollbarThumb>>,
+) {
+    if let Ok(mut bg) = thumb_q.single_mut() {
+        bg.0 = palette::SCROLLBAR_THUMB;
     }
 }
 
@@ -2210,118 +2274,6 @@ fn on_click_percentage(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn spawn_fullscreen_card(
-    scroll: &mut ChildSpawnerCommands,
-    i18n: &LocalizationResource,
-    active: bool,
-) {
-    let accent = if active {
-        palette::ANSWER_BTN_BG
-    } else {
-        palette::STEP_BTN_HOVER
-    };
-    scroll
-        .spawn((
-            Name::new("settings-fullscreen-toggle"),
-            Node {
-                width: Val::Percent(100.0),
-                flex_shrink: 0.0,
-                padding: UiRect::axes(px(16), px(12)),
-                border: UiRect::all(px(3)),
-                border_radius: BorderRadius::all(px(16)),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(14),
-                ..default()
-            },
-            BackgroundColor(palette::CARD_BG),
-            BorderColor::all(palette::CARD_BORDER),
-        ))
-        .observe(
-            move |_: On<PointerClick>,
-                  mut screen: ResMut<UiScreenState>,
-                  mut audio: MessageWriter<AudioCueMessage>| {
-                audio.write(AudioCueMessage(AudioCue::ButtonClick));
-                crate::web_bridge::toggle_fullscreen();
-                screen.dirty = true;
-            },
-        )
-        .with_children(|row| {
-            row.spawn((
-                Node {
-                    width: px(44),
-                    height: px(44),
-                    flex_shrink: 0.,
-                    border_radius: BorderRadius::MAX,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                },
-                BackgroundColor(palette::PRIMARY_BTN),
-                Pickable::IGNORE,
-            ))
-            .with_child((
-                Text::new("[ ]"),
-                ui_font_bold(18.),
-                TextColor(Color::WHITE),
-                Pickable::IGNORE,
-            ));
-            row.spawn((
-                Node {
-                    flex_direction: FlexDirection::Column,
-                    flex_grow: 1.,
-                    flex_basis: px(0),
-                    min_width: px(0),
-                    row_gap: px(3),
-                    ..default()
-                },
-                Pickable::IGNORE,
-            ))
-            .with_children(|text| {
-                text.spawn((
-                    Text::new(i18n.0.tr("settings-fullscreen-title")),
-                    ui_font_bold(22.),
-                    TextColor(palette::INK_DARK),
-                    Pickable::IGNORE,
-                ));
-                text.spawn((
-                    Text::new(i18n.0.tr("settings-fullscreen-desc")),
-                    ui_font(15.),
-                    TextColor(palette::INK_MUTED),
-                    Pickable::IGNORE,
-                ));
-            });
-            row.spawn((
-                Node {
-                    width: px(72),
-                    height: px(40),
-                    flex_shrink: 0.,
-                    border_radius: BorderRadius::MAX,
-                    padding: UiRect::all(px(4)),
-                    justify_content: if active {
-                        JustifyContent::End
-                    } else {
-                        JustifyContent::Start
-                    },
-                    ..default()
-                },
-                BackgroundColor(accent),
-                Pickable::IGNORE,
-            ))
-            .with_child((
-                Node {
-                    width: px(32),
-                    height: px(32),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(Color::WHITE),
-                Pickable::IGNORE,
-            ));
-        });
-}
-
-#[cfg(target_arch = "wasm32")]
 fn on_click_web_name_input(
     _trigger: On<PointerClick>,
     screen: Res<UiScreenState>,
@@ -2338,7 +2290,6 @@ fn sync_web_modal_bridge(
     i18n: Res<LocalizationResource>,
     mut last_locale: Local<String>,
     mut was_in_editor: Local<bool>,
-    mut last_fullscreen: Local<Option<bool>>,
 ) {
     let active_locale = i18n.0.active_locale();
     if *last_locale != active_locale {
@@ -2361,16 +2312,6 @@ fn sync_web_modal_bridge(
         if screen.editor.name != trimmed {
             screen.editor.name = trimmed;
             screen.editor.error_text = None;
-            screen.dirty = true;
-        }
-    }
-
-    let fs_now = crate::web_bridge::is_fullscreen();
-    if *last_fullscreen != Some(fs_now) {
-        *last_fullscreen = Some(fs_now);
-        if screen.active_modal == ActiveModal::Settings
-            && screen.settings_tab == Some(SettingsTab::Interface)
-        {
             screen.dirty = true;
         }
     }

@@ -588,3 +588,183 @@ fn revealing_the_panel_does_not_reflow_its_contents() {
         assert_eq!(snapshot(&mut app), initial);
     }
 }
+
+#[test]
+fn fullscreen_hud_button_is_bottom_left_rounded_square_matching_profile_height_and_opacity() {
+    let mut app = layout_app();
+    for _ in 0..3 {
+        app.update();
+    }
+    let world = app.world_mut();
+    let mut profile = None;
+    let mut fullscreen = None;
+    for (name, node, computed, tr, bg) in world
+        .query::<(
+            &Name,
+            &Node,
+            &ComputedNode,
+            &UiGlobalTransform,
+            &BackgroundColor,
+        )>()
+        .iter(world)
+    {
+        let rect = Rect::from_center_size(tr.translation, computed.size());
+        if name.as_str() == "HudProfileButton" {
+            profile = Some((rect, bg.0.alpha()));
+        } else if name.as_str() == "HudFullscreenButton" {
+            fullscreen = Some((rect, bg.0.alpha(), node.border_radius));
+        }
+    }
+
+    let win_h = world
+        .query_filtered::<&Window, With<PrimaryWindow>>()
+        .single(world)
+        .unwrap()
+        .resolution
+        .height();
+
+    let (profile_rect, profile_alpha) = profile.expect("HudProfileButton should exist");
+    let (fs_rect, fs_alpha, fs_radius) = fullscreen.expect("HudFullscreenButton should exist");
+
+    assert!(
+        (fs_rect.width() - fs_rect.height()).abs() <= 1.0,
+        "fullscreen button should be square: {fs_rect:?}"
+    );
+    assert!(
+        (fs_rect.height() - profile_rect.height()).abs() <= 2.0,
+        "fullscreen height {} should match profile height {}",
+        fs_rect.height(),
+        profile_rect.height()
+    );
+    assert!(
+        fs_rect.min.x <= 24.0 && (win_h - fs_rect.max.y).abs() <= 24.0,
+        "fullscreen button should sit at bottom-left of window (h={win_h}): {fs_rect:?}"
+    );
+    assert!(
+        (profile_alpha - 0.30).abs() < 0.02 && (fs_alpha - 0.30).abs() < 0.02,
+        "both HUD widgets should be 70% transparent (alpha ~0.30), got profile={profile_alpha}, fs={fs_alpha}"
+    );
+    assert_eq!(fs_radius, BorderRadius::all(Val::Px(14.0)));
+}
+
+#[test]
+fn general_settings_rows_do_not_stretch_and_scrollbar_tracks_overflow() {
+    use crate::modals::{ModalScrollbarThumb, ModalScrollbarTrack, SettingsTab};
+    use bevy::input::{
+        ButtonState,
+        keyboard::{Key, KeyboardInput},
+    };
+
+    let mut app = layout_app();
+    let world = app.world_mut();
+    let (window, mut win) = world
+        .query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>()
+        .single_mut(world)
+        .unwrap();
+    win.resolution = WindowResolution::new(1060, 720);
+    world
+        .resource_mut::<LocalizationResource>()
+        .0
+        .set_locale("fr")
+        .unwrap();
+    let mut screen = world.resource_mut::<UiScreenState>();
+    screen.open_modal(ActiveModal::Settings);
+    screen.settings_tab = Some(SettingsTab::General);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // General tab: rows keep natural height with empty space below and hidden scrollbar.
+    {
+        let world = app.world_mut();
+        let (area, children) = world
+            .query_filtered::<(Entity, &Children), With<SettingsTab>>()
+            .single(world)
+            .unwrap();
+        let rect = |id| {
+            let n = world.get::<ComputedNode>(id).unwrap();
+            let t = world.get::<UiGlobalTransform>(id).unwrap();
+            Rect::from_center_size(t.translation, n.size())
+        };
+        let viewport = rect(area);
+        let last_row = rect(*children.last().unwrap());
+        for &child in children {
+            let h = rect(child).height();
+            assert!(
+                h > 50.0 && h < 120.0,
+                "General settings row should have natural compact height, got {h}"
+            );
+        }
+        assert!(
+            viewport.max.y - last_row.max.y > 80.0,
+            "General settings should leave empty space at the bottom (viewport={viewport:?}, last={last_row:?})"
+        );
+        let track_vis = *world
+            .query_filtered::<&Visibility, With<ModalScrollbarTrack>>()
+            .single(world)
+            .unwrap();
+        assert_eq!(
+            track_vis,
+            Visibility::Hidden,
+            "scrollbar must stay hidden when General settings do not overflow"
+        );
+    }
+
+    // Switch to Interface tab (overflows in 1060x720 French): scrollbar becomes visible & thumb moves.
+    {
+        let mut screen = app.world_mut().resource_mut::<UiScreenState>();
+        screen.settings_tab = Some(SettingsTab::Interface);
+        screen.dirty = true;
+    }
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let (track_vis, thumb_top_before) = {
+        let world = app.world_mut();
+        let vis = *world
+            .query_filtered::<&Visibility, With<ModalScrollbarTrack>>()
+            .single(world)
+            .unwrap();
+        let top = match world
+            .query_filtered::<&Node, With<ModalScrollbarThumb>>()
+            .single(world)
+            .unwrap()
+            .top
+        {
+            Val::Px(v) => v,
+            other => panic!("expected Val::Px for thumb top, got {other:?}"),
+        };
+        (vis, top)
+    };
+    assert_eq!(
+        track_vis,
+        Visibility::Inherited,
+        "scrollbar must appear when Interface settings overflow"
+    );
+
+    app.world_mut().write_message(KeyboardInput {
+        key_code: KeyCode::PageDown,
+        logical_key: Key::PageDown,
+        state: ButtonState::Pressed,
+        text: None,
+        repeat: false,
+        window,
+    });
+    app.update();
+
+    let thumb_top_after = match app
+        .world_mut()
+        .query_filtered::<&Node, With<ModalScrollbarThumb>>()
+        .single(app.world())
+        .unwrap()
+        .top
+    {
+        Val::Px(v) => v,
+        other => panic!("expected Val::Px for thumb top, got {other:?}"),
+    };
+    assert!(
+        thumb_top_after > thumb_top_before + 10.0,
+        "scrollbar thumb should move down when scrolling ({thumb_top_before} -> {thumb_top_after})"
+    );
+}
