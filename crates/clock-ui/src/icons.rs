@@ -351,10 +351,10 @@ pub fn build_fullscreen_enter_icon(size: u32) -> Image {
         let d_diag = dist_segment(ax, ay, 0.24, 0.24, 0.68, 0.68);
         let d = d_h.min(d_v).min(d_diag);
 
-        let halo_a = smooth_edge(0.145 - d, 0.06) * 0.45;
-        let stroke_a = smooth_edge(0.088 - d, 0.045);
-        let base = [1.0, 0.98, 0.92, halo_a];
-        alpha_over(base, [0.15, 0.20, 0.32, stroke_a])
+        let outline_a = smooth_edge(0.168 - d, 0.042) * 0.92;
+        let stroke_a = smooth_edge(0.095 - d, 0.040);
+        let base = [0.99, 0.98, 0.94, outline_a];
+        alpha_over(base, [0.12, 0.17, 0.28, stroke_a])
     })
 }
 
@@ -368,9 +368,9 @@ pub fn build_fullscreen_exit_icon(size: u32) -> Image {
         let d_diag = dist_segment(ax, ay, 0.32, 0.32, 0.76, 0.76);
         let d = d_h.min(d_v).min(d_diag);
 
-        let halo_a = smooth_edge(0.145 - d, 0.06) * 0.45;
-        let stroke_a = smooth_edge(0.088 - d, 0.045);
-        let base = [1.0, 0.98, 0.92, halo_a];
-        alpha_over(base, [0.15, 0.20, 0.32, stroke_a])
+        let outline_a = smooth_edge(0.168 - d, 0.042) * 0.92;
+        let stroke_a = smooth_edge(0.095 - d, 0.040);
+        let base = [0.99, 0.98, 0.94, outline_a];
+        alpha_over(base, [0.12, 0.17, 0.28, stroke_a])
     })
 }

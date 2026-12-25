@@ -57,11 +57,11 @@ pub mod palette {
     pub const CORRECTION_BORDER: Color = Color::srgb(0.86, 0.44, 0.24);
 
     pub const MODAL_BACKDROP: Color = Color::srgba(0.08, 0.10, 0.18, 0.62);
-    pub const HUD_PILL_BG: Color = Color::srgba(0.99, 0.97, 0.92, 0.30);
-    pub const HUD_PILL_HOVER_BG: Color = Color::srgba(0.99, 0.97, 0.92, 0.52);
-    pub const HUD_PILL_BORDER: Color = Color::srgba(0.84, 0.77, 0.64, 0.30);
-    pub const HUD_BADGE_BG: Color = Color::srgba(1.0, 0.86, 0.40, 0.30);
-    pub const HUD_FG_ALPHA: f32 = 0.70;
+    pub const HUD_PILL_BG: Color = Color::srgba(0.99, 0.97, 0.92, 0.92);
+    pub const HUD_FULLSCREEN_BG: Color = Color::srgba(0.99, 0.97, 0.92, 0.16);
+    pub const HUD_FULLSCREEN_HOVER_BG: Color = Color::srgba(0.99, 0.97, 0.92, 0.42);
+    pub const HUD_FULLSCREEN_BORDER: Color = Color::srgba(0.99, 0.97, 0.92, 0.34);
+    pub const HUD_FULLSCREEN_ICON_ALPHA: f32 = 0.92;
     pub const SCROLLBAR_TRACK: Color = Color::srgba(0.84, 0.77, 0.64, 0.32);
     pub const SCROLLBAR_THUMB: Color = Color::srgba(0.62, 0.52, 0.38, 0.78);
     pub const SCROLLBAR_THUMB_HOVER: Color = Color::srgba(0.22, 0.50, 0.82, 0.88);

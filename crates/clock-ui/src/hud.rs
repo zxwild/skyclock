@@ -57,12 +57,8 @@ impl Plugin for HudPlugin {
     }
 }
 
-fn hud_fg_tint() -> Color {
-    Color::srgba(1.0, 1.0, 1.0, palette::HUD_FG_ALPHA)
-}
-
-fn hud_ink_color() -> Color {
-    palette::INK_DARK.with_alpha(palette::HUD_FG_ALPHA)
+fn fullscreen_icon_tint() -> Color {
+    Color::srgba(1.0, 1.0, 1.0, palette::HUD_FULLSCREEN_ICON_ALPHA)
 }
 
 fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<LocalizationResource>) {
@@ -98,15 +94,13 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                     ..default()
                 },
                 BackgroundColor(palette::HUD_PILL_BG),
-                BorderColor::all(palette::HUD_PILL_BORDER),
+                BorderColor::all(palette::CARD_BORDER),
             ))
             .observe(on_open_profiles)
-            .observe(on_hover_profile_hud)
-            .observe(on_out_profile_hud)
             .with_children(|pill| {
                 pill.spawn((
                     HudProfileAvatar,
-                    ImageNode::new(icons.avatar("fox")).with_color(hud_fg_tint()),
+                    ImageNode::new(icons.avatar("fox")),
                     Node {
                         width: Val::Px(34.0),
                         height: Val::Px(34.0),
@@ -124,7 +118,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                     TextLayout::linebreak(bevy::text::LineBreak::WordOrCharacter),
                     Text::new(i18n.0.tr("profile-create")),
                     ui_font(17.0),
-                    TextColor(hud_ink_color()),
+                    TextColor(palette::INK_DARK),
                     Pickable::IGNORE,
                 ));
                 pill.spawn((
@@ -134,7 +128,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                         border_radius: BorderRadius::all(Val::Px(10.0)),
                         ..default()
                     },
-                    BackgroundColor(palette::HUD_BADGE_BG),
+                    BackgroundColor(palette::DAY_ACTIVE_BG),
                     Pickable::IGNORE,
                 ))
                 .with_children(|badge| {
@@ -142,7 +136,7 @@ fn spawn_top_hud(mut commands: Commands, icons: Res<UiIcons>, i18n: Res<Localiza
                         HudStageBadgeText,
                         Text::new("1/20"),
                         ui_font(14.0),
-                        TextColor(hud_ink_color()),
+                        TextColor(palette::INK_DARK),
                         Pickable::IGNORE,
                     ));
                 });
@@ -172,8 +166,8 @@ fn spawn_fullscreen_hud(mut commands: Commands, icons: Res<UiIcons>) {
                 align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(palette::HUD_PILL_BG),
-            BorderColor::all(palette::HUD_PILL_BORDER),
+            BackgroundColor(palette::HUD_FULLSCREEN_BG),
+            BorderColor::all(palette::HUD_FULLSCREEN_BORDER),
             GlobalZIndex(300),
         ))
         .observe(on_toggle_fullscreen)
@@ -182,10 +176,10 @@ fn spawn_fullscreen_hud(mut commands: Commands, icons: Res<UiIcons>) {
         .with_children(|btn| {
             btn.spawn((
                 HudFullscreenIcon,
-                ImageNode::new(icons.fullscreen_enter.clone()).with_color(hud_fg_tint()),
+                ImageNode::new(icons.fullscreen_enter.clone()).with_color(fullscreen_icon_tint()),
                 Node {
-                    width: Val::Px(28.0),
-                    height: Val::Px(28.0),
+                    width: Val::Px(30.0),
+                    height: Val::Px(30.0),
                     ..default()
                 },
                 Pickable::IGNORE,
@@ -260,30 +254,12 @@ fn on_open_profiles(
     screen.open_modal(ActiveModal::Profiles);
 }
 
-fn on_hover_profile_hud(
-    _trigger: On<PointerOver>,
-    mut bg_q: Query<&mut BackgroundColor, With<HudProfileButton>>,
-) {
-    if let Ok(mut bg) = bg_q.single_mut() {
-        bg.0 = palette::HUD_PILL_HOVER_BG;
-    }
-}
-
-fn on_out_profile_hud(
-    _trigger: On<PointerOut>,
-    mut bg_q: Query<&mut BackgroundColor, With<HudProfileButton>>,
-) {
-    if let Ok(mut bg) = bg_q.single_mut() {
-        bg.0 = palette::HUD_PILL_BG;
-    }
-}
-
 fn on_hover_fullscreen_hud(
     _trigger: On<PointerOver>,
     mut bg_q: Query<&mut BackgroundColor, With<HudFullscreenButton>>,
 ) {
     if let Ok(mut bg) = bg_q.single_mut() {
-        bg.0 = palette::HUD_PILL_HOVER_BG;
+        bg.0 = palette::HUD_FULLSCREEN_HOVER_BG;
     }
 }
 
@@ -292,7 +268,7 @@ fn on_out_fullscreen_hud(
     mut bg_q: Query<&mut BackgroundColor, With<HudFullscreenButton>>,
 ) {
     if let Ok(mut bg) = bg_q.single_mut() {
-        bg.0 = palette::HUD_PILL_BG;
+        bg.0 = palette::HUD_FULLSCREEN_BG;
     }
 }
 

@@ -641,8 +641,8 @@ fn fullscreen_hud_button_is_bottom_left_rounded_square_matching_profile_height_a
         "fullscreen button should sit at bottom-left of window (h={win_h}): {fs_rect:?}"
     );
     assert!(
-        (profile_alpha - 0.30).abs() < 0.02 && (fs_alpha - 0.30).abs() < 0.02,
-        "both HUD widgets should be 70% transparent (alpha ~0.30), got profile={profile_alpha}, fs={fs_alpha}"
+        (profile_alpha - 0.92).abs() < 0.02 && (fs_alpha - 0.16).abs() < 0.02,
+        "profile pill should stay opaque (~0.92) and fullscreen button translucent (~0.16), got profile={profile_alpha}, fs={fs_alpha}"
     );
     assert_eq!(fs_radius, BorderRadius::all(Val::Px(14.0)));
 }
