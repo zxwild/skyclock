@@ -18,10 +18,14 @@ use crate::style::{palette, ui_font};
 pub(crate) struct HudBar;
 
 const HUD_INSET: Vec2 = Vec2::new(16., 14.);
-/// Minimum left inset in CSS pixels on touch mobile screens so rounded corners never clip left HUD widgets.
-const MOBILE_MIN_LEFT_INSET_CSS: f32 = 36.0;
-/// Minimum top/bottom inset in CSS pixels on touch mobile screens.
-const MOBILE_MIN_VERTICAL_INSET_CSS: f32 = 14.0;
+/// Real CSS viewport height threshold (landscape phone screens) for compact mobile HUD corner clearance.
+const SMALL_MOBILE_MAX_HEIGHT_CSS: f32 = 560.0;
+/// Left & vertical insets in real CSS pixels on compact mobile phone screens (~3.8% left, ~6.8% top/bottom on Pixel 5).
+const SMALL_MOBILE_MIN_LEFT_INSET_CSS: f32 = 32.0;
+const SMALL_MOBILE_MIN_VERTICAL_INSET_CSS: f32 = 27.0;
+/// Modest corner insets in real CSS pixels on larger touch tablets.
+const TABLET_MIN_LEFT_INSET_CSS: f32 = 24.0;
+const TABLET_MIN_VERTICAL_INSET_CSS: f32 = 16.0;
 const HUD_PADDING: UiRect = UiRect::axes(Val::Px(12.), Val::Px(7.));
 const HUD_GAP: Val = Val::Px(8.);
 /// Shared height for the top-left profile pill and bottom-left fullscreen square button
@@ -31,8 +35,9 @@ pub(crate) const HUD_CONTROL_HEIGHT: f32 = 52.0;
 /// Computes responsive `(top_left, bottom_left)` HUD insets in Bevy UI units.
 ///
 /// Desktop windows keep the compact `HUD_INSET` (`16, 14`), while touch mobile screens and
-/// browsers reporting non-zero CSS `env(safe-area-inset-*)` values add enough clearance to
-/// avoid clipped rounded corners and landscape camera cutouts.
+/// browsers reporting non-zero CSS `env(safe-area-inset-*)` values add DPR-accurate corner
+/// clearance so rounded phone corners and landscape camera cutouts never clip left HUD widgets
+/// without pushing the profile pill onto the clock.
 pub(crate) fn compute_hud_insets(
     window_width: f32,
     window_height: f32,
@@ -40,6 +45,7 @@ pub(crate) fn compute_hud_insets(
     safe_left_css: f32,
     safe_top_css: f32,
     safe_bottom_css: f32,
+    canvas_css_scale: f32,
 ) -> (Vec2, Vec2) {
     let safe_left = safe_left_css.max(0.0);
     let safe_top = safe_top_css.max(0.0);
@@ -49,38 +55,52 @@ pub(crate) fn compute_hud_insets(
         return (HUD_INSET, HUD_INSET);
     }
 
+    let css_scale = canvas_css_scale.max(1.0);
     let ui = compute_responsive_ui_scale(window_width, window_height).max(0.25);
-    let min_left_css = if is_mobile_touch {
-        MOBILE_MIN_LEFT_INSET_CSS
+    let real_h_css = window_height * css_scale;
+    let is_small_mobile = is_mobile_touch && real_h_css < SMALL_MOBILE_MAX_HEIGHT_CSS;
+
+    let (min_left_css, min_vert_css, safe_pad_x, safe_pad_y) = if is_small_mobile {
+        (
+            SMALL_MOBILE_MIN_LEFT_INSET_CSS,
+            SMALL_MOBILE_MIN_VERTICAL_INSET_CSS,
+            6.0,
+            6.0,
+        )
+    } else if is_mobile_touch {
+        (
+            TABLET_MIN_LEFT_INSET_CSS,
+            TABLET_MIN_VERTICAL_INSET_CSS,
+            12.0,
+            10.0,
+        )
     } else {
-        0.0
-    };
-    let min_vert_css = if is_mobile_touch {
-        MOBILE_MIN_VERTICAL_INSET_CSS
-    } else {
-        0.0
+        (0.0, 0.0, 12.0, 10.0)
     };
 
-    let target_left_css = (safe_left + 16.0).max(min_left_css);
-    let target_top_css = (safe_top + 12.0).max(min_vert_css);
-    let target_bottom_css = (safe_bottom + 12.0).max(min_vert_css);
+    let target_left_css = (safe_left + safe_pad_x).max(min_left_css);
+    let target_top_css = (safe_top + safe_pad_y).max(min_vert_css);
+    let target_bottom_css = (safe_bottom + safe_pad_y).max(min_vert_css);
 
-    let max_left_ui = ((window_width / ui) * 0.14).max(HUD_INSET.x);
-    let left_ui = (target_left_css / ui).clamp(HUD_INSET.x, max_left_ui);
-    let top_ui = (target_top_css / ui).clamp(HUD_INSET.y, 44.0);
-    let bottom_ui = (target_bottom_css / ui).clamp(HUD_INSET.y, 44.0);
+    // Divide by `ui * css_scale` because `#canvas-host` is scaled up by `css_scale` when DPR > 1.75.
+    let css_to_ui = ui * css_scale;
+    let max_left_ui = ((window_width / ui) * 0.08).max(HUD_INSET.x);
+    let max_vert_ui = ((window_height / ui) * 0.12).max(HUD_INSET.y);
+    let left_ui = (target_left_css / css_to_ui).clamp(HUD_INSET.x, max_left_ui);
+    let top_ui = (target_top_css / css_to_ui).clamp(HUD_INSET.y, max_vert_ui);
+    let bottom_ui = (target_bottom_css / css_to_ui).clamp(HUD_INSET.y, max_vert_ui);
 
     (Vec2::new(left_ui, top_ui), Vec2::new(left_ui, bottom_ui))
 }
 
 fn live_hud_insets(layout: &LayoutState) -> (Vec2, Vec2) {
     #[cfg(target_arch = "wasm32")]
-    let (is_mobile, (safe_left, safe_top, safe_bottom)) = (
+    let (is_mobile, (safe_left, safe_top, safe_bottom, css_scale)) = (
         crate::web_bridge::is_touch_device(),
         crate::web_bridge::safe_area_insets(),
     );
     #[cfg(not(target_arch = "wasm32"))]
-    let (is_mobile, (safe_left, safe_top, safe_bottom)) = (false, (0.0, 0.0, 0.0));
+    let (is_mobile, (safe_left, safe_top, safe_bottom, css_scale)) = (false, (0.0, 0.0, 0.0, 1.0));
 
     compute_hud_insets(
         layout.frame.window_width,
@@ -89,6 +109,7 @@ fn live_hud_insets(layout: &LayoutState) -> (Vec2, Vec2) {
         safe_left,
         safe_top,
         safe_bottom,
+        css_scale,
     )
 }
 
@@ -758,40 +779,44 @@ mod tests {
         use clock_engine::viewport::compute_responsive_ui_scale;
 
         // Desktop keeps exact default HUD_INSET unchanged.
-        let (desk_top, desk_bot) = compute_hud_insets(1280.0, 720.0, false, 0.0, 0.0, 0.0);
+        let (desk_top, desk_bot) = compute_hud_insets(1280.0, 720.0, false, 0.0, 0.0, 0.0, 1.0);
         assert_eq!(desk_top, HUD_INSET);
         assert_eq!(desk_bot, HUD_INSET);
 
-        // Mobile phone (Pixel 5 landscape ~851x393 CSS px) with rounded corners and no reported cutout:
-        // left inset must clear rounded corners (>= 36 CSS px) and vertical inset >= 14 CSS px.
-        let ui = compute_responsive_ui_scale(851.0, 393.0);
-        let (mob_top, mob_bot) = compute_hud_insets(851.0, 393.0, true, 0.0, 0.0, 0.0);
+        // Compact phone (Pixel 5 landscape 851x393 CSS px at DPR 2.75 -> css_scale = 2.75 / 1.75):
+        // Bevy logical canvas is 541.5x250.1, scaled back up by css_scale.
+        // Resulting physical CSS offsets stay ~32 CSS px left (~3.8% width) and ~27 CSS px top/bottom (~6.9% height).
+        let css_scale = 2.75_f32 / 1.75;
+        let win_w = 851.0 / css_scale;
+        let win_h = 393.0 / css_scale;
+        let ui = compute_responsive_ui_scale(win_w, win_h);
+        let (mob_top, mob_bot) = compute_hud_insets(win_w, win_h, true, 0.0, 0.0, 0.0, css_scale);
+        let left_css = mob_top.x * ui * css_scale;
+        let top_css = mob_top.y * ui * css_scale;
+        let bot_css = mob_bot.y * ui * css_scale;
         assert!(
-            mob_top.x * ui >= 35.5,
-            "mobile left inset should be >= 36 CSS px, got {} CSS px ({} UI px)",
-            mob_top.x * ui,
-            mob_top.x
+            (31.5..=33.0).contains(&left_css),
+            "Pixel 5 left inset should be ~32 CSS px (~3.8% width), got {left_css}"
+        );
+        assert!(
+            (26.5..=28.0).contains(&top_css) && (26.5..=28.0).contains(&bot_css),
+            "Pixel 5 vertical insets should be ~27 CSS px (~6.9% height), got top={top_css}, bot={bot_css}"
         );
         assert_eq!(mob_top.x, mob_bot.x);
-        assert!(mob_top.y * ui >= 13.5 && mob_bot.y * ui >= 13.5);
-        assert!(mob_top.x > HUD_INSET.x * 2.0);
 
-        // Mobile phone with landscape camera cutout (safe-area-inset-left = 28 CSS px):
-        // left inset expands further to clear the cutout (`28 + 16 = 44 CSS px`).
-        let (cut_top, cut_bot) = compute_hud_insets(851.0, 393.0, true, 28.0, 0.0, 12.0);
-        assert!(
-            cut_top.x > mob_top.x,
-            "cutout inset ({}) should exceed base mobile inset ({})",
-            cut_top.x,
-            mob_top.x
-        );
-        assert!(cut_top.x * ui >= 43.5);
+        // Landscape camera cutout (safe-area-inset-left = 28 CSS px) clears the cutout without colliding with clock.
+        let (cut_top, cut_bot) = compute_hud_insets(win_w, win_h, true, 28.0, 0.0, 24.0, css_scale);
+        let cut_left_css = cut_top.x * ui * css_scale;
+        assert!(cut_left_css > left_css && cut_left_css <= 40.0);
         assert!(cut_bot.y > mob_bot.y);
 
-        // Tablet (1280x800): clears rounded corners cleanly at 36 CSS px.
-        let tab_ui = compute_responsive_ui_scale(1280.0, 800.0);
-        let (tab_top, tab_bot) = compute_hud_insets(1280.0, 800.0, true, 0.0, 0.0, 0.0);
-        assert!((tab_top.x * tab_ui - 36.0).abs() < 0.5);
+        // Larger touch tablet (1280x800 CSS px, DPR 2.0): modest 24 CSS px left / 16 CSS px vertical clearance.
+        let tab_scale = 2.0_f32 / 1.75;
+        let tab_w = 1280.0 / tab_scale;
+        let tab_h = 800.0 / tab_scale;
+        let tab_ui = compute_responsive_ui_scale(tab_w, tab_h);
+        let (tab_top, tab_bot) = compute_hud_insets(tab_w, tab_h, true, 0.0, 0.0, 0.0, tab_scale);
+        assert!((tab_top.x * tab_ui * tab_scale - 24.0).abs() < 0.5);
         assert_eq!(tab_top.x, tab_bot.x);
     }
 }
