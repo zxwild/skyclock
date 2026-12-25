@@ -18,11 +18,79 @@ use crate::style::{palette, ui_font};
 pub(crate) struct HudBar;
 
 const HUD_INSET: Vec2 = Vec2::new(16., 14.);
+/// Minimum left inset in CSS pixels on touch mobile screens so rounded corners never clip left HUD widgets.
+const MOBILE_MIN_LEFT_INSET_CSS: f32 = 36.0;
+/// Minimum top/bottom inset in CSS pixels on touch mobile screens.
+const MOBILE_MIN_VERTICAL_INSET_CSS: f32 = 14.0;
 const HUD_PADDING: UiRect = UiRect::axes(Val::Px(12.), Val::Px(7.));
 const HUD_GAP: Val = Val::Px(8.);
 /// Shared height for the top-left profile pill and bottom-left fullscreen square button
 /// (34px avatar + 7px*2 padding + 2px*2 border = 52px).
 pub(crate) const HUD_CONTROL_HEIGHT: f32 = 52.0;
+
+/// Computes responsive `(top_left, bottom_left)` HUD insets in Bevy UI units.
+///
+/// Desktop windows keep the compact `HUD_INSET` (`16, 14`), while touch mobile screens and
+/// browsers reporting non-zero CSS `env(safe-area-inset-*)` values add enough clearance to
+/// avoid clipped rounded corners and landscape camera cutouts.
+pub(crate) fn compute_hud_insets(
+    window_width: f32,
+    window_height: f32,
+    is_mobile_touch: bool,
+    safe_left_css: f32,
+    safe_top_css: f32,
+    safe_bottom_css: f32,
+) -> (Vec2, Vec2) {
+    let safe_left = safe_left_css.max(0.0);
+    let safe_top = safe_top_css.max(0.0);
+    let safe_bottom = safe_bottom_css.max(0.0);
+
+    if !is_mobile_touch && safe_left <= 0.0 && safe_top <= 0.0 && safe_bottom <= 0.0 {
+        return (HUD_INSET, HUD_INSET);
+    }
+
+    let ui = compute_responsive_ui_scale(window_width, window_height).max(0.25);
+    let min_left_css = if is_mobile_touch {
+        MOBILE_MIN_LEFT_INSET_CSS
+    } else {
+        0.0
+    };
+    let min_vert_css = if is_mobile_touch {
+        MOBILE_MIN_VERTICAL_INSET_CSS
+    } else {
+        0.0
+    };
+
+    let target_left_css = (safe_left + 16.0).max(min_left_css);
+    let target_top_css = (safe_top + 12.0).max(min_vert_css);
+    let target_bottom_css = (safe_bottom + 12.0).max(min_vert_css);
+
+    let max_left_ui = ((window_width / ui) * 0.14).max(HUD_INSET.x);
+    let left_ui = (target_left_css / ui).clamp(HUD_INSET.x, max_left_ui);
+    let top_ui = (target_top_css / ui).clamp(HUD_INSET.y, 44.0);
+    let bottom_ui = (target_bottom_css / ui).clamp(HUD_INSET.y, 44.0);
+
+    (Vec2::new(left_ui, top_ui), Vec2::new(left_ui, bottom_ui))
+}
+
+fn live_hud_insets(layout: &LayoutState) -> (Vec2, Vec2) {
+    #[cfg(target_arch = "wasm32")]
+    let (is_mobile, (safe_left, safe_top, safe_bottom)) = (
+        crate::web_bridge::is_touch_device(),
+        crate::web_bridge::safe_area_insets(),
+    );
+    #[cfg(not(target_arch = "wasm32"))]
+    let (is_mobile, (safe_left, safe_top, safe_bottom)) = (false, (0.0, 0.0, 0.0));
+
+    compute_hud_insets(
+        layout.frame.window_width,
+        layout.frame.window_height,
+        is_mobile,
+        safe_left,
+        safe_top,
+        safe_bottom,
+    )
+}
 
 #[derive(Component)]
 struct HudProfileButton;
@@ -317,7 +385,8 @@ fn spawn_fullscreen_hud(mut commands: Commands, icons: Res<UiIcons>) {
         });
 }
 
-/// Keep the avatar and stage clickable when a stopped clock puts a disc behind the name.
+/// Keep the avatar and stage clickable when a stopped clock puts a disc behind the name,
+/// and keep left HUD widgets aligned with mobile/safe-area corner clearance.
 /// Test the expanded bounds even while compact, otherwise the HUD would toggle every frame.
 #[allow(clippy::too_many_arguments)]
 fn clear_sky_discs(
@@ -327,52 +396,82 @@ fn clear_sky_discs(
     bar: Single<(Entity, &ComputedNode), With<HudBar>>,
     pill: Single<Entity, With<HudProfileButton>>,
     name: Single<Entity, With<HudProfileNameText>>,
+    fs_btn: Option<Single<Entity, With<HudFullscreenButton>>>,
     mut nodes: Query<&mut Node>,
     mut expanded: Local<Option<Vec2>>,
+    mut last_insets: Local<Option<(Vec2, Vec2)>>,
 ) {
-    if expanded.is_none() && (discs.is_empty() || game.phase == GameLoopPhase::Spinning) {
-        return;
+    let (top_inset, bottom_inset) = live_hud_insets(&layout);
+    let insets_changed = *last_insets != Some((top_inset, bottom_inset));
+    if insets_changed {
+        *last_insets = Some((top_inset, bottom_inset));
+        if let Some(fs_entity) = fs_btn
+            && let Ok(mut fs_node) = nodes.get_mut(*fs_entity)
+        {
+            fs_node.left = px(bottom_inset.x);
+            fs_node.bottom = px(bottom_inset.y);
+        }
     }
+
     let (bar, measured) = *bar;
-    let size = expanded.unwrap_or_else(|| measured.size() * measured.inverse_scale_factor);
-    let full = Rect::from_corners(HUD_INSET, HUD_INSET + size);
-    let frame = &layout.frame;
-    let ui = compute_responsive_ui_scale(frame.window_width, frame.window_height);
-    let scene = vec2(frame.scene_viewport.width, frame.scene_viewport.height) / ui;
-    let scale = scene.y / WORLD_HEIGHT;
-    let compact = game.phase != GameLoopPhase::Spinning
-        && discs.iter().any(|(disc, tr, vis)| {
-            if *vis == Visibility::Hidden {
-                return false;
-            }
-            let center = scene * 0.5 + vec2(tr.translation.x, -tr.translation.y) * scale;
-            let radius = disc.0 * tr.scale.x * scale + 4.;
-            center.distance_squared(center.clamp(full.min, full.max)) < radius * radius
-        });
-    if compact == expanded.is_some() {
+    let should_check_discs =
+        !(expanded.is_none() && (discs.is_empty() || game.phase == GameLoopPhase::Spinning));
+    let compact = if should_check_discs {
+        let size = expanded.unwrap_or_else(|| measured.size() * measured.inverse_scale_factor);
+        let full = Rect::from_corners(top_inset, top_inset + size);
+        let frame = &layout.frame;
+        let ui = compute_responsive_ui_scale(frame.window_width, frame.window_height);
+        let scene = vec2(frame.scene_viewport.width, frame.scene_viewport.height) / ui;
+        let scale = scene.y / WORLD_HEIGHT;
+        game.phase != GameLoopPhase::Spinning
+            && discs.iter().any(|(disc, tr, vis)| {
+                if *vis == Visibility::Hidden {
+                    return false;
+                }
+                let center = scene * 0.5 + vec2(tr.translation.x, -tr.translation.y) * scale;
+                let radius = disc.0 * tr.scale.x * scale + 4.;
+                center.distance_squared(center.clamp(full.min, full.max)) < radius * radius
+            })
+    } else {
+        false
+    };
+
+    let compact_changed = compact != expanded.is_some();
+    if !compact_changed && !insets_changed {
         return;
     }
-    *expanded = compact.then_some(size);
+
+    if compact_changed {
+        let size = expanded.unwrap_or_else(|| measured.size() * measured.inverse_scale_factor);
+        *expanded = compact.then_some(size);
+    }
+
     let [mut bar, mut pill, mut name] = nodes.get_many_mut([bar, *pill, *name]).unwrap();
-    let inset = if compact { Vec2::splat(5.) } else { HUD_INSET };
+    let compact_inset = Vec2::new(
+        (top_inset.x - (HUD_INSET.x - 5.0)).max(5.0),
+        (top_inset.y - (HUD_INSET.y - 5.0)).max(5.0),
+    );
+    let inset = if compact { compact_inset } else { top_inset };
     bar.left = px(inset.x);
     bar.top = px(inset.y);
-    pill.padding = if compact {
-        UiRect::all(px(2.))
-    } else {
-        HUD_PADDING
-    };
-    pill.min_height = if compact {
-        Val::Auto
-    } else {
-        px(HUD_CONTROL_HEIGHT)
-    };
-    pill.column_gap = if compact { px(2.) } else { HUD_GAP };
-    name.display = if compact {
-        Display::None
-    } else {
-        Display::Flex
-    };
+    if compact_changed {
+        pill.padding = if compact {
+            UiRect::all(px(2.))
+        } else {
+            HUD_PADDING
+        };
+        pill.min_height = if compact {
+            Val::Auto
+        } else {
+            px(HUD_CONTROL_HEIGHT)
+        };
+        pill.column_gap = if compact { px(2.) } else { HUD_GAP };
+        name.display = if compact {
+            Display::None
+        } else {
+            Display::Flex
+        };
+    }
 }
 
 fn on_open_profiles(
@@ -651,5 +750,48 @@ mod tests {
         // OS shortcut exits fullscreen leaving window un-maximized -> restores maximize!
         assert!(s.step(false, false, true, false, 0.016));
         assert!(!s.step(false, true, true, false, 0.016));
+    }
+
+    #[test]
+    fn mobile_hud_insets_add_rounded_corner_and_safe_area_clearance() {
+        use super::{HUD_INSET, compute_hud_insets};
+        use clock_engine::viewport::compute_responsive_ui_scale;
+
+        // Desktop keeps exact default HUD_INSET unchanged.
+        let (desk_top, desk_bot) = compute_hud_insets(1280.0, 720.0, false, 0.0, 0.0, 0.0);
+        assert_eq!(desk_top, HUD_INSET);
+        assert_eq!(desk_bot, HUD_INSET);
+
+        // Mobile phone (Pixel 5 landscape ~851x393 CSS px) with rounded corners and no reported cutout:
+        // left inset must clear rounded corners (>= 36 CSS px) and vertical inset >= 14 CSS px.
+        let ui = compute_responsive_ui_scale(851.0, 393.0);
+        let (mob_top, mob_bot) = compute_hud_insets(851.0, 393.0, true, 0.0, 0.0, 0.0);
+        assert!(
+            mob_top.x * ui >= 35.5,
+            "mobile left inset should be >= 36 CSS px, got {} CSS px ({} UI px)",
+            mob_top.x * ui,
+            mob_top.x
+        );
+        assert_eq!(mob_top.x, mob_bot.x);
+        assert!(mob_top.y * ui >= 13.5 && mob_bot.y * ui >= 13.5);
+        assert!(mob_top.x > HUD_INSET.x * 2.0);
+
+        // Mobile phone with landscape camera cutout (safe-area-inset-left = 28 CSS px):
+        // left inset expands further to clear the cutout (`28 + 16 = 44 CSS px`).
+        let (cut_top, cut_bot) = compute_hud_insets(851.0, 393.0, true, 28.0, 0.0, 12.0);
+        assert!(
+            cut_top.x > mob_top.x,
+            "cutout inset ({}) should exceed base mobile inset ({})",
+            cut_top.x,
+            mob_top.x
+        );
+        assert!(cut_top.x * ui >= 43.5);
+        assert!(cut_bot.y > mob_bot.y);
+
+        // Tablet (1280x800): clears rounded corners cleanly at 36 CSS px.
+        let tab_ui = compute_responsive_ui_scale(1280.0, 800.0);
+        let (tab_top, tab_bot) = compute_hud_insets(1280.0, 800.0, true, 0.0, 0.0, 0.0);
+        assert!((tab_top.x * tab_ui - 36.0).abs() < 0.5);
+        assert_eq!(tab_top.x, tab_bot.x);
     }
 }

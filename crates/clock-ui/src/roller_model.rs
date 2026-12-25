@@ -28,7 +28,7 @@ pub struct DrumSlotProjection {
 /// Pure, deterministic state machine for a cyclic volumetric digital roller supporting:
 /// - Discrete `+` / `−` stepping with wrap-around
 /// - Smooth mouse-wheel and pixel-level trackpad scrolling with accumulator
-/// - Cursor drag with magnetic snap to the nearest valid step on release
+/// - Cursor / touch drag with flick inertia, smooth deceleration, and magnetic snap
 /// - Smooth shortest-arc cylindrical spring animation
 #[derive(Debug, Clone)]
 pub struct RollerWheel {
@@ -37,12 +37,27 @@ pub struct RollerWheel {
     /// Continuous position in index space `[0, values.len())` used for smooth 3D drum animation.
     continuous_pos: f32,
     is_dragging: bool,
+    /// Current inertial coast velocity in index-steps per second (`+` increases value).
+    velocity: f32,
+    /// Seconds elapsed since the last pointer drag motion (cancels fling if user pauses before release).
+    drag_idle_sec: f32,
     wheel_accumulator: f32,
     /// Pixels of vertical drag per 1 discrete roller step.
     pixels_per_step: f32,
 }
 
 impl RollerWheel {
+    /// Minimum release speed (steps/sec) required to coast after a drag flick.
+    const MIN_FLING_VELOCITY: f32 = 1.8;
+    /// Maximum inertial coast speed (steps/sec) so vigorous swipes stay controllable.
+    const MAX_FLING_VELOCITY: f32 = 28.0;
+    /// Speed (steps/sec) below which coasting hands off to the magnetic spring snap.
+    const STOP_FLING_VELOCITY: f32 = 1.1;
+    /// Exponential viscous friction rate (1/sec); coast distance is roughly `v0 / 4.6`.
+    const INERTIA_DECAY_RATE: f32 = 4.6;
+    /// Gentle linear brake (steps/sec^2) that brings slow tails to a decisive rest.
+    const INERTIA_LINEAR_BRAKE: f32 = 1.2;
+
     /// Creates a new cyclic roller over `values` (non-empty).
     pub fn new(values: Vec<u8>) -> Self {
         let values = if values.is_empty() { vec![0] } else { values };
@@ -51,6 +66,8 @@ impl RollerWheel {
             selected_index: 0,
             continuous_pos: 0.0,
             is_dragging: false,
+            velocity: 0.0,
+            drag_idle_sec: 0.0,
             wheel_accumulator: 0.0,
             pixels_per_step: 42.0,
         }
@@ -71,6 +88,8 @@ impl RollerWheel {
         self.selected_index = best_idx;
         self.continuous_pos = best_idx as f32;
         self.is_dragging = false;
+        self.velocity = 0.0;
+        self.drag_idle_sec = 0.0;
         self.wheel_accumulator = 0.0;
     }
 
@@ -98,6 +117,14 @@ impl RollerWheel {
         self.is_dragging
     }
 
+    pub fn velocity(&self) -> f32 {
+        self.velocity
+    }
+
+    pub fn is_coasting(&self) -> bool {
+        !self.is_dragging && self.velocity.abs() > 0.0
+    }
+
     pub fn value(&self) -> u8 {
         self.values[self.selected_index]
     }
@@ -113,6 +140,8 @@ impl RollerWheel {
             .unwrap_or(0);
         self.selected_index = best_idx;
         self.continuous_pos = best_idx as f32;
+        self.velocity = 0.0;
+        self.drag_idle_sec = 0.0;
         self.wheel_accumulator = 0.0;
     }
 
@@ -123,6 +152,8 @@ impl RollerWheel {
         if n <= 1 || delta == 0 {
             return false;
         }
+        self.velocity = 0.0;
+        self.drag_idle_sec = 0.0;
         let next = (self.selected_index as i32 + delta).rem_euclid(n) as usize;
         if next != self.selected_index {
             self.selected_index = next;
@@ -139,6 +170,8 @@ impl RollerWheel {
         if self.values.len() <= 1 || delta_y.abs() < 1e-4 {
             return 0;
         }
+        self.velocity = 0.0;
+        self.drag_idle_sec = 0.0;
         if !is_pixel_unit && delta_y.abs() >= 0.85 {
             // Discrete mouse wheel notches (±1.0, ±2.0, etc.) step immediately 1-to-1.
             self.wheel_accumulator = 0.0;
@@ -173,23 +206,56 @@ impl RollerWheel {
     }
 
     pub fn begin_drag(&mut self) {
-        self.continuous_pos = self.selected_index as f32;
+        // If stationary, start from the snapped slot; if catching a coasting drum, keep its
+        // live visual angle under the finger without jumping.
+        if self.velocity == 0.0 {
+            self.continuous_pos = self.selected_index as f32;
+        }
         self.is_dragging = true;
+        self.velocity = 0.0;
+        self.drag_idle_sec = 0.0;
         self.wheel_accumulator = 0.0;
     }
 
-    /// Applies vertical cursor drag delta in screen pixels (`+Y` downward).
+    /// Applies vertical cursor drag delta in screen pixels (`+Y` downward) without tracking
+    /// flick velocity (instant magnetic snap on release).
     /// Dragging upward increases value (`+`), dragging downward decreases value (`-`).
     /// Returns `true` if the nearest snapped index crossed into a new slot (for haptic/audio tick).
     pub fn drag_delta_y(&mut self, delta_y_px: f32) -> bool {
+        self.drag_delta_y_inner(delta_y_px, None)
+    }
+
+    /// Applies vertical cursor / touch drag delta in screen pixels (`+Y` downward) over frame
+    /// interval `dt` seconds, updating smoothed flick velocity for inertial coasting on release.
+    pub fn drag_delta_y_with_dt(&mut self, delta_y_px: f32, dt: f32) -> bool {
+        self.drag_delta_y_inner(delta_y_px, Some(dt))
+    }
+
+    fn drag_delta_y_inner(&mut self, delta_y_px: f32, dt: Option<f32>) -> bool {
         let n = self.values.len();
         if n <= 1 {
             return false;
         }
         self.is_dragging = true;
         let nf = n as f32;
-        self.continuous_pos =
-            (self.continuous_pos - delta_y_px / self.pixels_per_step).rem_euclid(nf);
+        let step_delta = -delta_y_px / self.pixels_per_step;
+        self.continuous_pos = (self.continuous_pos + step_delta).rem_euclid(nf);
+
+        if let Some(dt) = dt
+            && step_delta.abs() > 1e-4
+        {
+            let sample_dt = dt.clamp(0.008, 0.08);
+            let instant_v =
+                (step_delta / sample_dt).clamp(-Self::MAX_FLING_VELOCITY, Self::MAX_FLING_VELOCITY);
+            // Reset EMA when reversing swipe direction so quick direction flips feel crisp.
+            if self.velocity != 0.0 && self.velocity.signum() != instant_v.signum() {
+                self.velocity = instant_v * 0.65;
+            } else {
+                self.velocity += (instant_v - self.velocity) * 0.55;
+            }
+            self.drag_idle_sec = 0.0;
+        }
+
         let nearest = (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
         if nearest != self.selected_index {
             self.selected_index = nearest;
@@ -199,31 +265,91 @@ impl RollerWheel {
         }
     }
 
-    /// Ends cursor drag and magnetically locks `selected_index` to the nearest discrete slot.
+    /// Ends cursor / touch drag. A brisk flick coasts smoothly with inertia before snapping;
+    /// a slow drag or paused release locks immediately to the nearest discrete slot.
     pub fn end_drag(&mut self) {
         let n = self.values.len();
-        if n > 0 {
-            self.selected_index =
-                (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
-        }
         self.is_dragging = false;
+        self.drag_idle_sec = 0.0;
+        if n <= 1 || self.velocity.abs() < Self::MIN_FLING_VELOCITY {
+            self.velocity = 0.0;
+            if n > 0 {
+                self.selected_index =
+                    (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
+            }
+        } else {
+            self.velocity = self
+                .velocity
+                .clamp(-Self::MAX_FLING_VELOCITY, Self::MAX_FLING_VELOCITY);
+        }
     }
 
-    /// Smoothly animates `continuous_pos` along the shortest cyclic arc toward `selected_index`.
-    pub fn tick_animation(&mut self, dt: f32) {
-        if self.is_dragging || self.values.len() <= 1 {
-            return;
+    /// Advances inertial coasting and smooth shortest-arc magnetic snapping toward `selected_index`.
+    /// Returns `true` when inertial coasting crosses into a new discrete slot (for tick audio).
+    pub fn tick_animation(&mut self, dt: f32) -> bool {
+        let dt = dt.clamp(0.0, 0.1);
+        if self.values.len() <= 1 || dt <= 0.0 {
+            return false;
         }
-        let n = self.values.len() as f32;
+
+        if self.is_dragging {
+            // If the pointer stays still before release, bleed off stored flick velocity so
+            // careful positioning never overshoots when lifting a finger.
+            self.drag_idle_sec += dt;
+            if self.drag_idle_sec > 0.045 && self.velocity != 0.0 {
+                self.velocity *= (-24.0 * dt).exp();
+                if self.velocity.abs() < 0.5 {
+                    self.velocity = 0.0;
+                }
+            }
+            return false;
+        }
+
+        let n = self.values.len();
+        let nf = n as f32;
+
+        if self.velocity != 0.0 {
+            self.continuous_pos = (self.continuous_pos + self.velocity * dt).rem_euclid(nf);
+
+            let v_exp = self.velocity * (-Self::INERTIA_DECAY_RATE * dt).exp();
+            let brake = Self::INERTIA_LINEAR_BRAKE * dt;
+            self.velocity = if v_exp.abs() <= brake {
+                0.0
+            } else {
+                v_exp - v_exp.signum() * brake
+            };
+
+            let mut stepped = false;
+            if self.velocity.abs() < Self::STOP_FLING_VELOCITY {
+                // Bias snap slightly along the residual coast direction so the drum never
+                // kicks backward right as it comes to rest.
+                let settle_pos = self.continuous_pos + self.velocity * 0.04;
+                let nearest = (settle_pos.round() as i32).rem_euclid(n as i32) as usize;
+                self.velocity = 0.0;
+                if nearest != self.selected_index {
+                    self.selected_index = nearest;
+                    stepped = true;
+                }
+            } else {
+                let nearest = (self.continuous_pos.round() as i32).rem_euclid(n as i32) as usize;
+                if nearest != self.selected_index {
+                    self.selected_index = nearest;
+                    stepped = true;
+                }
+            }
+            return stepped;
+        }
+
         let target = self.selected_index as f32;
-        let diff = shortest_cyclic_delta(self.continuous_pos, target, n);
+        let diff = shortest_cyclic_delta(self.continuous_pos, target, nf);
         if diff.abs() < 0.001 {
             self.continuous_pos = target;
-            return;
+            return false;
         }
         // Exponential critically-damped approach (~16 rad/s -> crisp ~120ms snap).
-        let blend = 1.0 - (-16.0 * dt.clamp(0.0, 0.1)).exp();
-        self.continuous_pos = (self.continuous_pos + diff * blend).rem_euclid(n);
+        let blend = 1.0 - (-16.0 * dt).exp();
+        self.continuous_pos = (self.continuous_pos + diff * blend).rem_euclid(nf);
+        false
     }
 
     /// Cylinder angular spacing per slot when steppers are hidden and the taller drum

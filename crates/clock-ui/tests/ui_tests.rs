@@ -233,6 +233,88 @@ fn roller_wheel_cyclic_stepping_scroll_and_drag_snap() {
     assert!(slots[0].alpha < slots[1].alpha);
 }
 
+#[test]
+fn roller_wheel_flick_inertia_coasts_decelerates_and_snaps_cleanly() {
+    let minutes: Vec<u8> = (0..60).collect();
+    let mut wheel = RollerWheel::new(minutes);
+    assert_eq!(wheel.value(), 0);
+
+    // 1. Brisk upward flick across 3 frames (~14 steps/sec) -> coasts several slots,
+    //    decelerates monotonically, reports slot crossings, and settles cleanly on a whole index.
+    wheel.begin_drag();
+    for _ in 0..3 {
+        wheel.drag_delta_y_with_dt(-10.0, 0.016);
+    }
+    let val_at_release = wheel.value();
+    wheel.end_drag();
+    assert!(
+        wheel.is_coasting(),
+        "brisk flick should enter inertial coasting (vel={})",
+        wheel.velocity()
+    );
+    let initial_speed = wheel.velocity().abs();
+    assert!(initial_speed > 5.0);
+
+    let mut prev_speed = initial_speed;
+    let mut coast_ticks = 0usize;
+    for _ in 0..90 {
+        if wheel.tick_animation(0.016) {
+            coast_ticks += 1;
+        }
+        let speed = wheel.velocity().abs();
+        assert!(
+            speed <= prev_speed + 1e-4,
+            "inertia must decelerate monotonically ({speed} > {prev_speed})"
+        );
+        prev_speed = speed;
+    }
+    assert!(
+        !wheel.is_coasting(),
+        "inertia should settle within ~1.4 seconds"
+    );
+    assert!(
+        coast_ticks >= 2,
+        "brisk flick should coast across multiple digits, got {coast_ticks} ticks"
+    );
+    assert!(
+        wheel.value() > val_at_release + 1,
+        "flick should advance beyond release value {val_at_release}, landed on {}",
+        wheel.value()
+    );
+    assert!(
+        (wheel.continuous_pos() - wheel.selected_index() as f32).abs() < 0.01,
+        "settled roller must snap cleanly to exact slot"
+    );
+
+    // 2. Holding finger still briefly before lifting cancels fling inertia (no accidental overshoot).
+    wheel.set_value_snapped(20);
+    wheel.begin_drag();
+    wheel.drag_delta_y_with_dt(-16.0, 0.016);
+    wheel.drag_delta_y_with_dt(-16.0, 0.016);
+    for _ in 0..10 {
+        wheel.tick_animation(0.016); // finger held still for 160ms
+    }
+    wheel.end_drag();
+    assert!(
+        !wheel.is_coasting(),
+        "pausing before release should cancel inertia (vel={})",
+        wheel.velocity()
+    );
+
+    // 3. Catching a spinning drum with begin_drag stops coasting immediately.
+    wheel.set_value_snapped(30);
+    wheel.begin_drag();
+    for _ in 0..3 {
+        wheel.drag_delta_y_with_dt(14.0, 0.016); // downward flick
+    }
+    wheel.end_drag();
+    assert!(wheel.is_coasting() && wheel.velocity() < 0.0);
+    wheel.tick_animation(0.016);
+    wheel.begin_drag();
+    assert_eq!(wheel.velocity(), 0.0);
+    assert!(!wheel.is_coasting());
+}
+
 // ---------------------------------------------------------------------------
 // 3. Headless Bevy UI Integration: Profiles, Language, and 12h/24h Answer Input
 // ---------------------------------------------------------------------------

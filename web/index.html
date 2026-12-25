@@ -477,6 +477,20 @@
 
       nameClose.addEventListener("click", closeNameInput);
 
+      function getSafeAreaInsets() {
+        const cs = window.getComputedStyle(document.documentElement);
+        const readPx = (prop) => {
+          const v = parseFloat(cs.getPropertyValue(prop));
+          return Number.isFinite(v) && v > 0 ? v : 0;
+        };
+        return {
+          left: readPx("--safe-inset-left"),
+          top: readPx("--safe-inset-top"),
+          bottom: readPx("--safe-inset-bottom"),
+          right: readPx("--safe-inset-right"),
+        };
+      }
+
       window.__skyclockWeb = {
         registerAppStarter(fn) {
           wasmAppStarter = fn;
@@ -507,6 +521,8 @@
         isFullscreenSupported,
         toggleFullscreen,
         syncCanvasDprCap,
+        isTouchDevice,
+        getSafeAreaInsets,
       };
     })();
   </script>

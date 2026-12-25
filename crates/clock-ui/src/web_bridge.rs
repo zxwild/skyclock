@@ -84,3 +84,25 @@ pub fn toggle_fullscreen() {
 pub fn set_html_language(locale: &str) {
     let _ = call_bridge("setLanguage", &[JsValue::from_str(locale)]);
 }
+
+/// Returns `true` on touch-capable mobile phones and tablets.
+pub fn is_touch_device() -> bool {
+    call_bridge("isTouchDevice", &[])
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+/// Returns browser CSS `env(safe-area-inset-*)` values `(left, top, bottom)` in CSS pixels.
+pub fn safe_area_insets() -> (f32, f32, f32) {
+    let Some(res) = call_bridge("getSafeAreaInsets", &[]) else {
+        return (0.0, 0.0, 0.0);
+    };
+    let read = |key: &str| {
+        Reflect::get(&res, &JsValue::from_str(key))
+            .ok()
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(0.0) as f32
+    };
+    (read("left"), read("top"), read("bottom"))
+}

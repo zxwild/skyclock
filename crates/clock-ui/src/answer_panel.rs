@@ -955,6 +955,7 @@ fn on_drag_start_roller(
 
 fn on_drag_roller(
     trigger: On<PointerDrag>,
+    time: Res<Time>,
     loop_state: Res<GameLoopState>,
     drum_q: Query<&RollerDrumViewport>,
     mut input: ResMut<AnswerInputState>,
@@ -964,7 +965,9 @@ fn on_drag_roller(
         return;
     }
     if let Ok(drum) = drum_q.get(trigger.entity)
-        && input.wheel_mut(drum.0).drag_delta_y(trigger.delta.y)
+        && input
+            .wheel_mut(drum.0)
+            .drag_delta_y_with_dt(trigger.delta.y, time.delta_secs())
     {
         audio.write(AudioCueMessage(AudioCue::RollerStep));
     }
@@ -1036,11 +1039,18 @@ fn sync_input_state_with_round_and_difficulty(
     }
 }
 
-fn tick_roller_animations(time: Res<Time>, mut input: ResMut<AnswerInputState>) {
+fn tick_roller_animations(
+    time: Res<Time>,
+    mut input: ResMut<AnswerInputState>,
+    mut audio: MessageWriter<AudioCueMessage>,
+) {
     let dt = time.delta_secs();
-    input.hour.tick_animation(dt);
-    input.minute.tick_animation(dt);
-    input.second.tick_animation(dt);
+    let hour_step = input.hour.tick_animation(dt);
+    let min_step = input.minute.tick_animation(dt);
+    let sec_step = input.second.tick_animation(dt);
+    if hour_step || min_step || sec_step {
+        audio.write(AudioCueMessage(AudioCue::RollerStep));
+    }
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
