@@ -467,6 +467,18 @@ impl DifficultyProgress {
         config.stage(self.current_stage)
     }
 
+    /// Sets the stage directly (clamped to `0..=max_stage_idx`) and resets per-stage streak counters.
+    /// Returns `true` if `current_stage` actually changed.
+    pub fn set_stage(&mut self, stage: usize, max_stage_idx: usize) -> bool {
+        let clamped = stage.min(max_stage_idx);
+        if self.current_stage == clamped {
+            return false;
+        }
+        self.current_stage = clamped;
+        self.reset_stage_counters();
+        true
+    }
+
     /// Records a child's answer outcome and returns any stage transition triggered by `config`.
     pub fn record_outcome(
         &mut self,

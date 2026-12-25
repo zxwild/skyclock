@@ -117,12 +117,14 @@ impl UiScreenState {
 pub enum UiProfileAction {
     SelectProfile(Uuid),
     DeleteProfile(Uuid),
+    AdjustProfileStage { id: Uuid, delta: i32 },
     SaveEditorForm,
     SetLanguage(String),
     SelectScene(SceneId),
     SetAnswerClockScale(u16),
     SetAnswerPanelWidth(u16),
     SetHintsEnabled(bool),
+    SetRollerSteppersEnabled(bool),
 }
 
 #[derive(Component)]
@@ -133,6 +135,12 @@ struct ModalCardBody;
 
 #[derive(Component)]
 struct ProfileSelectBtn(Uuid);
+
+#[derive(Component)]
+struct ProfileStageStepBtn {
+    profile_id: Uuid,
+    delta: i32,
+}
 
 #[derive(Component)]
 struct ProfileEditBtn(Uuid);
@@ -374,6 +382,25 @@ fn process_ui_profile_actions(
                 }
             }
 
+            UiProfileAction::AdjustProfileStage { id, delta } => {
+                let total_stages = config.0.adaptive.stages.len();
+                if let Some(ref mut pm) = profiles
+                    && let Ok((_, true)) = pm.0.adjust_profile_stage(*id, *delta, total_stages)
+                {
+                    if pm.0.active_profile_id() == Some(*id) {
+                        sync_active_profile_into_runtime(
+                            pm,
+                            &config,
+                            &mut difficulty,
+                            &mut i18n,
+                            &mut windows,
+                        );
+                    }
+                    audio.write(AudioCueMessage(AudioCue::RollerStep));
+                    screen.dirty = true;
+                }
+            }
+
             UiProfileAction::SaveEditorForm => {
                 if let Some(ref mut pm) = profiles {
                     let result = if let Some(edit_id) = screen.editor.editing_id {
@@ -477,6 +504,16 @@ fn process_ui_profile_actions(
                     && let Err(err) = pm.0.set_hints_enabled(*enabled)
                 {
                     warn!("Failed to save hints setting: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
+            UiProfileAction::SetRollerSteppersEnabled(enabled) => {
+                config.0.roller_steppers_enabled = *enabled;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_roller_steppers_enabled(*enabled)
+                {
+                    warn!("Failed to save roller steppers setting: {err}");
                 }
                 audio.write(AudioCueMessage(AudioCue::ButtonClick));
                 screen.dirty = true;
@@ -806,15 +843,31 @@ fn sync_modal_scrollbar(
     }
 }
 
-fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResource, enabled: bool) {
-    let accent = if enabled {
+struct ToggleCardSpec {
+    name: &'static str,
+    badge: &'static str,
+    badge_font: f32,
+    title_key: &'static str,
+    desc_key: &'static str,
+    enabled: bool,
+    on_toggle: fn(bool) -> UiProfileAction,
+}
+
+fn spawn_toggle_card(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    spec: ToggleCardSpec,
+) {
+    let accent = if spec.enabled {
         palette::ANSWER_BTN_BG
     } else {
         palette::INK_MUTED
     };
+    let next_enabled = !spec.enabled;
+    let on_toggle = spec.on_toggle;
     scroll
         .spawn((
-            Name::new("HintsSwitch"),
+            Name::new(spec.name),
             Node {
                 width: percent(100),
                 flex_shrink: 0.,
@@ -826,7 +879,7 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
                 ..default()
             },
             BackgroundColor(palette::CARD_BG),
-            BorderColor::all(if enabled {
+            BorderColor::all(if spec.enabled {
                 accent
             } else {
                 palette::CARD_BORDER
@@ -834,7 +887,7 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
         ))
         .observe(
             move |_: On<PointerClick>, mut actions: MessageWriter<UiProfileAction>| {
-                actions.write(UiProfileAction::SetHintsEnabled(!enabled));
+                actions.write(on_toggle(next_enabled));
             },
         )
         .with_children(|row| {
@@ -852,8 +905,8 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
                 Pickable::IGNORE,
             ))
             .with_child((
-                Text::new("?"),
-                ui_font_bold(28.),
+                Text::new(spec.badge),
+                ui_font_bold(spec.badge_font),
                 TextColor(palette::DAY_ACTIVE_BG),
                 Pickable::IGNORE,
             ));
@@ -870,13 +923,13 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
             ))
             .with_children(|text| {
                 text.spawn((
-                    Text::new(i18n.0.tr("settings-hints-title")),
+                    Text::new(i18n.0.tr(spec.title_key)),
                     ui_font_bold(22.),
                     TextColor(palette::INK_DARK),
                     Pickable::IGNORE,
                 ));
                 text.spawn((
-                    Text::new(i18n.0.tr("settings-hints-desc")),
+                    Text::new(i18n.0.tr(spec.desc_key)),
                     ui_font(15.),
                     TextColor(palette::INK_MUTED),
                     Pickable::IGNORE,
@@ -889,7 +942,7 @@ fn spawn_hints_card(scroll: &mut ChildSpawnerCommands, i18n: &LocalizationResour
                     flex_shrink: 0.,
                     border_radius: BorderRadius::MAX,
                     padding: UiRect::all(px(4)),
-                    justify_content: if enabled {
+                    justify_content: if spec.enabled {
                         JustifyContent::End
                     } else {
                         JustifyContent::Start
@@ -1419,7 +1472,32 @@ fn spawn_interface_settings(
             icon: None,
         },
     );
-    spawn_hints_card(scroll, i18n, config.0.hints_enabled);
+    spawn_toggle_card(
+        scroll,
+        i18n,
+        ToggleCardSpec {
+            name: "HintsSwitch",
+            badge: "?",
+            badge_font: 28.,
+            title_key: "settings-hints-title",
+            desc_key: "settings-hints-desc",
+            enabled: config.0.hints_enabled,
+            on_toggle: UiProfileAction::SetHintsEnabled,
+        },
+    );
+    spawn_toggle_card(
+        scroll,
+        i18n,
+        ToggleCardSpec {
+            name: "RollerSteppersSwitch",
+            badge: "±",
+            badge_font: 28.,
+            title_key: "settings-steppers-title",
+            desc_key: "settings-steppers-desc",
+            enabled: config.0.roller_steppers_enabled,
+            on_toggle: UiProfileAction::SetRollerSteppersEnabled,
+        },
+    );
     let layout = &config.0.layout;
     spawn_percent_card(
         scroll,
@@ -1473,13 +1551,11 @@ fn build_profiles_modal(
                 let active_id = pm.0.active_profile_id();
                 for p in pm.0.profiles() {
                     let is_active = Some(p.id) == active_id;
+                    let stage_idx = p.difficulty.current_stage;
+                    let can_dec = stage_idx > 0;
+                    let can_inc = stage_idx + 1 < total_stages;
+                    let stage_label = format!("{}/{}", stage_idx + 1, total_stages);
                     let correct_str = i18n.0.format_correct_answers(p.stats.total_correct);
-                    let subtitle = format!(
-                        "{}/{}  •  {}",
-                        p.difficulty.current_stage + 1,
-                        total_stages,
-                        correct_str
-                    );
 
                     scroll
                         .spawn((
@@ -1492,7 +1568,7 @@ fn build_profiles_modal(
                                 flex_direction: FlexDirection::Row,
                                 justify_content: JustifyContent::SpaceBetween,
                                 align_items: AlignItems::Center,
-                                column_gap: Val::Px(12.0),
+                                column_gap: Val::Px(10.0),
                                 ..default()
                             },
                             BackgroundColor(if is_active {
@@ -1511,9 +1587,11 @@ fn build_profiles_modal(
                                 ProfileSelectBtn(p.id),
                                 Node {
                                     flex_grow: 1.0,
+                                    flex_basis: Val::Px(0.0),
+                                    min_width: Val::Px(0.0),
                                     flex_direction: FlexDirection::Row,
                                     align_items: AlignItems::Center,
-                                    column_gap: Val::Px(12.0),
+                                    column_gap: Val::Px(10.0),
                                     ..default()
                                 },
                             ))
@@ -1522,8 +1600,9 @@ fn build_profiles_modal(
                                 info.spawn((
                                     ImageNode::new(icons.avatar(&p.avatar_id)),
                                     Node {
-                                        width: Val::Px(46.0),
-                                        height: Val::Px(46.0),
+                                        width: Val::Px(44.0),
+                                        height: Val::Px(44.0),
+                                        flex_shrink: 0.0,
                                         ..default()
                                     },
                                     Pickable::IGNORE,
@@ -1531,6 +1610,8 @@ fn build_profiles_modal(
                                 info.spawn((
                                     Node {
                                         flex_direction: FlexDirection::Column,
+                                        min_width: Val::Px(0.0),
+                                        flex_shrink: 1.0,
                                         row_gap: Val::Px(2.0),
                                         ..default()
                                     },
@@ -1539,17 +1620,98 @@ fn build_profiles_modal(
                                 .with_children(|txt| {
                                     txt.spawn((
                                         Text::new(p.name.clone()),
-                                        ui_font(21.0),
+                                        ui_font(20.0),
                                         TextColor(palette::INK_DARK),
                                         Pickable::IGNORE,
                                     ));
                                     txt.spawn((
-                                        Text::new(subtitle),
-                                        ui_font(15.0),
+                                        Text::new(correct_str),
+                                        ui_font(14.0),
                                         TextColor(palette::INK_MUTED),
                                         Pickable::IGNORE,
                                     ));
                                 });
+                            });
+
+                            // Player difficulty level stepper: [ − ] 3/20 [ + ]
+                            row.spawn(Node {
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Center,
+                                column_gap: Val::Px(4.0),
+                                flex_shrink: 0.0,
+                                ..default()
+                            })
+                            .with_children(|lvl| {
+                                let step_btn =
+                                    |parent: &mut ChildSpawnerCommands,
+                                     name: String,
+                                     label: &'static str,
+                                     delta: i32,
+                                     enabled: bool| {
+                                        let bg = if enabled {
+                                            palette::STEP_BTN_BG
+                                        } else {
+                                            Color::srgba(0.88, 0.84, 0.76, 0.55)
+                                        };
+                                        let ink = if enabled {
+                                            palette::INK_DARK
+                                        } else {
+                                            Color::srgba(0.45, 0.43, 0.40, 0.55)
+                                        };
+                                        parent
+                                            .spawn((
+                                                Name::new(name),
+                                                ProfileStageStepBtn {
+                                                    profile_id: p.id,
+                                                    delta,
+                                                },
+                                                Node {
+                                                    width: Val::Px(34.0),
+                                                    height: Val::Px(34.0),
+                                                    border: UiRect::all(Val::Px(2.0)),
+                                                    border_radius: BorderRadius::all(Val::Px(10.0)),
+                                                    justify_content: JustifyContent::Center,
+                                                    align_items: AlignItems::Center,
+                                                    ..default()
+                                                },
+                                                BackgroundColor(bg),
+                                                BorderColor::all(palette::CARD_BORDER),
+                                            ))
+                                            .observe(on_click_profile_stage_step)
+                                            .with_children(|btn| {
+                                                btn.spawn((
+                                                    Text::new(label),
+                                                    ui_font_bold(20.0),
+                                                    TextColor(ink),
+                                                    Pickable::IGNORE,
+                                                ));
+                                            });
+                                    };
+
+                                step_btn(
+                                    lvl,
+                                    format!("ProfileStageDec_{}", p.id),
+                                    "−",
+                                    -1,
+                                    can_dec,
+                                );
+                                lvl.spawn((
+                                    Node {
+                                        min_width: Val::Px(48.0),
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        padding: UiRect::axes(Val::Px(4.0), Val::Px(2.0)),
+                                        ..default()
+                                    },
+                                    Pickable::IGNORE,
+                                ))
+                                .with_child((
+                                    Text::new(stage_label),
+                                    ui_font_bold(16.0),
+                                    TextColor(palette::INK_DARK),
+                                    Pickable::IGNORE,
+                                ));
+                                step_btn(lvl, format!("ProfileStageInc_{}", p.id), "+", 1, can_inc);
                             });
 
                             row.spawn((
@@ -1557,6 +1719,7 @@ fn build_profiles_modal(
                                 Node {
                                     padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
                                     border_radius: BorderRadius::all(Val::Px(12.0)),
+                                    flex_shrink: 0.0,
                                     ..default()
                                 },
                                 BackgroundColor(palette::PRIMARY_BTN),
@@ -1576,6 +1739,7 @@ fn build_profiles_modal(
                                 Node {
                                     padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
                                     border_radius: BorderRadius::all(Val::Px(12.0)),
+                                    flex_shrink: 0.0,
                                     ..default()
                                 },
                                 BackgroundColor(palette::DANGER_BTN),
@@ -2186,6 +2350,19 @@ fn on_click_delete_profile(
 ) {
     if let Ok(btn) = q.get(trigger.entity) {
         actions.write(UiProfileAction::DeleteProfile(btn.0));
+    }
+}
+
+fn on_click_profile_stage_step(
+    trigger: On<PointerClick>,
+    q: Query<&ProfileStageStepBtn>,
+    mut actions: MessageWriter<UiProfileAction>,
+) {
+    if let Ok(btn) = q.get(trigger.entity) {
+        actions.write(UiProfileAction::AdjustProfileStage {
+            id: btn.profile_id,
+            delta: btn.delta,
+        });
     }
 }
 

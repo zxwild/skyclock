@@ -14,6 +14,7 @@ pub struct AnswerPanelMetrics {
     pub mode: PanelMode,
     pub show_seconds: bool,
     pub twelve_hour: bool,
+    pub show_steppers: bool,
     pub padding: f32,
     pub border: f32,
     pub content_width: f32,
@@ -58,6 +59,16 @@ impl AnswerPanelMetrics {
     pub const LINE_HEIGHT: f32 = 1.1;
 
     pub fn compute(width: f32, height: f32, show_seconds: bool, twelve_hour: bool) -> Self {
+        Self::compute_with_steppers(width, height, show_seconds, twelve_hour, true)
+    }
+
+    pub fn compute_with_steppers(
+        width: f32,
+        height: f32,
+        show_seconds: bool,
+        twelve_hour: bool,
+        show_steppers: bool,
+    ) -> Self {
         // 422 = 2*24 padding + 4 border + 3*104 columns + 2*13 colons + 4*8 gaps.
         let mode = if width >= 422. {
             PanelMode::Regular
@@ -81,10 +92,27 @@ impl AnswerPanelMetrics {
         let column_width = ((content_width - (columns - 1.) * (colon_width + 2. * column_gap))
             / columns)
             .min(column_max);
+        let column_row_gap = px(4., 6.);
+        let step_height = px(42., 46.);
+        let base_drum_height = px(114., 166.);
+        let (drum_height, drum_radius, cap_height) = if show_steppers {
+            (base_drum_height, px(44., 64.), px(17., 26.))
+        } else {
+            // Reclaim the exact height of the two hidden stepper buttons and their gaps so
+            // the drum expands organically to reveal 5 readable digits while preserving the
+            // column's vertical center and colon alignment.
+            let expanded_height = base_drum_height + 2. * step_height + 2. * column_row_gap;
+            (
+                expanded_height,
+                (expanded_height * 0.455).round(),
+                px(26., 38.),
+            )
+        };
         let mut m = Self {
             mode,
             show_seconds,
             twelve_hour,
+            show_steppers,
             padding,
             border,
             content_width,
@@ -98,15 +126,15 @@ impl AnswerPanelMetrics {
             column_min: column_width.clamp(48., 104.),
             column_max,
             column_gap,
-            column_row_gap: px(4., 6.),
+            column_row_gap,
             label_font: font(16., 24.),
-            step_height: px(42., 46.),
+            step_height,
             step_font: font(24., 30.),
-            drum_height: px(114., 166.),
-            drum_radius: px(44., 64.),
+            drum_height,
+            drum_radius,
             digits: font(25., 40.),
             band_height: px(36., 54.),
-            cap_height: px(17., 26.),
+            cap_height,
             colon_width,
             colon_font: font(23., 38.),
             colon_margin: px(22., 32.),
@@ -134,11 +162,12 @@ impl AnswerPanelMetrics {
     }
 
     pub fn column_height(&self) -> f32 {
-        self.label_font * 1.2
-            + 2.
-            + self.drum_height
-            + 2. * self.step_height
-            + 3. * self.column_row_gap
+        let steppers = if self.show_steppers {
+            2. * self.step_height + 2. * self.column_row_gap
+        } else {
+            0.
+        };
+        self.label_font * 1.2 + 2. + self.drum_height + steppers + self.column_row_gap
     }
 
     /// Reserve two heading lines and the longest bundled correction, including seconds.

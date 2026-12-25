@@ -7,6 +7,8 @@ default_scene = "desert"
 
 # Show tappable hints for missing dial numbers until a player changes this in Settings.
 hints_enabled = false
+# Show − and + stepper buttons above/below answer rollers until changed in Settings.
+roller_steppers_enabled = true
 
 [day_periods]
 # Centralized 12-hour Day / Night boundaries shared by all scenes and 12h answer checking.

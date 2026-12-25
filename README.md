@@ -2,6 +2,8 @@
 
 SkyClock is a desktop game that teaches children to read an analog clock. The scenery and music follow the time on the dial. A sunrise or a light in a cottage window can help a child tell 6 AM from 6 PM.
 
+Play the web version (WebGPU) directly in your browser: https://zxwild.github.io/skyclock/
+
 ![Alpine Mountains at 10:10 in the morning, with the answer wheels and time-of-day buttons](docs/screenshots/alpine-morning.png)
 
 ## How to play

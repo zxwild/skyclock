@@ -226,33 +226,65 @@ impl RollerWheel {
         self.continuous_pos = (self.continuous_pos + diff * blend).rem_euclid(n);
     }
 
+    /// Cylinder angular spacing per slot when steppers are hidden and the taller drum
+    /// displays 5 clearly readable numbers (`-2..=2`) plus softly fading edge numbers (`±3`).
+    pub const EXPANDED_SLOT_ANGLE_RAD: f32 = 0.48;
+
     /// Projects the 5 visible cylindrical drum slots (`offset in -2..=2`) onto the UI plane.
     pub fn visible_slots(&self, drum_radius_px: f32) -> [DrumSlotProjection; 5] {
+        let extended = self.visible_slots_extended(drum_radius_px, false);
+        [
+            extended[1],
+            extended[2],
+            extended[3],
+            extended[4],
+            extended[5],
+        ]
+    }
+
+    /// Projects 7 cylindrical drum slots (`offset in -3..=3`) onto the UI plane.
+    ///
+    /// When `expanded` is `false` (stepper buttons visible), only `-2..=2` are visible at 45°
+    /// spacing (matching [`Self::visible_slots`]) and the outer `±3` slots stay transparent.
+    /// When `expanded` is `true` (stepper buttons hidden), the taller drum uses tighter angular
+    /// spacing so 5 full numbers (`-2..=2`) are clearly readable and `±3` glide smoothly in.
+    pub fn visible_slots_extended(
+        &self,
+        drum_radius_px: f32,
+        expanded: bool,
+    ) -> [DrumSlotProjection; 7] {
         let n = self.values.len() as i32;
         let base_idx = self.continuous_pos.floor() as i32;
         let frac = self.continuous_pos - base_idx as f32;
 
         // If the roller only has 1 allowed value (e.g. step=60), keep center clean and hide neighbors.
         let single_value = n <= 1;
+        let angle_step = if expanded {
+            Self::EXPANDED_SLOT_ANGLE_RAD
+        } else {
+            FRAC_PI_4
+        };
+        let alpha_power = if expanded { 1.55 } else { 1.65 };
 
-        [-2_i32, -1, 0, 1, 2].map(|slot_offset| {
+        [-3_i32, -2, -1, 0, 1, 2, 3].map(|slot_offset| {
             let signed_dist = slot_offset as f32 - frac;
             let idx = (base_idx + slot_offset).rem_euclid(n) as usize;
             let value = self.values[idx];
 
-            // Map signed slot distance onto cylinder angle (~45 deg per slot).
-            let theta = (signed_dist * FRAC_PI_4).clamp(-1.45, 1.45);
+            let theta = (signed_dist * angle_step).clamp(-1.45, 1.45);
             let cos_t = theta.cos().max(0.0);
             let sin_t = theta.sin();
 
-            // Higher values appear below center when scrolling upward (+delta brings next value up to center).
+            // Higher values appear below center; smaller values appear above center.
             let y_offset_px = sin_t * drum_radius_px;
             let scale_y = (cos_t * 0.92 + 0.08).clamp(0.18, 1.0);
             let scale_x = (0.78 + 0.22 * cos_t).clamp(0.78, 1.0);
-            let alpha = if single_value && slot_offset != 0 {
+            let hidden_slot =
+                (single_value && slot_offset != 0) || (!expanded && slot_offset.abs() > 2);
+            let alpha = if hidden_slot {
                 0.0
             } else {
-                cos_t.powf(1.65)
+                cos_t.powf(alpha_power)
             };
 
             DrumSlotProjection {

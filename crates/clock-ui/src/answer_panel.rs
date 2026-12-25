@@ -255,7 +255,10 @@ impl PanelPart {
                 node.width = px(m.colon_width);
                 node.flex_shrink = 0.;
             }
-            Self::Step => node.height = px(m.step_height),
+            Self::Step => {
+                node.display = visible(m.show_steppers);
+                node.height = px(m.step_height);
+            }
             Self::Drum => node.height = px(m.drum_height),
             Self::Band => node.height = px(m.band_height),
             Self::Cap => node.height = px(m.cap_height),
@@ -295,8 +298,10 @@ impl PanelPart {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_panel_metrics(
     layout: Res<LayoutState>,
+    config: Res<GameConfigResource>,
     i18n: Res<LocalizationResource>,
     mut input: ResMut<AnswerInputState>,
     mut metrics: ResMut<AnswerPanelMetrics>,
@@ -304,11 +309,12 @@ fn apply_panel_metrics(
     mut labels: Query<(&PanelLabel, &mut TextFont, &mut Text)>,
 ) {
     let size = layout.panel_size_ui();
-    let next = AnswerPanelMetrics::compute(
+    let next = AnswerPanelMetrics::compute_with_steppers(
         size.x,
         size.y,
         input.show_second_hand,
         input.time_format == TimeFormat::TwelveHour,
+        config.0.roller_steppers_enabled,
     );
     let resized = metrics.is_added() || next != *metrics;
     if !resized && !i18n.is_changed() {
@@ -319,7 +325,11 @@ fn apply_panel_metrics(
         for (part, mut node) in &mut parts {
             part.apply(&mut node, &next);
         }
-        let step = 42. * next.drum_radius / 64.;
+        let step = if next.show_steppers {
+            42. * next.drum_radius / 64.
+        } else {
+            next.drum_radius * RollerWheel::EXPANDED_SLOT_ANGLE_RAD.sin()
+        };
         for kind in [RollerKind::Hour, RollerKind::Minute, RollerKind::Second] {
             input.wheel_mut(kind).set_pixels_per_step(step);
         }
@@ -397,6 +407,7 @@ fn wrapped(justify: Justify) -> impl Bundle {
 fn spawn_answer_panel_ui(
     mut commands: Commands,
     layout: Res<LayoutState>,
+    config: Res<GameConfigResource>,
     root_q: Query<Entity, With<AnswerPanelRoot>>,
     slot_q: Query<Entity, With<AnswerPanelContentSlot>>,
     difficulty: Res<ActiveDifficulty>,
@@ -405,11 +416,12 @@ fn spawn_answer_panel_ui(
     commands.insert_resource(AnswerInputState::from_stage(&difficulty.stage));
 
     let panel = layout.panel_size_ui();
-    commands.insert_resource(AnswerPanelMetrics::compute(
+    commands.insert_resource(AnswerPanelMetrics::compute_with_steppers(
         panel.x,
         panel.y,
         difficulty.stage.show_second_hand,
         difficulty.stage.time_format == TimeFormat::TwelveHour,
+        config.0.roller_steppers_enabled,
     ));
     let (Ok(slot), Ok(root)) = (slot_q.single(), root_q.single()) else {
         return;
@@ -656,9 +668,10 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
                     ));
                 });
 
-            // Large "+" step button above roller.
+            // Large "−" step button above roller (matches smaller numbers shown above center).
             col.spawn((
-                RollerStepButton { kind, delta: 1 },
+                Name::new(format!("RollerStepDec_{kind:?}")),
+                RollerStepButton { kind, delta: -1 },
                 PanelPart::Step,
                 Node {
                     border: UiRect::all(Val::Px(2.0)),
@@ -675,7 +688,7 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
             .observe(on_out_step_button)
             .with_children(|btn| {
                 btn.spawn((
-                    Text::new("+"),
+                    Text::new("−"),
                     PanelLabel::Step,
                     ui_font(16.),
                     TextColor(palette::INK_DARK),
@@ -720,8 +733,8 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
                     Pickable::IGNORE,
                 ));
 
-                // 5 visible cylindrical slots projected smoothly via UiTransform.
-                for slot_idx in 0..5 {
+                // 7 cylindrical slots (-3..=3) projected smoothly via UiTransform (outer ±3 show when steppers are hidden).
+                for slot_idx in 0..7 {
                     drum.spawn((
                         RollerSlotLabel { kind, slot_idx },
                         PanelLabel::Digits,
@@ -767,9 +780,10 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
                 ));
             });
 
-            // Large "−" step button below roller.
+            // Large "+" step button below roller (matches larger numbers shown below center).
             col.spawn((
-                RollerStepButton { kind, delta: -1 },
+                Name::new(format!("RollerStepInc_{kind:?}")),
+                RollerStepButton { kind, delta: 1 },
                 PanelPart::Step,
                 Node {
                     border: UiRect::all(Val::Px(2.0)),
@@ -786,7 +800,7 @@ fn spawn_roller_column(parent: &mut ChildSpawnerCommands, kind: RollerKind) {
             .observe(on_out_step_button)
             .with_children(|btn| {
                 btn.spawn((
-                    Text::new("−"),
+                    Text::new("+"),
                     PanelLabel::Step,
                     ui_font(16.),
                     TextColor(palette::INK_DARK),
@@ -1079,10 +1093,17 @@ fn render_rollers_and_controls(
         *border = BorderColor::all(accent_for(drum.0));
     }
 
-    // Project all 3 volumetric drums onto their 5 visible UI slots.
-    let hour_slots = input.hour.visible_slots(metrics.drum_radius);
-    let min_slots = input.minute.visible_slots(metrics.drum_radius);
-    let sec_slots = input.second.visible_slots(metrics.drum_radius);
+    // Project all 3 volumetric drums onto their 7 cylindrical UI slots.
+    let expanded = !metrics.show_steppers;
+    let hour_slots = input
+        .hour
+        .visible_slots_extended(metrics.drum_radius, expanded);
+    let min_slots = input
+        .minute
+        .visible_slots_extended(metrics.drum_radius, expanded);
+    let sec_slots = input
+        .second
+        .visible_slots_extended(metrics.drum_radius, expanded);
     let pad_hour = input.time_format == TimeFormat::TwentyFourHour;
 
     for (slot_meta, mut text, mut color, mut ui_tr) in &mut slot_q {

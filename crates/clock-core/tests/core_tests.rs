@@ -1168,6 +1168,8 @@ fn all_bundled_locales_have_complete_key_parity() {
         "settings-tab-interface",
         "settings-hints-title",
         "settings-hints-desc",
+        "settings-steppers-title",
+        "settings-steppers-desc",
         "settings-clock-scale-title",
         "settings-clock-scale-desc",
         "scene-select-title",
@@ -1400,4 +1402,78 @@ fn in_memory_and_boxed_profile_storage_round_trip() {
     assert_eq!(mgr.active_profile_id(), Some(id));
     assert_eq!(mgr.effective_language(), "ru");
     assert_eq!(mgr.answer_panel_width_percent(), 35);
+}
+
+#[test]
+fn roller_steppers_default_on_and_persist_in_saves() {
+    let source = fs::read_to_string(workspace_root().join("config/default_config.toml")).unwrap();
+    assert!(GameConfig::default().roller_steppers_enabled);
+    assert!(
+        GameConfig::from_toml_str(&source)
+            .unwrap()
+            .roller_steppers_enabled
+    );
+    assert!(
+        GameConfig::from_toml_str(&source.replace("roller_steppers_enabled = true", ""))
+            .unwrap()
+            .roller_steppers_enabled
+    );
+    let disabled_cfg = GameConfig::from_toml_str(&source.replace(
+        "roller_steppers_enabled = true",
+        "roller_steppers_enabled = false",
+    ))
+    .unwrap();
+    assert!(!disabled_cfg.roller_steppers_enabled);
+
+    let tmp = TempDir::new().unwrap();
+    let paths = StoragePaths::from_root(tmp.path());
+    let storage = JsonFileStorage::new(paths);
+    let mut mgr = ProfileManager::load_or_init(storage.clone(), "en").unwrap();
+    assert_eq!(mgr.roller_steppers_enabled(), None);
+    mgr.set_roller_steppers_enabled(false).unwrap();
+    let reloaded = ProfileManager::load_or_init(storage, "en").unwrap();
+    assert_eq!(reloaded.roller_steppers_enabled(), Some(false));
+}
+
+#[test]
+fn profile_stage_can_be_adjusted_with_clamping_and_persists() {
+    let tmp = TempDir::new().unwrap();
+    let storage = JsonFileStorage::new(StoragePaths::from_root(tmp.path()));
+    let mut mgr = ProfileManager::load_or_init(storage.clone(), "en").unwrap();
+    let id = mgr.create_profile("Leo", "lion").unwrap().id;
+    let total_stages = 20;
+
+    // Clamped at minimum stage 0.
+    assert_eq!(
+        mgr.adjust_profile_stage(id, -1, total_stages).unwrap(),
+        (0, false)
+    );
+    // Increment twice -> stage 2.
+    assert_eq!(
+        mgr.adjust_profile_stage(id, 1, total_stages).unwrap(),
+        (1, true)
+    );
+    assert_eq!(
+        mgr.adjust_profile_stage(id, 1, total_stages).unwrap(),
+        (2, true)
+    );
+    // Decrement once -> stage 1.
+    assert_eq!(
+        mgr.adjust_profile_stage(id, -1, total_stages).unwrap(),
+        (1, true)
+    );
+    // Jump to max and clamp.
+    assert_eq!(
+        mgr.adjust_profile_stage(id, 50, total_stages).unwrap(),
+        (19, true)
+    );
+    assert_eq!(
+        mgr.adjust_profile_stage(id, 1, total_stages).unwrap(),
+        (19, false)
+    );
+
+    let reloaded = ProfileManager::load_or_init(storage, "en").unwrap();
+    let profile = reloaded.profiles().iter().find(|p| p.id == id).unwrap();
+    assert_eq!(profile.difficulty.current_stage, 19);
+    assert_eq!(profile.stats.highest_stage_reached, 19);
 }

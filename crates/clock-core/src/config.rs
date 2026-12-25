@@ -506,6 +506,10 @@ pub(crate) fn default_language() -> String {
     DEFAULT_LANGUAGE.to_owned()
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// Root centralized game configuration loadable from TOML.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameConfig {
@@ -515,6 +519,9 @@ pub struct GameConfig {
     /// Optional, tap-to-reveal hints for unlabelled hands.
     #[serde(default)]
     pub hints_enabled: bool,
+    /// Whether to show `−` and `+` stepper buttons on the answer panel rollers.
+    #[serde(default = "default_true")]
+    pub roller_steppers_enabled: bool,
     pub day_periods: DayPeriodConfig,
     pub diurnal: DiurnalConfig,
     pub layout: LayoutConfig,
@@ -529,6 +536,7 @@ impl Default for GameConfig {
             default_language: default_language(),
             default_scene: "desert".to_string(),
             hints_enabled: false,
+            roller_steppers_enabled: true,
             day_periods: DayPeriodConfig::default(),
             diurnal: DiurnalConfig::default(),
             layout: LayoutConfig::default(),

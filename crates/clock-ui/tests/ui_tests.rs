@@ -433,12 +433,16 @@ fn settings_tabs_group_cards_and_restore_the_page_on_back() {
     click(app.world_mut(), "SettingsInterfaceTab");
     app.update();
     let interface = cards(app.world_mut());
-    assert_eq!(interface.len(), 4);
+    assert_eq!(interface.len(), 5);
     assert_eq!(
         Some(interface[0]),
         find(app.world_mut(), "scene-select-title")
     );
     assert_eq!(Some(interface[1]), find(app.world_mut(), "HintsSwitch"));
+    assert_eq!(
+        Some(interface[2]),
+        find(app.world_mut(), "RollerSteppersSwitch")
+    );
     assert!(find(app.world_mut(), "profile-title").is_none());
     click(app.world_mut(), "scene-select-title");
     app.update();
@@ -760,4 +764,163 @@ fn hints_switch_persists_and_taps_reveal_only_one_hand_until_the_next_question()
     app.update();
     assert!(!app.world().resource::<GameConfigResource>().0.hints_enabled);
     assert_eq!(reload(), Some(false));
+}
+
+#[test]
+fn roller_steppers_have_minus_on_top_plus_on_bottom_and_hide_expands_drum_digits() {
+    use clock_engine::resources::GameConfigResource;
+    use clock_ui::answer_panel::AnswerInputState;
+    use clock_ui::panel_metrics::AnswerPanelMetrics;
+    use clock_ui::roller_model::RollerWheel;
+
+    fn child_text(world: &mut World, name: &str) -> String {
+        let root = find(world, name).unwrap();
+        world
+            .get::<Children>(root)
+            .unwrap()
+            .iter()
+            .find_map(|e| world.get::<Text>(e))
+            .unwrap()
+            .0
+            .clone()
+    }
+
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+    app.update();
+
+    // 1. Verify top stepper is "−" (decrements) and bottom stepper is "+" (increments)
+    //    matching the drum order where smaller values sit above and larger values sit below.
+    let col = find(app.world_mut(), "RollerColumn_Hour").unwrap();
+    let dec = find(app.world_mut(), "RollerStepDec_Hour").unwrap();
+    let drum = find(app.world_mut(), "RollerDrum_Hour").unwrap();
+    let inc = find(app.world_mut(), "RollerStepInc_Hour").unwrap();
+    let col_children: Vec<Entity> = app.world().get::<Children>(col).unwrap().iter().collect();
+    let pos = |e: Entity| col_children.iter().position(|&c| c == e).unwrap();
+    assert!(pos(dec) < pos(drum) && pos(drum) < pos(inc));
+    assert_eq!(child_text(app.world_mut(), "RollerStepDec_Hour"), "−");
+    assert_eq!(child_text(app.world_mut(), "RollerStepInc_Hour"), "+");
+
+    // In 12h mode starting at 12: top "−" goes to 11, bottom "+" returns to 12 then 1.
+    assert_eq!(app.world().resource::<AnswerInputState>().hour.value(), 12);
+    click(app.world_mut(), "RollerStepDec_Hour");
+    app.update();
+    assert_eq!(app.world().resource::<AnswerInputState>().hour.value(), 11);
+    click(app.world_mut(), "RollerStepInc_Hour");
+    app.update();
+    assert_eq!(app.world().resource::<AnswerInputState>().hour.value(), 12);
+    click(app.world_mut(), "RollerStepInc_Hour");
+    app.update();
+    assert_eq!(app.world().resource::<AnswerInputState>().hour.value(), 1);
+
+    let before_metrics = *app.world().resource::<AnswerPanelMetrics>();
+    assert!(before_metrics.show_steppers);
+
+    // 2. Toggle RollerSteppersSwitch off in Settings -> Interface.
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    app.update();
+    click(app.world_mut(), "SettingsInterfaceTab");
+    app.update();
+    click(app.world_mut(), "RollerSteppersSwitch");
+    app.update();
+
+    assert!(
+        !app.world()
+            .resource::<GameConfigResource>()
+            .0
+            .roller_steppers_enabled
+    );
+    let after_metrics = *app.world().resource::<AnswerPanelMetrics>();
+    assert!(!after_metrics.show_steppers);
+    assert!(after_metrics.drum_height > before_metrics.drum_height + 70.);
+    assert!(after_metrics.drum_radius > before_metrics.drum_radius + 20.);
+    assert!(
+        (after_metrics.column_height() - before_metrics.column_height()).abs() < 0.01,
+        "hiding steppers should reclaim exact column height without shifting colons"
+    );
+    assert_eq!(app.world().get::<Node>(dec).unwrap().display, Display::None);
+    assert_eq!(app.world().get::<Node>(inc).unwrap().display, Display::None);
+
+    // Expanded drum should display 5 clearly visible numbers (-2..=2) vs 3 in compact mode.
+    let wheel = RollerWheel::new((0..60).collect());
+    let compact_visible = wheel
+        .visible_slots_extended(before_metrics.drum_radius, false)
+        .iter()
+        .filter(|s| s.alpha > 0.25)
+        .count();
+    let expanded_visible = wheel
+        .visible_slots_extended(after_metrics.drum_radius, true)
+        .iter()
+        .filter(|s| s.alpha > 0.25)
+        .count();
+    assert_eq!(compact_visible, 3);
+    assert_eq!(expanded_visible, 5);
+
+    // Persisted in ProfileManager storage.
+    let saved = ProfileManager::load_or_init(
+        JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+        "en",
+    )
+    .unwrap();
+    assert_eq!(saved.roller_steppers_enabled(), Some(false));
+}
+
+#[test]
+fn profile_modal_stage_buttons_adjust_player_level_and_sync_runtime() {
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+
+    let active_id = {
+        let mut pm = app.world_mut().resource_mut::<ProfileManagerResource>();
+        if let Some(id) = pm.0.active_profile_id() {
+            id
+        } else {
+            pm.0.create_profile("Mia", "fox").unwrap().id
+        }
+    };
+    assert_eq!(app.world().resource::<ActiveDifficulty>().stage_index, 0);
+
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Profiles);
+    app.update();
+
+    let inc_name = format!("ProfileStageInc_{active_id}");
+    let dec_name = format!("ProfileStageDec_{active_id}");
+    assert!(find(app.world_mut(), &inc_name).is_some());
+    assert!(find(app.world_mut(), &dec_name).is_some());
+
+    // Clicking "+" twice promotes the active player to stage 2 (displayed as 3/20).
+    click(app.world_mut(), &inc_name);
+    app.update();
+    click(app.world_mut(), &inc_name);
+    app.update();
+    assert_eq!(app.world().resource::<ActiveDifficulty>().stage_index, 2);
+
+    // Clicking "−" once brings them back to stage 1 (displayed as 2/20).
+    click(app.world_mut(), &dec_name);
+    app.update();
+    assert_eq!(app.world().resource::<ActiveDifficulty>().stage_index, 1);
+
+    // Reload from disk to confirm persistence.
+    let saved = ProfileManager::load_or_init(
+        JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+        "en",
+    )
+    .unwrap();
+    assert_eq!(
+        saved
+            .profiles()
+            .iter()
+            .find(|p| p.id == active_id)
+            .unwrap()
+            .difficulty
+            .current_stage,
+        1
+    );
 }

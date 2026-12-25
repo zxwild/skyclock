@@ -107,6 +107,9 @@ pub fn apply_saved_preferences(
         if let Some(enabled) = mgr.hints_enabled() {
             config.hints_enabled = enabled;
         }
+        if let Some(enabled) = mgr.roller_steppers_enabled() {
+            config.roller_steppers_enabled = enabled;
+        }
     }
 }
 

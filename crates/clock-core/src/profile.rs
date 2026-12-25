@@ -138,6 +138,9 @@ pub struct SaveData {
     /// None follows the installation default until explicitly set in Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hints_enabled: Option<bool>,
+    /// None follows the installation default (`true`) until explicitly toggled in Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roller_steppers_enabled: Option<bool>,
     /// Saved answer-mode clock scale percentage (`50..=120`, default `100`).
     #[serde(default = "default_answer_clock_scale_percent")]
     pub answer_clock_scale_percent: u16,
@@ -157,6 +160,7 @@ impl SaveData {
             active_profile_id: None,
             global_language: default_language.into(),
             hints_enabled: None,
+            roller_steppers_enabled: None,
             answer_clock_scale_percent: DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
             answer_panel_width_percent: DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
             window_size: None,
@@ -318,6 +322,37 @@ impl<S: ProfileStorage> ProfileManager<S> {
         self.save()
     }
 
+    /// Manually adjusts a profile's difficulty stage by `delta` (`-1` or `+1`), clamped to
+    /// `0..total_stages`, resetting per-stage counters and auto-saving when the stage changes.
+    /// Returns `(resulting_stage, changed)`.
+    pub fn adjust_profile_stage(
+        &mut self,
+        id: Uuid,
+        delta: i32,
+        total_stages: usize,
+    ) -> CoreResult<(usize, bool)> {
+        let pos = self
+            .data
+            .profiles
+            .iter()
+            .position(|p| p.id == id)
+            .ok_or(CoreError::ProfileNotFound(id))?;
+        let max_idx = total_stages.saturating_sub(1);
+        let current = self.data.profiles[pos].difficulty.current_stage as i64;
+        let target = (current + i64::from(delta)).clamp(0, max_idx as i64) as usize;
+        let changed = self.data.profiles[pos]
+            .difficulty
+            .set_stage(target, max_idx);
+        if changed {
+            let stage = self.data.profiles[pos].difficulty.current_stage;
+            if stage > self.data.profiles[pos].stats.highest_stage_reached {
+                self.data.profiles[pos].stats.highest_stage_reached = stage;
+            }
+            self.save()?;
+        }
+        Ok((self.data.profiles[pos].difficulty.current_stage, changed))
+    }
+
     /// Updates the global fallback language and auto-saves.
     pub fn set_global_language(&mut self, language: impl Into<String>) -> CoreResult<()> {
         self.data.global_language = language.into();
@@ -349,6 +384,15 @@ impl<S: ProfileStorage> ProfileManager<S> {
 
     pub fn set_hints_enabled(&mut self, enabled: bool) -> CoreResult<()> {
         self.data.hints_enabled = Some(enabled);
+        self.save()
+    }
+
+    pub fn roller_steppers_enabled(&self) -> Option<bool> {
+        self.data.roller_steppers_enabled
+    }
+
+    pub fn set_roller_steppers_enabled(&mut self, enabled: bool) -> CoreResult<()> {
+        self.data.roller_steppers_enabled = Some(enabled);
         self.save()
     }
 
