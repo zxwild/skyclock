@@ -634,6 +634,8 @@ fn wind_timbres_have_pure_tone_without_hiss_and_limiter_is_smooth() {
     //    white-noise hiss across both mid (440 Hz) and high (880 Hz) registers.
     let wind_timbres = [
         Timbre::DesertFlute,
+        Timbre::Ocarina,
+        Timbre::WarmPad,
         Timbre::SteamWhistle,
         Timbre::CastleBrass,
         Timbre::Accordion,
@@ -1149,6 +1151,97 @@ fn alpine_waltz_wraps_with_headroom_in_all_four_arrangements() {
     }
     check_loop_and_jingles(
         "mountains",
+        score.duration_sec,
+        &[(0., 0.), (1., 0.), (0.5, 1.), (0.5, -1.)],
+    );
+}
+
+#[test]
+fn beach_riviera_rich_loop_spans_24s_with_all_roles_and_zero_hf_noise() {
+    let registry = MusicProfileRegistry::default();
+    let profile = registry.get("beach");
+    let score = profile
+        .rich_loop
+        .as_ref()
+        .expect("Riviera Breeze rich loop");
+    assert!(
+        (score.duration_sec - 24.0).abs() < 0.01,
+        "expected 24s loop, got {}s",
+        score.duration_sec
+    );
+    assert!(
+        score.notes.len() >= 280,
+        "expected >= 280 notes, got {}",
+        score.notes.len()
+    );
+    assert!(
+        score
+            .notes
+            .iter()
+            .all(|n| (0.0..score.duration_sec).contains(&n.note.start_sec))
+    );
+    for role in [
+        LoopVoiceRole::Bass,
+        LoopVoiceRole::Pad,
+        LoopVoiceRole::Ostinato,
+        LoopVoiceRole::Melody,
+        LoopVoiceRole::Sparkle,
+        LoopVoiceRole::Percussion,
+        LoopVoiceRole::Morning,
+        LoopVoiceRole::DayAmbience,
+        LoopVoiceRole::Evening,
+        LoopVoiceRole::NightAmbience,
+    ] {
+        assert!(
+            score.notes.iter().any(|n| n.role == role),
+            "beach loop missing role {role:?}"
+        );
+    }
+    // Zero white-noise timbres in the Mediterranean arrangement.
+    for n in &score.notes {
+        assert!(
+            !matches!(
+                n.note.timbre,
+                Timbre::NoiseBrush | Timbre::Shaker | Timbre::Waterfall
+            ),
+            "unexpected noise timbre {:?} in beach loop",
+            n.note.timbre
+        );
+    }
+    // Verify no semitone clashes among simultaneous harmonic notes (Pad + Ostinato + Bass).
+    let harmonic: Vec<&clock_audio::music::RichLoopNote> = score
+        .notes
+        .iter()
+        .filter(|n| {
+            matches!(
+                n.role,
+                LoopVoiceRole::Bass | LoopVoiceRole::Pad | LoopVoiceRole::Ostinato
+            )
+        })
+        .collect();
+    for (i, a) in harmonic.iter().enumerate() {
+        let a_end = a.note.start_sec + a.note.duration_sec;
+        let a_pc = (a.note.midi.round() as i32).rem_euclid(12);
+        for b in harmonic.iter().skip(i + 1) {
+            let b_end = b.note.start_sec + b.note.duration_sec;
+            if a.note.start_sec < b_end - 0.05 && b.note.start_sec < a_end - 0.05 {
+                let b_pc = (b.note.midi.round() as i32).rem_euclid(12);
+                let interval = (a_pc - b_pc).rem_euclid(12);
+                assert!(
+                    interval != 1 && interval != 11,
+                    "semitone clash between MIDI {} and {} at t={:.2}s",
+                    a.note.midi,
+                    b.note.midi,
+                    a.note.start_sec
+                );
+            }
+        }
+    }
+
+    // Verify seamless looping, headroom, voice budget, and unique victory/correction jingles
+    // across night, day, dawn, and dusk.
+    check_loop_and_jingles(
+        "beach",
         score.duration_sec,
         &[(0., 0.), (1., 0.), (0.5, 1.), (0.5, -1.)],
     );

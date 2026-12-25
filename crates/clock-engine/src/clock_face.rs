@@ -16,6 +16,7 @@ use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
+const RIVIERA_RIM_RADIUS: f32 = 289.;
 const FACE_RADIUS: f32 = CLOCK_RADIUS * 0.89; // 249.2
 
 /// Top-level scale/position anchor for the procedural 3D clock (scaled by `ViewportLayoutPlugin`).
@@ -567,6 +568,25 @@ fn spawn_procedural_clock(
         0.8,
     ));
 
+    let (riviera_cer, riviera_brs, riviera_prl) = build_riviera_inlays();
+    let riviera_ceramic = meshes.add(riviera_cer);
+    let riviera_brass = meshes.add(riviera_brs);
+    let riviera_pearl = meshes.add(riviera_prl);
+    let riviera_ceramic_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.055, 0.34, 0.56),
+        metallic: 0.14,
+        perceptual_roughness: 0.24,
+        reflectance: 0.52,
+        ..default()
+    });
+    let riviera_pearl_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.54, 0.90, 0.88),
+        metallic: 0.16,
+        perceptual_roughness: 0.20,
+        reflectance: 0.58,
+        ..default()
+    });
+
     // Materials & meshes for OakWoodland (Fairy Forest ancient oak cross-section clock).
     let oak_bark_step_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.28, 0.17, 0.09),
@@ -934,6 +954,26 @@ fn spawn_procedural_clock(
                     dial.spawn((
                         Name::new(name),
                         DialStyleOrnament(ClockDialStyle::AlpineWalnut),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
+                for (name, mesh, material) in [
+                    ("RivieraCeramicRim", riviera_ceramic, riviera_ceramic_mat),
+                    ("RivieraBrass", riviera_brass, brushed_gold_mat.clone()),
+                    ("RivieraSeaStar", riviera_pearl, riviera_pearl_mat),
+                    (
+                        "RivieraRecess",
+                        recessed_shadow_mesh.clone(),
+                        recessed_shadow_mat.clone(),
+                    ),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::RivieraAzure),
                         Mesh3d(mesh),
                         MeshMaterial3d(material),
                         Transform::IDENTITY,
@@ -2488,6 +2528,7 @@ fn animate_clock_3d_spin_and_feedback(
     let rim = match extras.dial_style {
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
+        ClockDialStyle::RivieraAzure => RIVIERA_RIM_RADIUS,
         _ => CLOCK_RADIUS,
     };
     let rest_scale = Vec3::splat(CLOCK_RADIUS / rim);
@@ -3502,4 +3543,78 @@ fn build_alpine_inlays() -> (Mesh, Mesh, Mesh) {
         }
     }
     (wood, brass, enamel)
+}
+
+/// Glazed azure-ceramic stepped rim, brushed nautical brass chamfers & wave fillets,
+/// and 12 turquoise sea-star compass medallions between minute numerals.
+fn build_riviera_inlays() -> (Mesh, Mesh, Mesh) {
+    use std::f32::consts::TAU;
+    let mut ceramic = build_bezel_ring_mesh(274.5, RIVIERA_RIM_RADIUS, 18.0, 96);
+    let mut brass = build_bezel_ring_mesh(236.5, 244.5, 16.5, 96).translated_by(Vec3::Z * 3.4);
+    let mut sea_star = build_bezel_ring_mesh(237.2, 239.2, 1.8, 96).translated_by(Vec3::Z * 11.4);
+    let add = |target: &mut Mesh, part: Mesh, p: Vec3, q: Quat| {
+        target
+            .merge(&part.rotated_by(q).translated_by(p))
+            .expect("indexed riviera relief");
+    };
+    for r in [275.5, 285.0] {
+        add(
+            &mut brass,
+            build_bezel_ring_mesh(r, r + 2.2, 2.2, 96),
+            Vec3::Z * 9.1,
+            Quat::IDENTITY,
+        );
+    }
+    // 12 maritime sea-star / compass-rose medallions midway between minute numerals.
+    let major_ray = build_symmetric_hand_mesh(&[(0.0, 1.0), (5.5, 2.8), (11.5, 0.25)], 1.8);
+    let minor_ray = build_symmetric_hand_mesh(&[(0.0, 0.8), (4.0, 1.9), (8.2, 0.2)], 1.5);
+    let wave_dot = Sphere::new(2.2).mesh().uv(8, 5);
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * TAU / 12.0);
+        let center = rot * vec3(0.0, 260.0, 12.0);
+        for j in 0..8 {
+            let ray = if j % 2 == 0 {
+                major_ray.clone()
+            } else {
+                minor_ray.clone()
+            };
+            add(
+                &mut sea_star,
+                ray,
+                center,
+                rot * Quat::from_rotation_z(j as f32 * TAU / 8.0),
+            );
+        }
+        add(
+            &mut brass,
+            Sphere::new(3.4).mesh().uv(10, 6),
+            center + Vec3::Z * 1.1,
+            rot,
+        );
+        for side in [-1.0_f32, 1.0] {
+            add(
+                &mut brass,
+                wave_dot.clone(),
+                rot * vec3(side * 17.0, 260.0, 11.4),
+                rot,
+            );
+            add(
+                &mut ceramic,
+                Mesh::from(Cuboid::new(10.0, 2.2, 2.0)),
+                rot * vec3(side * 12.5, 268.0, 10.9),
+                rot * Quat::from_rotation_z(side * 0.35),
+            );
+        }
+    }
+    // Cardinal 12/3/6/9 subtle brass pearl bezels on the inner rim.
+    for i in 0..4 {
+        let rot = Quat::from_rotation_z(i as f32 * FRAC_PI_2);
+        add(
+            &mut brass,
+            build_bezel_ring_mesh(3.2, 6.2, 2.8, 20),
+            rot * vec3(0.0, 240.5, 11.4),
+            rot,
+        );
+    }
+    (ceramic, brass, sea_star)
 }

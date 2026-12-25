@@ -70,6 +70,7 @@ impl Plugin for ClockScenesCommonPlugin {
             ForestShadersPlugin,
             MayaShadersPlugin,
             mountains::AlpineShaders,
+            beach::BeachShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

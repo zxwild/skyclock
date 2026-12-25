@@ -201,7 +201,7 @@ fn all_thirteen_worlds_spawn_theme_hands_and_celebrate_cleanly() {
         (
             BEACH_SCENE_ID,
             beach_clock_theme().bezel_color,
-            ClockHandStyle::Classic,
+            ClockHandStyle::Nautical,
         ),
         (
             MOUNTAINS_SCENE_ID,
@@ -413,9 +413,11 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         MAYA_JUNGLE_SCENE_ID,
         MOUNTAINS_SCENE_ID,
         DESERT_SCENE_ID,
+        BEACH_SCENE_ID,
         MOUNTAINS_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
+        BEACH_SCENE_ID,
         DESERT_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
     ] {
@@ -433,12 +435,13 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
             MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
+            BEACH_SCENE_ID => ClockDialStyle::RivieraAzure,
             _ => ClockDialStyle::MayaJade,
         };
         assert_eq!(extras.dial_style, expected);
         let filtered = matches!(
             id,
-            MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID | DESERT_SCENE_ID
+            BEACH_SCENE_ID | MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID | DESERT_SCENE_ID
         );
         let mut cameras =
             world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
@@ -492,6 +495,10 @@ fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
     check_rim(
         DESERT_SCENE_ID,
         &["DesertOuterStoneStep", "GoldLotuses", "TurquoiseFaience"],
+    );
+    check_rim(
+        BEACH_SCENE_ID,
+        &["RivieraCeramicRim", "RivieraBrass", "RivieraSeaStar"],
     );
 }
 
