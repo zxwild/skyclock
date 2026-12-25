@@ -1,15 +1,19 @@
+#[cfg(not(target_arch = "wasm32"))]
 use bevy::app::AppExit;
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::{ClearColorConfig, Projection, ScalingMode, Viewport};
 use bevy::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
+use bevy::window::WindowCloseRequested;
 use bevy::window::{
-    MonitorSelection, PrimaryWindow, WindowCloseRequested, WindowPosition, WindowResizeConstraints,
-    WindowResolution,
+    MonitorSelection, PrimaryWindow, WindowPosition, WindowResizeConstraints, WindowResolution,
 };
 use clock_core::{FrameLayout, LayoutConfig, SavedWindowSize};
 
 use crate::clock_face::ClockRigRoot;
-use crate::resources::{GameConfigResource, ProfileManagerResource};
+use crate::resources::GameConfigResource;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::resources::ProfileManagerResource;
 
 /// Reference vertical world height shared by both the 2D scene camera and 3D clock camera.
 pub const WORLD_HEIGHT: f32 = 720.0;
@@ -159,6 +163,7 @@ pub fn primary_window_config_with_saved_size(
 }
 
 /// Tracks debounced logical window-size updates so resizing is auto-saved smoothly without disk churn.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Resource, Debug, Default)]
 struct WindowSizePersistenceState {
     initialized: bool,
@@ -173,9 +178,11 @@ pub struct ViewportLayoutPlugin;
 
 impl Plugin for ViewportLayoutPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(Startup, spawn_cameras);
+
+        #[cfg(not(target_arch = "wasm32"))]
         app.add_message::<WindowCloseRequested>()
             .init_resource::<WindowSizePersistenceState>()
-            .add_systems(Startup, spawn_cameras)
             .add_systems(
                 Update,
                 (
@@ -185,6 +192,9 @@ impl Plugin for ViewportLayoutPlugin {
                 )
                     .chain(),
             );
+
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(Update, sync_viewports_and_clock_scale);
     }
 }
 
@@ -348,6 +358,7 @@ pub fn sync_viewports_and_clock_scale(
 
 /// Auto-saves the user's logical desktop window size when resized (debounced to avoid disk churn
 /// during live drag-resize, and flushed immediately on window close or app exit).
+#[cfg(not(target_arch = "wasm32"))]
 fn persist_window_size_on_resize(
     time: Res<Time>,
     config: Res<GameConfigResource>,

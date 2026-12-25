@@ -14,3 +14,13 @@ clock-core.workspace = true
 clock-engine.workspace = true
 clock-scenes.workspace = true
 clock-ui.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { workspace = true, features = ["system_font_discovery"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, features = ["webgpu"] }
+console_error_panic_hook.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Window", "Navigator", "Document"] }

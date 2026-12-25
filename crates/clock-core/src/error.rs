@@ -49,6 +49,9 @@ pub enum CoreError {
     #[error("failed to resolve standard OS data directory")]
     DataDirUnavailable,
 
+    #[error("storage backend error: {0}")]
+    Storage(String),
+
     #[error("invalid language identifier '{0}'")]
     InvalidLanguageId(String),
 

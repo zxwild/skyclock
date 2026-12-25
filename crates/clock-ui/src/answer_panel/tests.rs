@@ -556,7 +556,9 @@ fn hud_fits_beside_the_widest_panel() {
         clock_core::JsonFileStorage::new(clock_core::StoragePaths::from_root(temp.path()));
     let mut profiles = clock_core::ProfileManager::load_or_init(storage, "de").unwrap();
     profiles.create_profile(&"W".repeat(40), "fox").unwrap();
-    app.insert_resource(clock_engine::resources::ProfileManagerResource(profiles));
+    app.insert_resource(clock_engine::resources::ProfileManagerResource::new(
+        profiles,
+    ));
     app.update();
     let rect = hud_rect(&mut app);
     assert!(

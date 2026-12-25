@@ -26,18 +26,22 @@ graph TD
 | --- | --- |
 | [clock-core](../crates/clock-core/src) | Time, hand angles, answer checking, difficulty, configuration, profiles, storage, Fluent translations and the scene registry |
 | [clock-engine](../crates/clock-engine/src) | Bevy systems, window and cameras, 3D clock, curtain, scene lifecycle and game loop |
-| [clock-ui](../crates/clock-ui/src) | Answer panel, cylindrical number wheels, icons, profile button and settings dialogs |
-| [clock-audio](../crates/clock-audio/src) | Procedural instruments, music profiles, effects, mixing and audio output through `cpal` |
+| [clock-ui](../crates/clock-ui/src) | Answer panel, cylindrical number wheels, embedded Nunito font (plus lazy CJK on Web), icons, profile button and settings dialogs |
+| [clock-audio](../crates/clock-audio/src) | Procedural instruments, music profiles, effects, mixing and platform audio backends (`cpal` on desktop, `AudioWorklet` on Web) |
 | [clock-scenes](../crates/clock-scenes/src) | World plugins, shared sky and material shaders, indexed geometry, SVG tessellation and particles |
-| [clock-app](../crates/clock-app/src/main.rs) | Startup, configuration and profile loading, language selection and plugin registration |
+| [clock-app](../crates/clock-app/src) | Shared `build_app` assembly plus `platform/{native,web}` startup, configuration/profile loading and plugin registration |
 
 ## Startup and saved preferences
 
-`clock-app` first checks for a user-supplied `game_config.toml`, then [config/default_config.toml](../config/default_config.toml), then the defaults in `GameConfig`. The app looks for project files in the working directory and near the executable. See [local file locations](../README.md#local-files).
+On desktop, `clock-app` checks for a user-supplied `game_config.toml`, then [config/default_config.toml](../config/default_config.toml), then the embedded TOML defaults. On WebAssembly (`web/`), the embedded configuration and translations are used directly, profiles persist in `window.localStorage` (`LocalStorageProfileStorage`, with `InMemoryStorage` fallback), and `ProfileManagerResource` dispatches through `BoxedProfileStorage`.
 
-English (`en`) is the initial language and the translation fallback. On a new installation, `default_language` initializes the global preference. A saved profile can override that preference. The app resolves the language before setting the window title. See [Localization](LOCALIZATION.md) for the lookup order and how to add translations.
+English (`en`) is the initial language and the translation fallback. On a new installation, `default_language` (or the browser language on Web) initializes the global preference. A saved profile can override that preference. The app resolves the language before setting the window title. See [Localization](LOCALIZATION.md) for the lookup order and how to add translations.
 
-`ProfileManager` restores the active player's progress. The clock scale, panel width and last window size are shared across profiles. The app chooses the starting world from `ALL_SCENE_IDS` and registers each scene with the engine.
+`ProfileManager` restores the active player's progress. The clock scale, panel width and last window size (desktop) are shared across profiles. The app chooses the starting world from `ALL_SCENE_IDS` and registers each scene with the engine.
+
+## WebAssembly (WebGPU) shell
+
+The `web/` directory contains the [Trunk](https://trunkrs.dev/) entry page (`index.html`, `Trunk.toml`, `style.css`, `audio-worklet.js`, `manifest.json`). Before launching Bevy, the shell checks WebGPU support, shows a localized loading and **Start** overlay (to unlock `AudioContext` and optionally enter fullscreen on touch tablets), displays a landscape hint below 4:3, and bridges profile name taps to a top-of-screen HTML `<input>` bar above Android virtual keyboards.
 
 ## One clock for visuals and sound
 

@@ -38,7 +38,11 @@ pub use profile::{
     SaveData, SavedWindowSize, StageStats,
 };
 pub use scene::{AudioCue, GameLoopPhase, SceneDescriptor, SceneId, SceneMetadata, SceneRegistry};
-pub use storage::{JsonFileStorage, ProfileStorage, StoragePaths};
+#[cfg(target_arch = "wasm32")]
+pub use storage::LocalStorageProfileStorage;
+pub use storage::{BoxedProfileStorage, InMemoryStorage, ProfileStorage};
+#[cfg(not(target_arch = "wasm32"))]
+pub use storage::{JsonFileStorage, StoragePaths};
 pub use time::{
     CelestialBodyState, ContinuousGameTime, DayPeriod, DiurnalState, GameTime, PhaseWeights,
     SECONDS_PER_DAY, SECONDS_PER_HALF_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, Time12Hour,

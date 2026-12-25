@@ -90,6 +90,7 @@ impl Plugin for ClockAudioPlugin {
                     flush_pending_music_profiles,
                     sync_scene_music_and_diurnal_mood,
                     forward_audio_cues,
+                    pump_audio_backend,
                 )
                     .chain(),
             );
@@ -177,4 +178,8 @@ fn forward_audio_cues(
             is_day_period: is_day,
         });
     }
+}
+
+fn pump_audio_backend(audio: Res<ProceduralAudioResource>) {
+    audio.backend.pump();
 }

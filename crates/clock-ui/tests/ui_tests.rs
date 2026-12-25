@@ -99,7 +99,7 @@ fn build_ui_test_app(tmp: &TempDir) -> App {
         .init_resource::<Assets<ColorMaterial>>()
         .init_resource::<Assets<Image>>()
         .add_message::<KeyboardInput>()
-        .insert_resource(ProfileManagerResource(profiles));
+        .insert_resource(ProfileManagerResource::new(profiles));
 
     app.world_mut().spawn((
         Window {

@@ -68,6 +68,18 @@ Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cp
 
 On Apple silicon or Intel Macs with Metal support, run `xcode-select --install` to install the Xcode Command Line Tools.
 
+### Web (WebGPU)
+
+Requires a browser with WebGPU support (current Chrome, Edge, Safari or Android 12+ tablets). Install the WebAssembly target and [Trunk](https://trunkrs.dev/):
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked trunk
+trunk serve --config web/Trunk.toml
+```
+
+Open `http://127.0.0.1:8080` in your browser and tap **Start** to unlock Web Audio. For an Android tablet over USB debugging, forward the port with `adb reverse tcp:8080 tcp:8080` and open `http://localhost:8080` (WebGPU and `AudioWorklet` require a secure context). To produce an optimized static bundle in `web/dist/`, run `trunk build --release --cargo-profile wasm-release --config web/Trunk.toml`.
+
 ### All platforms
 
 Run these commands in a terminal or PowerShell.

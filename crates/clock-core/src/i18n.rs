@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use fluent_bundle::concurrent::FluentBundle;
@@ -30,6 +32,7 @@ pub struct LocalizationManager {
 impl LocalizationManager {
     /// Discovers and loads all `*.ftl` files from `dir`.
     /// Adding a new language only requires dropping a `<lang>.ftl` file into `dir`.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_from_dir(dir: impl AsRef<Path>, default_locale: &str) -> CoreResult<Self> {
         let dir = dir.as_ref();
         let read_dir = fs::read_dir(dir).map_err(|source| CoreError::IoRead {

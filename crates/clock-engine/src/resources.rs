@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use clock_core::{
-    AnswerEvaluation, AudioCue, ContinuousGameTime, DifficultyStage, DifficultyTransition,
-    DiurnalState, GameConfig, GameTime, HandAngles, HourSector, JsonFileStorage,
-    LocalizationManager, PlayerAnswer, ProfileManager, SceneId,
+    AnswerEvaluation, AudioCue, BoxedProfileStorage, ContinuousGameTime, DifficultyStage,
+    DifficultyTransition, DiurnalState, GameConfig, GameTime, HandAngles, HourSector,
+    LocalizationManager, PlayerAnswer, ProfileManager, ProfileStorage, SceneId,
 };
 
 /// Bevy resource wrapping the centralized validated [`GameConfig`].
@@ -15,7 +15,14 @@ pub struct LocalizationResource(pub LocalizationManager);
 
 /// Bevy resource wrapping the auto-saving [`ProfileManager`].
 #[derive(Resource)]
-pub struct ProfileManagerResource(pub ProfileManager<JsonFileStorage>);
+pub struct ProfileManagerResource(pub ProfileManager<BoxedProfileStorage>);
+
+impl ProfileManagerResource {
+    /// Wraps any concrete [`ProfileManager`] by boxing its storage backend.
+    pub fn new<S: ProfileStorage + Send + Sync + 'static>(manager: ProfileManager<S>) -> Self {
+        Self(manager.into_boxed())
+    }
+}
 
 /// Single source of truth for synchronized game time, hand angles, and diurnal state across all plugins.
 #[derive(Resource, Debug, Clone)]

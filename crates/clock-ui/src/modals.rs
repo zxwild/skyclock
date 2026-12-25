@@ -192,6 +192,12 @@ impl Plugin for ModalScreensPlugin {
                 )
                     .chain(),
             );
+
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(
+            Update,
+            sync_web_modal_bridge.before(rebuild_modal_ui_if_dirty),
+        );
     }
 }
 
@@ -1397,6 +1403,11 @@ fn spawn_interface_settings(
             target: PercentTargetBtn::PanelWidth,
         },
     );
+
+    #[cfg(target_arch = "wasm32")]
+    if crate::web_bridge::is_fullscreen_supported() {
+        spawn_fullscreen_card(scroll, i18n, crate::web_bridge::is_fullscreen());
+    }
 }
 
 fn build_profiles_modal(
@@ -1597,7 +1608,7 @@ fn build_profile_editor_modal(
             ui_font(17.0),
             TextColor(palette::INK_MUTED),
         ));
-        card.spawn((
+        let mut name_box = card.spawn((
             Node {
                 width: Val::Percent(100.0),
                 min_height: Val::Px(54.0),
@@ -1609,12 +1620,15 @@ fn build_profile_editor_modal(
             },
             BackgroundColor(Color::WHITE),
             BorderColor::all(palette::PRIMARY_BTN),
-        ))
-        .with_children(|input_box| {
+        ));
+        #[cfg(target_arch = "wasm32")]
+        name_box.observe(on_click_web_name_input);
+        name_box.with_children(|input_box| {
             input_box.spawn((
                 Text::new(format!("{}|", form.name)),
                 ui_font(24.0),
                 TextColor(palette::INK_DARK),
+                Pickable::IGNORE,
             ));
         });
 
@@ -2192,5 +2206,172 @@ fn on_click_percentage(
             PercentTargetBtn::ClockScale(value) => UiProfileAction::SetAnswerClockScale(value),
             PercentTargetBtn::PanelWidth(value) => UiProfileAction::SetAnswerPanelWidth(value),
         });
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn spawn_fullscreen_card(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    active: bool,
+) {
+    let accent = if active {
+        palette::ANSWER_BTN_BG
+    } else {
+        palette::STEP_BTN_HOVER
+    };
+    scroll
+        .spawn((
+            Name::new("settings-fullscreen-toggle"),
+            Node {
+                width: Val::Percent(100.0),
+                flex_shrink: 0.0,
+                padding: UiRect::axes(px(16), px(12)),
+                border: UiRect::all(px(3)),
+                border_radius: BorderRadius::all(px(16)),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(14),
+                ..default()
+            },
+            BackgroundColor(palette::CARD_BG),
+            BorderColor::all(palette::CARD_BORDER),
+        ))
+        .observe(
+            move |_: On<PointerClick>,
+                  mut screen: ResMut<UiScreenState>,
+                  mut audio: MessageWriter<AudioCueMessage>| {
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                crate::web_bridge::toggle_fullscreen();
+                screen.dirty = true;
+            },
+        )
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    width: px(44),
+                    height: px(44),
+                    flex_shrink: 0.,
+                    border_radius: BorderRadius::MAX,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                BackgroundColor(palette::PRIMARY_BTN),
+                Pickable::IGNORE,
+            ))
+            .with_child((
+                Text::new("[ ]"),
+                ui_font_bold(18.),
+                TextColor(Color::WHITE),
+                Pickable::IGNORE,
+            ));
+            row.spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.,
+                    flex_basis: px(0),
+                    min_width: px(0),
+                    row_gap: px(3),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_children(|text| {
+                text.spawn((
+                    Text::new(i18n.0.tr("settings-fullscreen-title")),
+                    ui_font_bold(22.),
+                    TextColor(palette::INK_DARK),
+                    Pickable::IGNORE,
+                ));
+                text.spawn((
+                    Text::new(i18n.0.tr("settings-fullscreen-desc")),
+                    ui_font(15.),
+                    TextColor(palette::INK_MUTED),
+                    Pickable::IGNORE,
+                ));
+            });
+            row.spawn((
+                Node {
+                    width: px(72),
+                    height: px(40),
+                    flex_shrink: 0.,
+                    border_radius: BorderRadius::MAX,
+                    padding: UiRect::all(px(4)),
+                    justify_content: if active {
+                        JustifyContent::End
+                    } else {
+                        JustifyContent::Start
+                    },
+                    ..default()
+                },
+                BackgroundColor(accent),
+                Pickable::IGNORE,
+            ))
+            .with_child((
+                Node {
+                    width: px(32),
+                    height: px(32),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(Color::WHITE),
+                Pickable::IGNORE,
+            ));
+        });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn on_click_web_name_input(
+    _trigger: On<PointerClick>,
+    screen: Res<UiScreenState>,
+    i18n: Res<LocalizationResource>,
+) {
+    let label = i18n.0.tr("profile-name-label");
+    let done = i18n.0.tr("button-save");
+    crate::web_bridge::open_name_input(&screen.editor.name, &label, &done);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn sync_web_modal_bridge(
+    mut screen: ResMut<UiScreenState>,
+    i18n: Res<LocalizationResource>,
+    mut last_locale: Local<String>,
+    mut was_in_editor: Local<bool>,
+    mut last_fullscreen: Local<Option<bool>>,
+) {
+    let active_locale = i18n.0.active_locale();
+    if *last_locale != active_locale {
+        *last_locale = active_locale.to_string();
+        crate::web_bridge::set_html_language(active_locale);
+    }
+
+    let in_editor = screen.active_modal == ActiveModal::ProfileEditor;
+    if *was_in_editor && !in_editor {
+        crate::web_bridge::close_name_input();
+    }
+    *was_in_editor = in_editor;
+
+    if in_editor && let Some((text, _committed)) = crate::web_bridge::consume_name_input() {
+        let trimmed: String = text
+            .chars()
+            .filter(|ch| !ch.is_control())
+            .take(40)
+            .collect();
+        if screen.editor.name != trimmed {
+            screen.editor.name = trimmed;
+            screen.editor.error_text = None;
+            screen.dirty = true;
+        }
+    }
+
+    let fs_now = crate::web_bridge::is_fullscreen();
+    if *last_fullscreen != Some(fs_now) {
+        *last_fullscreen = Some(fs_now);
+        if screen.active_modal == ActiveModal::Settings
+            && screen.settings_tab == Some(SettingsTab::Interface)
+        {
+            screen.dirty = true;
+        }
     }
 }

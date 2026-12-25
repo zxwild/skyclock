@@ -1387,3 +1387,17 @@ fn hints_are_opt_in_and_old_saves_follow_the_config() {
     assert_eq!(saved.hints_enabled(), Some(false));
     assert_eq!(saved.effective_language(), "de");
 }
+
+#[test]
+fn in_memory_and_boxed_profile_storage_round_trip() {
+    let storage = clock_core::InMemoryStorage::new();
+    let mut mgr = ProfileManager::load_or_init(storage, "en")
+        .unwrap()
+        .into_boxed();
+    let id = mgr.create_profile("Luna", "owl").unwrap().id;
+    mgr.set_global_language("ru").unwrap();
+    mgr.set_answer_panel_width_percent(35).unwrap();
+    assert_eq!(mgr.active_profile_id(), Some(id));
+    assert_eq!(mgr.effective_language(), "ru");
+    assert_eq!(mgr.answer_panel_width_percent(), 35);
+}

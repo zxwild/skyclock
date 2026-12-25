@@ -1,4 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -591,6 +593,7 @@ impl GameConfig {
     }
 
     /// Loads and validates a [`GameConfig`] from a TOML file path.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_from_file(path: impl AsRef<Path>) -> CoreResult<Self> {
         let path = path.as_ref();
         let contents = fs::read_to_string(path).map_err(|source| CoreError::IoRead {
@@ -601,6 +604,7 @@ impl GameConfig {
     }
 
     /// Saves this [`GameConfig`] to a TOML file path (creating parent directories if needed).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_to_file(&self, path: impl AsRef<Path>) -> CoreResult<()> {
         let path = path.as_ref();
         let serialized = self.to_toml_string()?;

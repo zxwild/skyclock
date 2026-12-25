@@ -1,19 +1,80 @@
+use std::sync::Mutex;
+
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
+#[cfg(not(target_arch = "wasm32"))]
 use directories::ProjectDirs;
+#[cfg(not(target_arch = "wasm32"))]
 use uuid::Uuid;
 
 use crate::error::{CoreError, CoreResult};
 use crate::profile::SaveData;
 
+/// Abstract persistence backend for child profiles and game progress.
+pub trait ProfileStorage {
+    /// Loads persisted [`SaveData`], returning `Ok(None)` if no save data exists yet.
+    fn load(&self) -> CoreResult<Option<SaveData>>;
+
+    /// Persists [`SaveData`] durably.
+    fn save(&self, data: &SaveData) -> CoreResult<()>;
+}
+
+/// Heap-allocated, thread-safe dynamically dispatched [`ProfileStorage`].
+pub type BoxedProfileStorage = Box<dyn ProfileStorage + Send + Sync>;
+
+impl<T: ProfileStorage + ?Sized> ProfileStorage for Box<T> {
+    fn load(&self) -> CoreResult<Option<SaveData>> {
+        (**self).load()
+    }
+
+    fn save(&self, data: &SaveData) -> CoreResult<()> {
+        (**self).save(data)
+    }
+}
+
+/// In-memory [`ProfileStorage`] useful for tests and restricted browser environments.
+#[derive(Debug, Default)]
+pub struct InMemoryStorage {
+    data: Mutex<Option<SaveData>>,
+}
+
+impl InMemoryStorage {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl ProfileStorage for InMemoryStorage {
+    fn load(&self) -> CoreResult<Option<SaveData>> {
+        let guard = self
+            .data
+            .lock()
+            .map_err(|_| CoreError::Storage("in-memory storage mutex poisoned".into()))?;
+        Ok(guard.clone())
+    }
+
+    fn save(&self, data: &SaveData) -> CoreResult<()> {
+        let mut guard = self
+            .data
+            .lock()
+            .map_err(|_| CoreError::Storage("in-memory storage mutex poisoned".into()))?;
+        *guard = Some(data.clone());
+        Ok(())
+    }
+}
+
 /// Standard OS directory layout for persistent profiles, saves, and user configuration overrides.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoragePaths {
     data_dir: PathBuf,
     config_dir: PathBuf,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl StoragePaths {
     /// Resolves standard platform-specific directories:
     /// - Linux: `~/.local/share/clockgame` & `~/.config/clockgame`
@@ -66,21 +127,14 @@ impl StoragePaths {
     }
 }
 
-/// Abstract persistence backend for child profiles and game progress.
-pub trait ProfileStorage {
-    /// Loads persisted [`SaveData`], returning `Ok(None)` if no save file exists yet.
-    fn load(&self) -> CoreResult<Option<SaveData>>;
-
-    /// Persists [`SaveData`] durably.
-    fn save(&self, data: &SaveData) -> CoreResult<()>;
-}
-
 /// Atomic JSON file-backed implementation of [`ProfileStorage`].
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone)]
 pub struct JsonFileStorage {
     paths: StoragePaths,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl JsonFileStorage {
     pub fn new(paths: StoragePaths) -> Self {
         Self { paths }
@@ -95,6 +149,7 @@ impl JsonFileStorage {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ProfileStorage for JsonFileStorage {
     fn load(&self) -> CoreResult<Option<SaveData>> {
         let path = self.paths.profiles_file();
@@ -137,6 +192,74 @@ impl ProfileStorage for JsonFileStorage {
                 });
             }
         }
+        Ok(())
+    }
+}
+
+/// Browser `window.localStorage`-backed implementation of [`ProfileStorage`].
+#[cfg(target_arch = "wasm32")]
+#[derive(Debug, Clone)]
+pub struct LocalStorageProfileStorage {
+    storage_key: String,
+    language_key: String,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Default for LocalStorageProfileStorage {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl LocalStorageProfileStorage {
+    pub const DEFAULT_STORAGE_KEY: &'static str = "skyclock.profiles.v1";
+    pub const DEFAULT_LANGUAGE_KEY: &'static str = "skyclock.language";
+
+    pub fn new() -> Self {
+        Self {
+            storage_key: Self::DEFAULT_STORAGE_KEY.to_string(),
+            language_key: Self::DEFAULT_LANGUAGE_KEY.to_string(),
+        }
+    }
+
+    fn browser_storage() -> CoreResult<web_sys::Storage> {
+        let window = web_sys::window()
+            .ok_or_else(|| CoreError::Storage("browser window unavailable".into()))?;
+        window
+            .local_storage()
+            .map_err(|err| CoreError::Storage(format!("localStorage access denied: {err:?}")))?
+            .ok_or_else(|| CoreError::Storage("localStorage unavailable".into()))
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl ProfileStorage for LocalStorageProfileStorage {
+    fn load(&self) -> CoreResult<Option<SaveData>> {
+        let storage = Self::browser_storage()?;
+        let raw = storage
+            .get_item(&self.storage_key)
+            .map_err(|err| CoreError::Storage(format!("localStorage get_item failed: {err:?}")))?;
+        let Some(raw) = raw else {
+            return Ok(None);
+        };
+        let data: SaveData = serde_json::from_str(&raw)?;
+        Ok(Some(data))
+    }
+
+    fn save(&self, data: &SaveData) -> CoreResult<()> {
+        let storage = Self::browser_storage()?;
+        let serialized = serde_json::to_string(data)?;
+        storage
+            .set_item(&self.storage_key, &serialized)
+            .map_err(|err| CoreError::Storage(format!("localStorage set_item failed: {err:?}")))?;
+
+        let effective_lang = data
+            .active_profile_id
+            .and_then(|id| data.profiles.iter().find(|p| p.id == id))
+            .and_then(|p| p.preferred_language.as_deref())
+            .unwrap_or(&data.global_language);
+        let _ = storage.set_item(&self.language_key, effective_lang);
         Ok(())
     }
 }

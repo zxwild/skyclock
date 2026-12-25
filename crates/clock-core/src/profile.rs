@@ -181,6 +181,16 @@ pub struct ProfileManager<S: ProfileStorage> {
     data: SaveData,
 }
 
+impl<S: ProfileStorage + Send + Sync + 'static> ProfileManager<S> {
+    /// Converts this manager into one backed by a dynamically dispatched [`ProfileStorage`].
+    pub fn into_boxed(self) -> ProfileManager<crate::storage::BoxedProfileStorage> {
+        ProfileManager {
+            storage: Box::new(self.storage),
+            data: self.data,
+        }
+    }
+}
+
 impl<S: ProfileStorage> ProfileManager<S> {
     /// Loads existing profiles from `storage` and restores the last active profile,
     /// or initializes fresh empty save data if none exists.

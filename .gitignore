@@ -1,5 +1,6 @@
 # Rust build artifacts
 /target
+/web/dist
 **/*.rs.bk
 *.pdb
 

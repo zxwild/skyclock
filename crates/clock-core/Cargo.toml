@@ -8,7 +8,6 @@ description = "Pure rendering-agnostic core logic for the children's analog cloc
 
 [dependencies]
 chrono.workspace = true
-directories.workspace = true
 fluent-bundle.workspace = true
 rand.workspace = true
 serde.workspace = true
@@ -17,6 +16,14 @@ thiserror.workspace = true
 toml.workspace = true
 unic-langid.workspace = true
 uuid.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+directories.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+uuid = { workspace = true, features = ["v4", "serde", "js"] }
+web-sys = { workspace = true, features = ["Window", "Storage"] }
 
 [dev-dependencies]
 tempfile.workspace = true

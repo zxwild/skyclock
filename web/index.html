@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#263a66" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SkyClock</title>
+
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+
+  <link data-trunk rel="css" href="style.css" />
+  <link data-trunk rel="copy-file" href="audio-worklet.js" />
+  <link data-trunk rel="copy-file" href="manifest.json" />
+  <link data-trunk rel="copy-file" href="icon.svg" />
+  <link
+    data-trunk
+    rel="rust"
+    href="../crates/clock-app/Cargo.toml"
+    data-wasm-opt="z"
+  />
+</head>
+<body>
+  <div id="canvas-host">
+    <canvas id="skyclock-canvas" tabindex="0"></canvas>
+  </div>
+
+  <!-- Start & WASM loading overlay (unlocks Web Audio & optional tablet fullscreen) -->
+  <div id="start-overlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="card">
+      <img class="emblem" src="icon.svg" alt="SkyClock" />
+      <h1 id="start-title" class="title">SkyClock</h1>
+      <p id="start-subtitle" class="subtitle"></p>
+
+      <div id="loading-wrap" class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-bar"></div>
+        </div>
+        <p id="loading-text" class="hint-note"></p>
+      </div>
+
+      <button id="start-button" class="start-btn hidden" type="button">Start</button>
+      <p id="start-note" class="hint-note hidden"></p>
+    </div>
+  </div>
+
+  <!-- Portrait / narrow viewport overlay (SkyClock requires >= 4:3 landscape) -->
+  <div id="rotate-overlay" class="overlay hidden" role="alert">
+    <div class="card">
+      <svg class="rotate-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="16" y="8" width="32" height="48" rx="6" stroke="currentColor" stroke-width="4" />
+        <circle cx="32" cy="49" r="2.5" fill="currentColor" />
+        <path
+          d="M52 24c3 5 3 11 0 16M55 24l-5 1 2 5"
+          stroke="#e19a2d"
+          stroke-width="3.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <h2 id="rotate-title" class="title">Rotate your device</h2>
+      <p id="rotate-desc" class="subtitle"></p>
+    </div>
+  </div>
+
+  <!-- Unsupported WebGPU fallback screen -->
+  <div id="webgpu-overlay" class="overlay hidden" role="alert">
+    <div class="card">
+      <img class="emblem" src="icon.svg" alt="SkyClock" />
+      <span class="webgpu-badge">WebGPU</span>
+      <h2 id="webgpu-title" class="title">WebGPU is not available</h2>
+      <p id="webgpu-desc" class="subtitle"></p>
+    </div>
+  </div>
+
+  <!-- Top-of-screen HTML input bar for Android tablet soft keyboards -->
+  <div id="name-input-bar" class="hidden" role="dialog" aria-label="Name">
+    <label id="name-bar-label" class="name-bar-label" for="name-input-field">Name</label>
+    <div class="name-bar-row">
+      <input
+        id="name-input-field"
+        type="text"
+        maxlength="40"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
+      <button id="name-input-done" type="button">Save</button>
+      <button id="name-input-close" type="button" aria-label="Close">×</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STRINGS = {
+        en: {
+          title: "SkyClock",
+          subtitle: "Learn to tell time on an analog clock across 13 magical worlds.",
+          loading: "Loading the clock worlds…",
+          start: "Start",
+          startNote: "Tap Start to turn on music and sound effects.",
+          rotateTitle: "Rotate horizontally",
+          rotateDesc: "SkyClock works best in landscape mode (4:3 or wider).",
+          webgpuTitle: "WebGPU is required",
+          webgpuDesc:
+            "This browser or device does not support WebGPU 3D acceleration. Try the latest Chrome, Edge, or Safari (Android 12+ on tablets).",
+          nameLabel: "Name",
+          done: "Save",
+        },
+        ru: {
+          title: "Солнечные часы",
+          subtitle: "Учимся определять время по стрелочным часам в 13 волшебных мирах.",
+          loading: "Загружаем волшебные миры…",
+          start: "Старт",
+          startNote: "Нажми «Старт», чтобы включить музыку и звуки.",
+          rotateTitle: "Поверни планшет горизонтально",
+          rotateDesc: "Игра рассчитана на альбомную ориентацию экрана (4:3 и шире).",
+          webgpuTitle: "Нужна поддержка WebGPU",
+          webgpuDesc:
+            "Этот браузер или устройство не поддерживает 3D-ускорение WebGPU. Откройте игру в актуальном Chrome, Edge или Safari (на планшетах Android 12+).",
+          nameLabel: "Имя",
+          done: "Сохранить",
+        },
+        es: {
+          title: "Reloj del Cielo",
+          subtitle: "Aprende a leer la hora en un reloj de agujas en 13 mundos mágicos.",
+          loading: "Cargando los mundos…",
+          start: "Empezar",
+          startNote: "Toca Empezar para activar la música y los sonidos.",
+          rotateTitle: "Gira la tableta en horizontal",
+          rotateDesc: "El juego necesita orientación horizontal (4:3 o más ancho).",
+          webgpuTitle: "Se requiere WebGPU",
+          webgpuDesc:
+            "Este navegador o dispositivo no admite aceleración 3D WebGPU. Prueba Chrome, Edge o Safari actualizados (Android 12+).",
+          nameLabel: "Nombre",
+          done: "Guardar",
+        },
+        de: {
+          title: "Himmelsuhr",
+          subtitle: "Lerne die Uhrzeit auf einer Zeigeruhr in 13 magischen Welten.",
+          loading: "Welten werden geladen…",
+          start: "Start",
+          startNote: "Tippe auf Start, um Musik und Klänge einzuschalten.",
+          rotateTitle: "Gerät quer drehen",
+          rotateDesc: "Das Spiel benötigt das Querformat (4:3 oder breiter).",
+          webgpuTitle: "WebGPU erforderlich",
+          webgpuDesc:
+            "Dieser Browser oder dieses Gerät unterstützt kein WebGPU. Bitte nutze ein aktuelles Chrome, Edge oder Safari (Android 12+).",
+          nameLabel: "Name",
+          done: "Speichern",
+        },
+        fr: {
+          title: "Horloge du Ciel",
+          subtitle: "Apprends à lire l’heure sur une horloge à aiguilles dans 13 mondes magiques.",
+          loading: "Chargement des mondes…",
+          start: "Démarrer",
+          startNote: "Appuie sur Démarrer pour activer la musique et les sons.",
+          rotateTitle: "Tourne la tablette à l’horizontale",
+          rotateDesc: "Le jeu fonctionne en mode paysage (format 4:3 ou plus large).",
+          webgpuTitle: "WebGPU requis",
+          webgpuDesc:
+            "Ce navigateur ou cet appareil ne prend pas en charge WebGPU. Essaie une version récente de Chrome, Edge ou Safari (Android 12+).",
+          nameLabel: "Prénom",
+          done: "Enregistrer",
+        },
+        "zh-CN": {
+          title: "天空时钟",
+          subtitle: "在 13 个奇妙世界中学习认识指针时钟。",
+          loading: "正在加载时钟世界…",
+          start: "开始",
+          startNote: "点击“开始”以开启音乐与音效。",
+          rotateTitle: "请横向握持设备",
+          rotateDesc: "本游戏需要横屏显示（4:3 或更宽）。",
+          webgpuTitle: "需要 WebGPU 支持",
+          webgpuDesc:
+            "当前浏览器或设备不支持 WebGPU 3D 加速。请使用最新版 Chrome、Edge 或 Safari（Android 12+ 平板）。",
+          nameLabel: "名字",
+          done: "保存",
+        },
+        ja: {
+          title: "そらのとけい",
+          subtitle: "13 のふしぎなせかいで はりのとけいの よみかたを まなぼう。",
+          loading: "よみこみちゅう…",
+          start: "スタート",
+          startNote: "「スタート」をおして おんがくと おとを オンにしよう。",
+          rotateTitle: "よこむきにしてね",
+          rotateDesc: "よこがめん（4:3 いじょう）で あそんでね。",
+          webgpuTitle: "WebGPU がひつようです",
+          webgpuDesc:
+            "このブラウザまたはたんまつは WebGPU 3D に対応していません。さいしんの Chrome、Edge、Safari（Android 12 以降）をおためしください。",
+          nameLabel: "なまえ",
+          done: "ほぞん",
+        },
+      };
+
+      function normalizeLocale(tag) {
+        if (!tag || typeof tag !== "string") return "en";
+        const lower = tag.trim().toLowerCase();
+        if (lower.startsWith("ru")) return "ru";
+        if (lower.startsWith("es")) return "es";
+        if (lower.startsWith("de")) return "de";
+        if (lower.startsWith("fr")) return "fr";
+        if (lower.startsWith("zh")) return "zh-CN";
+        if (lower.startsWith("ja")) return "ja";
+        return "en";
+      }
+
+      function detectInitialLanguage() {
+        try {
+          const saved = window.localStorage.getItem("skyclock.language");
+          if (saved) return normalizeLocale(saved);
+        } catch (_) {
+          // Ignore private-mode storage errors
+        }
+        return normalizeLocale(navigator.language || "en");
+      }
+
+      let currentLang = detectInitialLanguage();
+
+      function applyOverlayStrings() {
+        const s = STRINGS[currentLang] || STRINGS.en;
+        document.documentElement.lang = currentLang;
+        document.title = s.title;
+        document.getElementById("start-title").textContent = s.title;
+        document.getElementById("start-subtitle").textContent = s.subtitle;
+        document.getElementById("loading-text").textContent = s.loading;
+        document.getElementById("start-button").textContent = s.start;
+        document.getElementById("start-note").textContent = s.startNote;
+        document.getElementById("rotate-title").textContent = s.rotateTitle;
+        document.getElementById("rotate-desc").textContent = s.rotateDesc;
+        document.getElementById("webgpu-title").textContent = s.webgpuTitle;
+        document.getElementById("webgpu-desc").textContent = s.webgpuDesc;
+      }
+
+      applyOverlayStrings();
+
+      // Portrait / narrow viewport check (min aspect 4:3 = 1.333, small tolerance for browser chrome)
+      const rotateOverlay = document.getElementById("rotate-overlay");
+      function updateOrientationOverlay() {
+        const w = window.innerWidth || 1;
+        const h = window.innerHeight || 1;
+        const tooNarrow = w / h < 1.3;
+        rotateOverlay.classList.toggle("hidden", !tooNarrow);
+      }
+      window.addEventListener("resize", updateOrientationOverlay);
+      window.addEventListener("orientationchange", updateOrientationOverlay);
+      updateOrientationOverlay();
+
+      // WebGPU capability gate (strict WebGPU target)
+      let webgpuReady = false;
+      let webgpuChecked = false;
+      let wasmAppStarter = null;
+      let appStarted = false;
+
+      const startOverlay = document.getElementById("start-overlay");
+      const loadingWrap = document.getElementById("loading-wrap");
+      const startButton = document.getElementById("start-button");
+      const startNote = document.getElementById("start-note");
+      const webgpuOverlay = document.getElementById("webgpu-overlay");
+
+      function maybeRevealStartButton() {
+        if (!webgpuChecked) return;
+        if (!webgpuReady) {
+          startOverlay.classList.add("hidden");
+          webgpuOverlay.classList.remove("hidden");
+          return;
+        }
+        if (wasmAppStarter && !appStarted) {
+          loadingWrap.classList.add("hidden");
+          startButton.classList.remove("hidden");
+          startNote.classList.remove("hidden");
+        }
+      }
+
+      async function checkWebGpuSupport() {
+        try {
+          if (!("gpu" in navigator) || !navigator.gpu) {
+            webgpuReady = false;
+          } else {
+            const adapter = await navigator.gpu.requestAdapter();
+            webgpuReady = Boolean(adapter);
+          }
+        } catch (_) {
+          webgpuReady = false;
+        }
+        webgpuChecked = true;
+        maybeRevealStartButton();
+      }
+      checkWebGpuSupport();
+
+      // AudioWorklet unlock inside user Start gesture + tab visibility pause/resume
+      async function unlockWebAudio() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        try {
+          const ctx = new AudioCtx({ latencyHint: "interactive" });
+          await ctx.resume();
+          if (!ctx.audioWorklet) {
+            return;
+          }
+          await ctx.audioWorklet.addModule("./audio-worklet.js");
+          const node = new AudioWorkletNode(ctx, "skyclock-pcm-processor", {
+            numberOfInputs: 0,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+          });
+          node.connect(ctx.destination);
+
+          window.__skyclockAudio = {
+            context: ctx,
+            node: node,
+            port: node.port,
+            sampleRate: ctx.sampleRate,
+          };
+
+          document.addEventListener("visibilitychange", () => {
+            if (!window.__skyclockAudio) return;
+            const c = window.__skyclockAudio.context;
+            if (document.hidden) {
+              if (c.state === "running") {
+                c.suspend().catch(() => {});
+              }
+            } else if (c.state === "suspended") {
+              c.resume().catch(() => {});
+            }
+          });
+        } catch (err) {
+          console.warn("SkyClock Web AudioWorklet init failed (running silent):", err);
+        }
+      }
+
+      function isTouchDevice() {
+        return (
+          window.matchMedia("(pointer: coarse)").matches ||
+          "ontouchstart" in window ||
+          navigator.maxTouchPoints > 0
+        );
+      }
+
+      function isFullscreenSupported() {
+        return Boolean(
+          document.fullscreenEnabled &&
+            document.documentElement &&
+            typeof document.documentElement.requestFullscreen === "function"
+        );
+      }
+
+      function toggleFullscreen() {
+        if (!isFullscreenSupported()) return;
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+        }
+      }
+
+      startButton.addEventListener("click", async () => {
+        if (appStarted || !wasmAppStarter) return;
+        appStarted = true;
+        startButton.disabled = true;
+
+        // Request fullscreen on tablets/touch devices synchronously inside the user gesture.
+        if (isTouchDevice() && isFullscreenSupported() && !document.fullscreenElement) {
+          document.documentElement
+            .requestFullscreen({ navigationUI: "hide" })
+            .catch(() => {});
+        }
+
+        await unlockWebAudio();
+
+        startOverlay.classList.add("fading");
+        window.setTimeout(() => startOverlay.classList.add("hidden"), 300);
+
+        const starter = wasmAppStarter;
+        wasmAppStarter = null;
+        try {
+          starter();
+        } catch (err) {
+          const msg = String(err || "");
+          if (!msg.includes("Using exceptions for control flow")) {
+            console.error("SkyClock startup error:", err);
+          }
+        }
+      });
+
+      // Top-of-screen HTML profile name input bar for Android tablet soft keyboards
+      const nameBar = document.getElementById("name-input-bar");
+      const nameLabel = document.getElementById("name-bar-label");
+      const nameField = document.getElementById("name-input-field");
+      const nameDone = document.getElementById("name-input-done");
+      const nameClose = document.getElementById("name-input-close");
+      let pendingNameUpdate = null;
+
+      function closeNameInput() {
+        nameBar.classList.add("hidden");
+        nameField.blur();
+      }
+
+      nameField.addEventListener("input", () => {
+        pendingNameUpdate = { value: nameField.value, committed: false };
+      });
+
+      nameField.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          pendingNameUpdate = { value: nameField.value, committed: true };
+          closeNameInput();
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          closeNameInput();
+        }
+      });
+
+      nameDone.addEventListener("click", () => {
+        pendingNameUpdate = { value: nameField.value, committed: true };
+        closeNameInput();
+      });
+
+      nameClose.addEventListener("click", closeNameInput);
+
+      window.__skyclockWeb = {
+        registerAppStarter(fn) {
+          wasmAppStarter = fn;
+          maybeRevealStartButton();
+        },
+        setLanguage(locale) {
+          currentLang = normalizeLocale(locale);
+          applyOverlayStrings();
+        },
+        openNameInput(currentName, labelText, doneText) {
+          const s = STRINGS[currentLang] || STRINGS.en;
+          nameLabel.textContent = labelText || s.nameLabel;
+          nameDone.textContent = doneText || s.done;
+          nameField.value = currentName || "";
+          nameBar.classList.remove("hidden");
+          window.requestAnimationFrame(() => {
+            nameField.focus();
+            const len = nameField.value.length;
+            nameField.setSelectionRange(len, len);
+          });
+        },
+        closeNameInput,
+        consumeNameInput() {
+          const out = pendingNameUpdate;
+          pendingNameUpdate = null;
+          return out;
+        },
+        isFullscreenSupported,
+        toggleFullscreen,
+      };
+    })();
+  </script>
+</body>
+</html>

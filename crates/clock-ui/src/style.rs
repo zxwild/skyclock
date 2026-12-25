@@ -1,10 +1,10 @@
 use bevy::prelude::*;
 use bevy::text::{FontSize, FontSource, FontWeight};
 
-const UI_FONT_FAMILIES: &str = "Helvetica Neue, Arial, Segoe UI, Noto Sans, DejaVu Sans, PingFang SC, Hiragino Sans, sans-serif";
+const UI_FONT_FAMILIES: &str = "Nunito, Noto Sans SC, Noto Sans JP, Helvetica Neue, Arial, Segoe UI, Noto Sans, DejaVu Sans, PingFang SC, Hiragino Sans, sans-serif";
 
-/// Shared child-friendly font stack supporting Latin, Cyrillic, CJK, and European scripts
-/// across Linux, Windows, and macOS via Bevy 0.20's Parley text shaping.
+/// Shared child-friendly font stack powered by embedded Nunito (Latin, Cyrillic, European scripts)
+/// with on-demand/system CJK fallbacks via Bevy 0.20's Parley text shaping.
 pub fn ui_font(size: f32) -> TextFont {
     TextFont {
         font: FontSource::families(UI_FONT_FAMILIES),

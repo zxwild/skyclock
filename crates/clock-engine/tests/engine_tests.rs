@@ -932,7 +932,7 @@ fn window_size_auto_saves_on_resize_and_restores_clamped_on_relaunch() {
     assert_eq!(mgr.saved_window_size(), None);
 
     let mut app = build_headless_app(cfg, "base_sky", 1280, 720);
-    app.insert_resource(ProfileManagerResource(mgr));
+    app.insert_resource(ProfileManagerResource::new(mgr));
     app.update(); // initializes persistence state
 
     // Resize window to 1480x880 and advance > 0.35s debounce (each update is 50ms -> 9 updates = 450ms).

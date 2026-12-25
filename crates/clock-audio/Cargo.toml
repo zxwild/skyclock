@@ -10,5 +10,17 @@ description = "Real-time procedural polyphonic synthesizer, SFX, and scene music
 bevy.workspace = true
 clock-core.workspace = true
 clock-engine.workspace = true
-cpal.workspace = true
 crossbeam-channel.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = [
+    "Window",
+    "Document",
+    "MessageEvent",
+    "MessagePort",
+] }
