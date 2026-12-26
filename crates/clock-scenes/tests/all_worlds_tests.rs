@@ -414,9 +414,11 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         MOUNTAINS_SCENE_ID,
         DESERT_SCENE_ID,
         BEACH_SCENE_ID,
+        RAILWAY_SCENE_ID,
         MOUNTAINS_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
+        RAILWAY_SCENE_ID,
         BEACH_SCENE_ID,
         DESERT_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
@@ -435,13 +437,18 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
             MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
+            RAILWAY_SCENE_ID => ClockDialStyle::RailwayIron,
             BEACH_SCENE_ID => ClockDialStyle::RivieraAzure,
             _ => ClockDialStyle::MayaJade,
         };
         assert_eq!(extras.dial_style, expected);
         let filtered = matches!(
             id,
-            BEACH_SCENE_ID | MAYA_JUNGLE_SCENE_ID | MOUNTAINS_SCENE_ID | DESERT_SCENE_ID
+            BEACH_SCENE_ID
+                | MAYA_JUNGLE_SCENE_ID
+                | MOUNTAINS_SCENE_ID
+                | DESERT_SCENE_ID
+                | RAILWAY_SCENE_ID
         );
         let mut cameras =
             world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
@@ -491,6 +498,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
 
 #[test]
 fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
+    check_rim(RAILWAY_SCENE_ID, &["StationBrass", "StationIron"]);
     check_rim(MOUNTAINS_SCENE_ID, &["TurnedWalnut", "AlpineBrass"]);
     check_rim(
         DESERT_SCENE_ID,

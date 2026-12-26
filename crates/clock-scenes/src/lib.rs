@@ -20,6 +20,7 @@ pub mod maya_shaders;
 pub mod mountains;
 pub mod north_pole;
 pub mod north_pole_shaders;
+mod orbit;
 pub mod particles;
 pub mod railway;
 mod sampling;
@@ -71,6 +72,7 @@ impl Plugin for ClockScenesCommonPlugin {
             MayaShadersPlugin,
             mountains::AlpineShaders,
             beach::BeachShaders,
+            railway::RailwayShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

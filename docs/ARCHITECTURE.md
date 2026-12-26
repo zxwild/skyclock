@@ -137,7 +137,13 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains and Mayan Jungle, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach and Railway Viaduct, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+
+### Railway Viaduct
+
+[The railway](../crates/clock-scenes/src/railway.rs) builds the valley, masonry, locomotive and station once. The forest bands meet along shared ridgelines. A single 128×128 tile supplies canopy relief, stone grain and steam texture. The [relief shader](../crates/clock-scenes/src/railway/relief.wgsl) samples each surface in local coordinates. The Sun and crescent Moon share the [same projection](../crates/clock-scenes/src/orbit.rs) as Golden Desert.
+
+The train travels between two points outside the viewport. Its normalized position survives panel motion. Distance along the track drives wheel angles and the connecting rods. Eight reusable puffs follow the smokestack. A correct answer briefly accelerates the train. A correction lowers the signal and slows the train.
 
 ## Configuration and difficulty
 
@@ -154,3 +160,5 @@ The Bevy systems send `AudioCommand` messages through a bounded `crossbeam-chann
 The synthesizer shares 64 voices and reuses a quiet voice when the pool fills. Voices use ADSR envelopes, state-variable filters and equal-power stereo panning. The mix includes Schroeder reverb, a stereo ping-pong delay, daylight filtering and a `tanh` soft limiter. Victory and correction cues briefly lower the background music to 18% before it recovers.
 
 [Echoes of the Valley](../crates/clock-audio/src/music/mountains.rs) is a D major waltz. Its eight bars of three beats take 18 seconds at 80 BPM and 20 seconds at night. `SetTwilight` sends the morning weight minus the evening weight so dawn and dusk sound different at the same daylight level. The sequencer adjusts new notes without restarting the score.
+
+[The Mail Express](../crates/clock-audio/src/music/railway.rs) runs for 16 bars in 6/8 at 80 dotted quarters per minute. Piano, accordion and strings pass the melody between them over a 24-second daytime loop. Dawn adds flute, dusk brings out the strings and night adds celesta. Only a correct answer triggers the double steam whistle.

@@ -16,6 +16,7 @@ use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
+const RAILWAY_RIM_RADIUS: f32 = 286.;
 const RIVIERA_RIM_RADIUS: f32 = 289.;
 const FACE_RADIUS: f32 = CLOCK_RADIUS * 0.89; // 249.2
 
@@ -538,6 +539,9 @@ fn spawn_procedural_clock(
         3.2,
     ));
 
+    let (iron, screws) = build_railway_bezel();
+    let railway_iron = meshes.add(iron);
+    let railway_brass = meshes.add(screws);
     let (walnut, brass, flowers) = build_alpine_inlays();
     let alpine_rim = meshes.add(walnut);
     let alpine_brass = meshes.add(brass);
@@ -941,6 +945,20 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
+                for (name, mesh, material) in [
+                    ("StationIron", railway_iron, handles.bezel.clone()),
+                    ("StationBrass", railway_brass, brushed_gold_mat.clone()),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::RailwayIron),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
                 for (name, mesh, material) in [
                     ("TurnedWalnut", alpine_rim, walnut_mat),
                     ("AlpineBrass", alpine_brass, brushed_gold_mat.clone()),
@@ -2528,6 +2546,7 @@ fn animate_clock_3d_spin_and_feedback(
     let rim = match extras.dial_style {
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
+        ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::RivieraAzure => RIVIERA_RIM_RADIUS,
         _ => CLOCK_RADIUS,
     };
@@ -3486,6 +3505,29 @@ fn build_desert_inlays() -> (Mesh, Mesh) {
         }
     }
     (gold, blue)
+}
+
+/// Twelve slotted brass screws sit between the printed minute numbers.
+fn build_railway_bezel() -> (Mesh, Mesh) {
+    let mut iron = build_bezel_ring_mesh(274., RAILWAY_RIM_RADIUS, 18., 96);
+    let mut brass = build_bezel_ring_mesh(236.5, 243., 16., 96).translated_by(Vec3::Z * 3.4);
+    brass
+        .merge(&build_bezel_ring_mesh(274., 276., 2., 96).translated_by(Vec3::Z * 9.5))
+        .expect("brass lip");
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * std::f32::consts::TAU / 12.);
+        let p = rot * vec3(0., 259., 12.);
+        brass
+            .merge(&Sphere::new(4.5).mesh().uv(12, 6).translated_by(p))
+            .expect("brass screw");
+        iron.merge(
+            &Mesh::from(Cuboid::new(6., 1.2, 1.))
+                .rotated_by(rot)
+                .translated_by(p + Vec3::Z * 4.3),
+        )
+        .expect("screw slot");
+    }
+    (iron, brass)
 }
 
 /// Turned wood, a sawtooth skyline and twelve enamel flowers between the minute labels.

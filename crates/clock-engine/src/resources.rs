@@ -186,6 +186,8 @@ pub enum ClockDialStyle {
     /// Glazed Mediterranean azure ceramic bezel with brushed brass chamfers,
     /// 12 maritime sea-star/compass medallions, and warm limestone dial shadow.
     RivieraAzure,
+    /// Cast iron station clock with a turned brass lip and slotted screws.
+    RailwayIron,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

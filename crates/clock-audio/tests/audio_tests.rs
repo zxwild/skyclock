@@ -1158,12 +1158,41 @@ fn alpine_waltz_wraps_with_headroom_in_all_four_arrangements() {
 
 #[test]
 fn beach_riviera_rich_loop_spans_24s_with_all_roles_and_zero_hf_noise() {
+    check_full_arrangement("beach");
+}
+
+#[test]
+fn railway_mail_express_uses_a_paired_whistle_only_on_success() {
+    let profile = clock_audio::music::railway_scene_profile();
+    assert_eq!(
+        profile
+            .victory_march
+            .iter()
+            .filter(|n| matches!(n.timbre, Timbre::SteamWhistle))
+            .count(),
+        2
+    );
+    assert!(
+        profile
+            .sad_melody
+            .iter()
+            .all(|n| matches!(n.timbre, Timbre::FeltPiano))
+    );
+    assert!(
+        profile
+            .rich_loop
+            .unwrap()
+            .notes
+            .iter()
+            .all(|n| !matches!(n.note.timbre, Timbre::SteamWhistle | Timbre::WoodTick))
+    );
+    check_full_arrangement("railway");
+}
+
+fn check_full_arrangement(id: &str) {
     let registry = MusicProfileRegistry::default();
-    let profile = registry.get("beach");
-    let score = profile
-        .rich_loop
-        .as_ref()
-        .expect("Riviera Breeze rich loop");
+    let profile = registry.get(id);
+    let score = profile.rich_loop.as_ref().expect("rich loop");
     assert!(
         (score.duration_sec - 24.0).abs() < 0.01,
         "expected 24s loop, got {}s",
@@ -1194,17 +1223,17 @@ fn beach_riviera_rich_loop_spans_24s_with_all_roles_and_zero_hf_noise() {
     ] {
         assert!(
             score.notes.iter().any(|n| n.role == role),
-            "beach loop missing role {role:?}"
+            "{id} loop missing role {role:?}"
         );
     }
-    // Zero white-noise timbres in the Mediterranean arrangement.
+    // Zero white-noise timbres in the arrangement.
     for n in &score.notes {
         assert!(
             !matches!(
                 n.note.timbre,
                 Timbre::NoiseBrush | Timbre::Shaker | Timbre::Waterfall
             ),
-            "unexpected noise timbre {:?} in beach loop",
+            "unexpected noise timbre {:?} in {id} loop",
             n.note.timbre
         );
     }
@@ -1241,7 +1270,7 @@ fn beach_riviera_rich_loop_spans_24s_with_all_roles_and_zero_hf_noise() {
     // Verify seamless looping, headroom, voice budget, and unique victory/correction jingles
     // across night, day, dawn, and dusk.
     check_loop_and_jingles(
-        "beach",
+        id,
         score.duration_sec,
         &[(0., 0.), (1., 0.), (0.5, 1.), (0.5, -1.)],
     );

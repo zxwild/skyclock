@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 mod beach;
 mod maya;
 mod mountains;
+mod railway;
 
 use crate::dsp::midi_to_hz;
 use crate::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
@@ -1176,95 +1177,24 @@ pub fn north_pole_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// Railway Viaduct & Vintage Steam Train: G Major bouncy locomotive folk march,
-/// rhythmic rail-clack percussion, triumphant train whistle march on win, slowing steam + sliding whistle on miss!
+/// The Mail Express. Two dotted-quarter pulses per bar in G major.
 pub fn railway_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "railway".to_string(),
-        bpm: 118.0,
-        root_midi: 67, // G4
+        bpm: railway::BPM,
+        root_midi: 67,
         scale: vec![0, 2, 4, 5, 7, 9, 11],
-        lead_timbre: Timbre::Marimba,
-        harmony_timbre: Timbre::WarmPad,
+        lead_timbre: Timbre::FeltPiano,
+        harmony_timbre: Timbre::ChamberStrings,
         bass_timbre: Timbre::SoftBass,
-        // G | C | D | G
-        lead_steps: vec![
-            Some((0, 0.7)),
-            Some((2, 0.7)),
-            Some((4, 0.9)),
-            Some((2, 0.7)),
-            Some((3, 0.8)),
-            Some((5, 0.7)),
-            Some((7, 0.9)),
-            Some((5, 0.7)),
-            Some((4, 0.8)),
-            Some((6, 0.7)),
-            Some((4, 0.8)),
-            Some((1, 0.7)),
-            Some((2, 0.8)),
-            Some((4, 0.8)),
-            Some((0, 1.4)),
-            None,
-        ],
-        lead_variation_steps: vec![
-            Some((4, 0.8)),
-            Some((4, 0.6)),
-            Some((7, 1.0)),
-            Some((4, 0.7)),
-            Some((5, 0.8)),
-            Some((3, 0.7)),
-            Some((5, 0.9)),
-            None,
-            Some((4, 0.8)),
-            Some((2, 0.7)),
-            Some((4, 0.8)),
-            Some((6, 0.8)),
-            Some((7, 1.0)),
-            None,
-            Some((4, 1.4)),
-            None,
-        ],
-        chord_bars: vec![vec![0, 2, 4], vec![3, 5, 7], vec![4, 6, 8], vec![0, 2, 4]],
-        bass_steps: vec![
-            Some(0),
-            None,
-            Some(4),
-            None,
-            Some(3),
-            None,
-            Some(0),
-            None,
-            Some(4),
-            None,
-            Some(1),
-            None,
-            Some(0),
-            None,
-            Some(4),
-            None,
-        ],
-        // Iconic rail-clack chug-a-chug cadence!
-        drum_steps: vec![
-            Some(0.20),
-            Some(0.11),
-            Some(0.16),
-            Some(0.11),
-            Some(0.20),
-            Some(0.11),
-            Some(0.16),
-            Some(0.11),
-            Some(0.20),
-            Some(0.11),
-            Some(0.16),
-            Some(0.11),
-            Some(0.20),
-            Some(0.11),
-            Some(0.16),
-            Some(0.11),
-        ],
-        rich_loop: None,
-        victory_march: build_railway_victory_march(),
-        sad_melody: build_railway_sad_whistle(),
+        lead_steps: vec![Some((2, 1.)), Some((4, 1.)), Some((5, 1.))],
+        lead_variation_steps: vec![Some((4, 1.)), Some((2, 1.)), Some((1, 1.))],
+        chord_bars: vec![vec![0, 2, 4], vec![5, 7, 9], vec![3, 5, 7], vec![4, 6, 8]],
+        bass_steps: vec![Some(0), None, None, Some(4), None, None],
+        drum_steps: vec![None; 6],
+        rich_loop: Some(railway::arrangement()),
+        victory_march: railway::victory(),
+        sad_melody: railway::try_again(),
     }
 }
 
@@ -2320,72 +2250,6 @@ fn build_desert_sad_melody() -> Vec<ScheduledNote> {
         ScheduledNote::new(0.00, 0.55, r - 12.0, 0.20, Timbre::OudPluck, -0.26, 0.44),
         ScheduledNote::new(0.32, 0.52, r - 5.0, 0.18, Timbre::OudPluck, 0.24, 0.46),
         ScheduledNote::new(0.90, 0.85, r - 12.0, 0.20, Timbre::OudPluck, 0.0, 0.50),
-    ]
-}
-
-/// Railway victory: lively chug-a-chug wheel rhythm + triumphant double steam whistle!
-fn build_railway_victory_march() -> Vec<ScheduledNote> {
-    let mut notes = build_victory_march(67, Timbre::Marimba, Timbre::CastleBrass);
-    // Double triumphant steam whistle toot-toot!
-    notes.push(ScheduledNote::new(
-        0.08,
-        0.28,
-        74.0,
-        0.46,
-        Timbre::SteamWhistle,
-        -0.15,
-        0.42,
-    ));
-    notes.push(ScheduledNote::new(
-        0.46,
-        0.48,
-        79.0,
-        0.52,
-        Timbre::SteamWhistle,
-        0.15,
-        0.46,
-    ));
-    // Extra rhythmic wheel-clack pulse
-    for i in 0..8 {
-        let t = i as f32 * 0.18;
-        notes.push(ScheduledNote::new(
-            t,
-            0.09,
-            if i % 2 == 0 { 52.0 } else { 60.0 },
-            0.28,
-            Timbre::FrameDrum,
-            0.0,
-            0.16,
-        ));
-    }
-    notes
-}
-
-/// Railway miss: slowing steam hiss + protracted descending locomotive whistle!
-fn build_railway_sad_whistle() -> Vec<ScheduledNote> {
-    vec![
-        ScheduledNote::with_slide(
-            0.05,
-            1.15,
-            74.0,
-            65.0,
-            0.46,
-            Timbre::SteamWhistle,
-            0.0,
-            0.48,
-        ),
-        ScheduledNote::with_slide(
-            0.00,
-            0.35,
-            92.0,
-            82.0,
-            0.24,
-            Timbre::NoiseBrush,
-            -0.20,
-            0.30,
-        ),
-        ScheduledNote::with_slide(0.48, 0.45, 86.0, 74.0, 0.20, Timbre::NoiseBrush, 0.20, 0.34),
-        ScheduledNote::new(0.05, 1.10, 55.0, 0.22, Timbre::WarmPad, 0.0, 0.42),
     ]
 }
 

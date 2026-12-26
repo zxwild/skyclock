@@ -73,6 +73,19 @@ impl Art {
         }
     }
 
+    /// A connected band shares both vertices along each interior edge.
+    pub fn ribbon(&mut self, edges: impl Iterator<Item = (Vec2, Vec2)>, top: u32, bottom: u32) {
+        let upper = rgba(top, 1.);
+        let lower = rgba(bottom, 1.);
+        for (i, (p, q)) in edges.enumerate() {
+            self.vertex(p, p, upper);
+            let end = self.vertex(q, q, lower);
+            if i > 0 {
+                self.strip(end);
+            }
+        }
+    }
+
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: u32) {
         self.poly(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)], color);
     }

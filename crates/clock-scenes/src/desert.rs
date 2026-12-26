@@ -21,6 +21,7 @@ use crate::desert_shaders::{
     DesertPyramidUniform, DesertReliefMaterial, DesertReliefUniform, DesertWaterMaterial,
     DesertWaterUniform,
 };
+use crate::orbit::{MOON_RADIUS, SkyOrbit};
 use crate::particles::{ParticleBurstMessage, ParticleShape};
 use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette, blend_phase_color};
 use crate::svg_geometry::build_horizon_ribbon_mesh;
@@ -31,7 +32,6 @@ const SKY_W: f32 = 1920.;
 const SKY_H: f32 = 420.;
 const SKY_TOP: f32 = 368.;
 const SKY_CENTER_Y: f32 = SKY_TOP - SKY_H * 0.5;
-const MOON_RADIUS: f32 = 35.;
 const HALF: f32 = 640.;
 const WATER_Y: f32 = -158.;
 
@@ -370,44 +370,7 @@ impl Framing {
     }
 
     fn orbit(&self) -> SkyOrbit {
-        // In a tight view, leave the upper left corner free for the compact profile.
-        let side_gap = (self.half - self.dial_radius) * 0.5;
-        let radius = (MOON_RADIUS * (self.half / 450.).clamp(0.66, 1.)).min(side_gap.max(14.));
-        let rx = (self.half * 0.76).max(345.).min(self.half - radius - 9.);
-        // Raise both ends together when a narrow viewport leaves little space beside the dial.
-        let clearance = self.dial_radius + radius + 6.;
-        let horizon = (self.tip.y + 15.).max((clearance * clearance - rx * rx).max(0.).sqrt());
-        let peak = ((WORLD_HEIGHT * 0.5 + self.dial_radius) * 0.5).max(265.);
-        SkyOrbit {
-            radii: vec2(rx, peak - horizon),
-            horizon,
-            radius,
-            dial_radius: self.dial_radius,
-        }
-    }
-}
-
-/// The sun, crescent and both shader halos share one projection of the game clock.
-struct SkyOrbit {
-    radii: Vec2,
-    horizon: f32,
-    radius: f32,
-    dial_radius: f32,
-}
-
-impl SkyOrbit {
-    fn opacity(body: CelestialBodyState) -> f32 {
-        ((body.elevation + 0.14) / 0.24).clamp(0., 1.)
-    }
-
-    fn position(&self, body: CelestialBodyState) -> Vec2 {
-        vec2(body.azimuth_x, body.elevation) * self.radii + Vec2::Y * self.horizon
-    }
-
-    fn scale(&self, position: Vec2) -> f32 {
-        // At high clock zoom, fit the disc into the gap above the rim without bending its path.
-        let gap = (position.length() - self.dial_radius).min(WORLD_HEIGHT * 0.5 - position.y);
-        self.radius.min(0.9 * gap.max(0.)) / MOON_RADIUS
+        SkyOrbit::new(self.half, self.dial_radius, self.tip.y + 15.)
     }
 }
 
