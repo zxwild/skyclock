@@ -78,7 +78,7 @@ scene-fairy_forest-desc = Horloge en chêne, brume matinale et champignons lumin
 scene-cozy_farm-title = Ferme Chaleureuse
 scene-cozy_farm-desc = Moulin à vent, champs de blé doré et lanterne de grange
 scene-spaceport-title = Spatioport Futuriste
-scene-spaceport-desc = Pas de tir de fusée, horloge néon, drones et piste lumineuse
+scene-spaceport-desc = Pas de tir, centre de contrôle, satellite et piste éclairée
 
 unit-hours = { $count ->
     [one] { $count } heure

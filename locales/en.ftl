@@ -78,7 +78,7 @@ scene-fairy_forest-desc = Ancient oak dial, dawn mist, glowing mushrooms, and fo
 scene-cozy_farm-title = Cozy Farm
 scene-cozy_farm-desc = Spinning wooden windmill, golden wheat fields, and barn lantern
 scene-spaceport-title = Futuristic Spaceport
-scene-spaceport-desc = Rocket launchpad, neon rim, delivery drones, and starry runway lights
+scene-spaceport-desc = Launch pad, mission control, a satellite and runway lights
 
 unit-hours = { $count ->
     [one] { $count } hour

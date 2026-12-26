@@ -1189,6 +1189,23 @@ fn railway_mail_express_uses_a_paired_whistle_only_on_success() {
     check_full_arrangement("railway");
 }
 
+#[test]
+fn transfer_orbit_has_distinct_launch_and_hold_signals() {
+    let profile = clock_audio::music::spaceport_scene_profile();
+    let lead = |notes: &[clock_audio::music::ScheduledNote]| {
+        notes
+            .iter()
+            .filter(|n| matches!(n.timbre, Timbre::Vibraphone | Timbre::SynthLead))
+            .map(|n| n.midi)
+            .collect::<Vec<_>>()
+    };
+    let up = lead(&profile.victory_march);
+    let down = lead(&profile.sad_melody);
+    assert!(up.len() >= 3 && up.windows(2).all(|w| w[0] < w[1]));
+    assert!(down.len() >= 3 && down.windows(2).all(|w| w[0] > w[1]));
+    check_full_arrangement("spaceport");
+}
+
 fn check_full_arrangement(id: &str) {
     let registry = MusicProfileRegistry::default();
     let profile = registry.get(id);

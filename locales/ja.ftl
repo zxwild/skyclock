@@ -78,7 +78,7 @@ scene-fairy_forest-desc = オークのとけい、あさぎり、ひかるきの
 scene-cozy_farm-title = ふうしゃののうじょう
 scene-cozy_farm-desc = まわるふうしゃ、きんいろのこむぎばたけとらんたん
 scene-spaceport-title = みらいのうちゅうこう
-scene-spaceport-desc = ロケットはっしゃだい、ネオンどけい、ドローンとひかるかっそうろ
+scene-spaceport-desc = ロケットはっしゃだい、かんせいセンター、えいせいとひかるかっそうろ
 
 unit-hours = { $count } 時間
 unit-minutes = { $count } 分

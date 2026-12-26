@@ -16,6 +16,7 @@ use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
+const ORBITAL_RIM_RADIUS: f32 = 288.;
 const RAILWAY_RIM_RADIUS: f32 = 286.;
 const RIVIERA_RIM_RADIUS: f32 = 289.;
 const FACE_RADIUS: f32 = CLOCK_RADIUS * 0.89; // 249.2
@@ -539,6 +540,46 @@ fn spawn_procedural_clock(
         3.2,
     ));
 
+    let (steel, cyan, grid) = orbital_trim();
+    let orbital_steel = meshes.add(steel);
+    let reflection = meshes.add(orbital_reflection());
+    let glass_mat = materials.add(StandardMaterial {
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    });
+    let orbital_cyan = meshes.add(cyan);
+    let orbital_grid = meshes.add(grid);
+    let steel_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.48, 0.58, 0.69),
+        metallic: 0.48,
+        perceptual_roughness: 0.38,
+        ..default()
+    });
+    let mut ink = |base_color| {
+        materials.add(StandardMaterial {
+            base_color,
+            unlit: true,
+            ..default()
+        })
+    };
+    let cyan_mat = ink(Color::srgb(0.34, 0.93, 1.));
+    let grid_mat = ink(Color::srgb(0.12, 0.27, 0.36));
+    let orange_mat = ink(Color::srgb(1., 0.83, 0.51));
+    let ice_mat = ink(Color::srgb(0.81, 1., 1.));
+    let amber_core = meshes.add(build_symmetric_hand_mesh(
+        &[(18., 3.6), (hl - 17., 3.2), (hl - 10., 0.65)],
+        0.7,
+    ));
+    let mut ice = build_symmetric_hand_mesh(&[(18., 2.6), (ml * 0.76 - 11., 2.6)], 0.7);
+    ice.merge(&build_annular_wedge_mesh(10., 13., 0., TAU, 40).translated_by(Vec3::Y * ml * 0.76))
+        .expect("minute sight");
+    ice.merge(&build_symmetric_hand_mesh(
+        &[(ml * 0.76 + 11., 2.5), (ml - 10., 2.), (ml - 7., 0.5)],
+        0.7,
+    ))
+    .expect("minute tip");
+    let ice_core = meshes.add(ice);
     let (iron, screws) = build_railway_bezel();
     let railway_iron = meshes.add(iron);
     let railway_brass = meshes.add(screws);
@@ -945,6 +986,22 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
+                for (name, mesh, material) in [
+                    ("OrbitalSteel", orbital_steel, steel_mat),
+                    ("OrbitalGlass", reflection, glass_mat),
+                    ("OrbitalTrack", orbital_cyan, cyan_mat),
+                    ("OrbitalGrid", orbital_grid, grid_mat),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::Orbital),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
                 for (name, mesh, material) in [
                     ("StationIron", railway_iron, handles.bezel.clone()),
                     ("StationBrass", railway_brass, brushed_gold_mat.clone()),
@@ -1745,6 +1802,18 @@ fn spawn_procedural_clock(
                 ))
                 .with_children(|hr_hand| {
                     hr_hand.spawn((
+                        Name::new("OrbitalHrCore"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Spaceport,
+                            requires_second_hand: false,
+                        },
+                        Mesh3d(amber_core),
+                        MeshMaterial3d(orange_mat),
+                        Transform::from_xyz(0., 0., 3.4),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                    hr_hand.spawn((
                         Name::new("MayaBladeTrim"),
                         HandStyleOrnament {
                             style: ClockHandStyle::Maya,
@@ -1832,6 +1901,18 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ))
                 .with_children(|min_hand| {
+                    min_hand.spawn((
+                        Name::new("OrbitalMinCore"),
+                        HandStyleOrnament {
+                            style: ClockHandStyle::Spaceport,
+                            requires_second_hand: false,
+                        },
+                        Mesh3d(ice_core),
+                        MeshMaterial3d(ice_mat),
+                        Transform::from_xyz(0., 0., 2.9),
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
                     min_hand.spawn((
                         Name::new("MayaFeatherShaft"),
                         HandStyleOrnament {
@@ -2147,18 +2228,22 @@ fn sync_clock_theme_and_difficulty(
         }
         if let Some(mut m) = materials.get_mut(&handles.major_tick) {
             m.base_color = theme.major_tick_color;
+            m.unlit = extras.dial_style == ClockDialStyle::Orbital;
             m.emissive = extras.luminous_dial;
         }
         if let Some(mut m) = materials.get_mut(&handles.minor_tick) {
             m.base_color = theme.minor_tick_color;
+            m.unlit = extras.dial_style == ClockDialStyle::Orbital;
             m.emissive = extras.luminous_dial * 0.55;
         }
         if let Some(mut m) = materials.get_mut(&handles.hour_numeral) {
             m.base_color = theme.hour_numeral_color;
+            m.unlit = extras.dial_style == ClockDialStyle::Orbital;
             m.emissive = extras.luminous_dial * 0.85;
         }
         if let Some(mut m) = materials.get_mut(&handles.minute_numeral) {
             m.base_color = theme.minute_numeral_color;
+            m.unlit = extras.dial_style == ClockDialStyle::Orbital;
             m.emissive = extras.luminous_dial * 0.65;
         }
         if let Some(mut m) = materials.get_mut(&handles.hour_hand) {
@@ -2547,6 +2632,7 @@ fn animate_clock_3d_spin_and_feedback(
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
+        ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,
         ClockDialStyle::RivieraAzure => RIVIERA_RIM_RADIUS,
         _ => CLOCK_RADIUS,
     };
@@ -3105,27 +3191,13 @@ fn build_all_hand_style_meshes(
         5.6,
     );
 
-    // 6. Spaceport: rocket-shaped hour hand (tail fins + fuselage + nosecone) + satellite-tipped minute hand.
+    // 6. Spaceport. Keep both luminous inlays within the chamfered blades.
     let spaceport = make_pair(
         meshes,
-        &[
-            (-32.0, 14.0),
-            (-12.0, 12.0),
-            (-4.0, 7.8),
-            (hl * 0.70, 8.2),
-            (hl * 0.86, 5.5),
-            (hl, 0.8),
-        ],
-        6.4,
-        &[
-            (-32.0, 4.8),
-            (ml * 0.66, 4.4),
-            (ml * 0.72, 16.5),
-            (ml * 0.78, 16.5),
-            (ml * 0.82, 4.6),
-            (ml, 0.8),
-        ],
-        5.0,
+        &[(-26., 6.), (-20., 12.), (hl - 14., 10.), (hl, 2.)],
+        6.,
+        &[(-24., 5.), (-17., 9.), (ml - 11., 6.), (ml, 1.)],
+        5.,
     );
 
     // 7. Aquarium Porthole: bold anchor-tail ocean-navy hour blade + sleek nautical minute blade.
@@ -3505,6 +3577,79 @@ fn build_desert_inlays() -> (Mesh, Mesh) {
         }
     }
     (gold, blue)
+}
+
+/// A soft reflection confined to the top of the glass, behind the learning overlays.
+fn orbital_reflection() -> Mesh {
+    let mut glass = build_annular_wedge_mesh(1., 237., -1.65, 2.53, 80);
+    let colors: Vec<[f32; 4]> = (0..=80)
+        .flat_map(|i| {
+            let u = i as f32 / 80.;
+            let a = 0.15 * (std::f32::consts::PI * u).sin().max(0.).powi(2);
+            [[0.10, 0.30, 0.52, 0.], [0.10, 0.30, 0.52, a]]
+        })
+        .collect();
+    glass.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    glass.translated_by(Vec3::Z * -0.3)
+}
+
+/// Bundle the trim by finish. The outer minute labels sit between the steel rails.
+fn orbital_trim() -> (Mesh, Mesh, Mesh) {
+    let mut steel = build_bezel_ring_mesh(273., ORBITAL_RIM_RADIUS, 18., 128);
+    let mut cyan = build_annular_wedge_mesh(238., 239.4, 0., TAU, 160).translated_by(Vec3::Z * 12.);
+    let mut grid = build_annular_wedge_mesh(42., 43., 0., TAU, 96);
+    let inset = |mesh: &mut Mesh, part: Mesh, z: f32| {
+        mesh.merge(&part.translated_by(Vec3::Z * z))
+            .expect("indexed chronometer trim");
+    };
+    inset(&mut steel, build_bezel_ring_mesh(239., 245., 16., 128), 3.6);
+    inset(&mut steel, build_bezel_ring_mesh(32., 39., 3., 72), 1.);
+    inset(&mut steel, build_bezel_ring_mesh(14., 19., 3., 64), 23.6);
+    inset(
+        &mut cyan,
+        build_annular_wedge_mesh(13.8, 15.5, 0., TAU, 64),
+        26.,
+    );
+    for r in [63., 104., 117., 134.] {
+        inset(
+            &mut grid,
+            build_annular_wedge_mesh(r, r + 0.9, 0., TAU, 128),
+            0.,
+        );
+    }
+    for i in 0..60 {
+        let start = i as f32 * TAU / 60.;
+        let major = i % 5 == 0;
+        inset(
+            &mut grid,
+            build_annular_wedge_mesh(
+                if major { 48. } else { 114. },
+                121.,
+                start,
+                if major { 0.008 } else { 0.006 },
+                1,
+            ),
+            0.,
+        );
+        if major {
+            inset(
+                &mut cyan,
+                build_annular_wedge_mesh(280., 284., start + 0.036, TAU / 12. - 0.072, 16),
+                11.6,
+            );
+            inset(
+                &mut cyan,
+                build_annular_wedge_mesh(34., 36., start + 0.06, TAU / 12. - 0.12, 6),
+                2.8,
+            );
+            inset(
+                &mut steel,
+                build_annular_wedge_mesh(246., 275., start + 0.249, 0.026, 3),
+                11.65,
+            );
+        }
+    }
+    (steel, cyan, grid.translated_by(Vec3::Z * 0.72))
 }
 
 /// Twelve slotted brass screws sit between the printed minute numbers.

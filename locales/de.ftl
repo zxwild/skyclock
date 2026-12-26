@@ -78,7 +78,7 @@ scene-fairy_forest-desc = Eichenuhr, Morgennebel, leuchtende Pilze und Waldfunke
 scene-cozy_farm-title = Gemütlicher Bauernhof
 scene-cozy_farm-desc = Windmühle, goldene Weizenfelder, Bienen und Scheunenlaterne
 scene-spaceport-title = Futuristischer Raumhafen
-scene-spaceport-desc = Raketenstartrampe, Neonuhr, Drohnen und Lauflichter
+scene-spaceport-desc = Startrampe, Kontrollzentrum, Satellit und Landebahnlichter
 
 unit-hours = { $count ->
     [one] { $count } Stunde

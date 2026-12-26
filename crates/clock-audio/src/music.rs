@@ -4,6 +4,7 @@ mod beach;
 mod maya;
 mod mountains;
 mod railway;
+mod spaceport;
 
 use crate::dsp::midi_to_hz;
 use crate::voice::{AudioBus, NoteTrigger, Timbre, VoicePool};
@@ -1511,93 +1512,30 @@ pub fn cozy_farm_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// 10. Futuristic Spaceport: bright uplifting C Major synthwave adventure theme on SynthLead & WarmPad!
+/// 10. Transfer Orbit, a D major electronic theme in 4/4.
 pub fn spaceport_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "spaceport".to_string(),
-        bpm: 120.0,
-        root_midi: 60, // C4
+        bpm: spaceport::BPM,
+        root_midi: 62,
         scale: vec![0, 2, 4, 5, 7, 9, 11],
         lead_timbre: Timbre::SynthLead,
         harmony_timbre: Timbre::WarmPad,
         bass_timbre: Timbre::SoftBass,
-        // C | G | Am | F (classic uplifting futuristic anthem!)
         lead_steps: vec![
-            Some((4, 0.9)),
             None,
-            Some((7, 0.9)),
-            Some((4, 0.8)),
-            Some((6, 0.9)),
-            None,
-            Some((4, 0.9)),
-            Some((1, 0.8)),
-            Some((5, 0.9)),
-            None,
-            Some((7, 0.9)),
-            Some((5, 0.8)),
-            Some((3, 0.9)),
-            Some((5, 0.8)),
-            Some((4, 1.5)),
-            None,
+            Some((2, 2.)),
+            Some((4, 1.)),
+            Some((8, 3.)),
+            Some((7, 1.)),
         ],
-        lead_variation_steps: vec![
-            Some((7, 0.9)),
-            None,
-            Some((9, 0.9)),
-            Some((7, 0.8)),
-            Some((6, 0.9)),
-            Some((4, 0.8)),
-            Some((6, 0.9)),
-            None,
-            Some((5, 0.9)),
-            Some((4, 0.8)),
-            Some((2, 0.9)),
-            Some((5, 0.8)),
-            Some((3, 0.9)),
-            Some((4, 0.8)),
-            Some((7, 1.5)),
-            None,
-        ],
+        lead_variation_steps: vec![Some((6, 4.)), Some((4, 2.)), Some((1, 2.))],
         chord_bars: vec![vec![0, 2, 4], vec![4, 6, 8], vec![5, 7, 9], vec![3, 5, 7]],
-        bass_steps: vec![
-            Some(0),
-            Some(0),
-            Some(4),
-            None,
-            Some(4),
-            Some(4),
-            Some(1),
-            None,
-            Some(5),
-            Some(5),
-            Some(2),
-            None,
-            Some(3),
-            Some(3),
-            Some(0),
-            None,
-        ],
-        drum_steps: vec![
-            Some(0.18),
-            None,
-            Some(0.10),
-            None,
-            Some(0.18),
-            None,
-            Some(0.10),
-            Some(0.08),
-            Some(0.18),
-            None,
-            Some(0.10),
-            None,
-            Some(0.18),
-            None,
-            Some(0.12),
-            None,
-        ],
-        rich_loop: None,
-        victory_march: build_victory_march(60, Timbre::SynthLead, Timbre::Celesta),
-        sad_melody: build_spaceport_synth_sad(),
+        bass_steps: vec![Some(0), None, None, None, Some(4), None, None, None],
+        drum_steps: vec![None; 8],
+        rich_loop: Some(spaceport::arrangement()),
+        victory_march: spaceport::victory(),
+        sad_melody: spaceport::try_again(),
     }
 }
 
@@ -2895,15 +2833,6 @@ fn build_fairy_forest_harp_sad() -> Vec<ScheduledNote> {
         ScheduledNote::new(0.66, 0.85, 62.0, 0.32, Timbre::HarpPluck, 0.26, 0.60),
         ScheduledNote::new(0.70, 0.90, 69.0, 0.26, Timbre::Celesta, 0.0, 0.62),
         ScheduledNote::new(0.00, 1.35, 50.0, 0.18, Timbre::WarmPad, 0.0, 0.54),
-    ]
-}
-
-/// Spaceport miss: soft descending electronic synth chime.
-fn build_spaceport_synth_sad() -> Vec<ScheduledNote> {
-    vec![
-        ScheduledNote::with_slide(0.00, 0.42, 72.0, 67.0, 0.40, Timbre::SynthLead, -0.15, 0.45),
-        ScheduledNote::with_slide(0.42, 0.52, 67.0, 60.0, 0.36, Timbre::SynthLead, 0.15, 0.48),
-        ScheduledNote::new(0.00, 0.95, 48.0, 0.22, Timbre::WarmPad, 0.0, 0.45),
     ]
 }
 

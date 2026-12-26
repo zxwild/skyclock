@@ -78,7 +78,7 @@ scene-fairy_forest-desc = Дубовые часы, рассветный тума
 scene-cozy_farm-title = Уютная ферма
 scene-cozy_farm-desc = Ветряная мельница, золотая пшеница, пчёлы и фонарь у амбара
 scene-spaceport-title = Футуристический космодром
-scene-spaceport-desc = Ракета на старте, неоновые часы, дроны и огни взлётной полосы
+scene-spaceport-desc = Стартовая площадка, центр управления, спутник и огни полосы
 
 unit-hours = { $count ->
     [one] { $count } час

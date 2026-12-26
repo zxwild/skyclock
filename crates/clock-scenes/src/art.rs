@@ -226,3 +226,37 @@ pub(super) fn crescent_moon(radius: f32) -> Mesh {
     }
     a.mesh()
 }
+
+pub(super) fn hash(i: i32) -> f32 {
+    let n = (i as u32).wrapping_mul(0x9e3779b9);
+    ((n ^ (n >> 16)).wrapping_mul(0x85ebca6b) >> 8) as f32 / 16777216.
+}
+
+pub(super) fn band(a: &mut Art, x: f32, y: f32, w: f32, h: f32, top: u32, bottom: u32) {
+    a.band(
+        [vec2(x, y + h), vec2(x + w, y + h)],
+        [vec2(x, y), vec2(x + w, y)],
+        top,
+        bottom,
+    );
+}
+
+pub(super) fn line(a: &mut Art, p: Vec2, q: Vec2, w: f32, c: u32) {
+    let n = (q - p).normalize_or_zero().perp() * (w * 0.5);
+    a.band([p + n, q + n], [p - n, q - n], c, c);
+}
+
+pub(super) const SUN_RADIUS: f32 = 20.;
+
+pub(super) fn sun() -> Mesh {
+    let mut a = Art::default();
+    for (r, alpha) in [(96., 0.11), (51., 0.24), (29., 0.5)] {
+        a.disc(Vec2::ZERO, Vec2::splat(r), 0xffdc98, alpha, 0.);
+    }
+    let outline: [(f32, f32); 48] = std::array::from_fn(|i| {
+        let p = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 48.) * SUN_RADIUS;
+        (p.x, p.y)
+    });
+    a.poly(&outline, 0xfffee8);
+    a.mesh()
+}

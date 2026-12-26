@@ -201,18 +201,3 @@ pub(super) fn smoke() -> Mesh {
     }
     a.mesh()
 }
-
-pub(super) const SUN_RADIUS: f32 = 20.;
-
-pub(super) fn sun() -> Mesh {
-    let mut a = Art::default();
-    for (r, alpha) in [(96., 0.11), (51., 0.24), (29., 0.5)] {
-        a.disc(Vec2::ZERO, Vec2::splat(r), 0xffdc98, alpha, 0.);
-    }
-    let outline: [(f32, f32); 48] = std::array::from_fn(|i| {
-        let p = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 48.) * SUN_RADIUS;
-        (p.x, p.y)
-    });
-    a.poly(&outline, 0xfffee8);
-    a.mesh()
-}

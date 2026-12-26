@@ -73,6 +73,7 @@ impl Plugin for ClockScenesCommonPlugin {
             mountains::AlpineShaders,
             beach::BeachShaders,
             railway::RailwayShaders,
+            spaceport::SpaceportShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

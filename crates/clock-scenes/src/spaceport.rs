@@ -1,37 +1,41 @@
+mod airfield;
+mod launch;
+mod material;
+use crate::art::{self, Art, band, hash, line};
+use crate::desert_shaders::DesertMoonMaterial;
+use crate::orbit::{MOON_RADIUS, SkyOrbit};
+use material::PortMaterial;
+pub(crate) use material::SpaceportShaders;
 use std::f32::consts::{PI, TAU};
 
 use bevy::camera::visibility::RenderLayers;
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
-    AnswerEvaluatedMessage, ClockHandStyle, ClockTheme, ClockVisualExtras, GameClockState,
-    SpawnSceneMessage,
+    AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
+    GameClockState, SpawnSceneMessage,
 };
-use clock_engine::scene_plugin::{ActiveScene, ClockScenePlugin, SceneRoot};
-use clock_engine::viewport::SCENE_2D_LAYER;
+use clock_engine::scene_plugin::{ActiveScene, CelestialDisc, ClockScenePlugin, SceneRoot};
+use clock_engine::viewport::{BASE_CLOCK_DIAMETER, LayoutState, SCENE_2D_LAYER, WORLD_HEIGHT};
 
 use crate::particles::{ParticleBurstMessage, ParticleShape};
-use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette, blend_phase_color};
-use crate::svg_geometry::{build_star_mesh, build_svg_polygon_mesh};
+use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette};
 
 pub const SPACEPORT_SCENE_ID: &str = "spaceport";
-
-const SKY_W: f32 = 2400.0;
-const SKY_H: f32 = 1080.0;
-const ARC_RX: f32 = 345.0;
-const ARC_RY: f32 = 286.0;
-const HORIZON_Y: f32 = 28.0;
-
+const SKY_W: f32 = 1920.;
+const SKY_H: f32 = 600.;
+const SKY_CENTER_Y: f32 = 68.;
 pub const SPACEPORT_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     zenith_morning: [0.22, 0.44, 0.78],
-    zenith_day: [0.08, 0.44, 0.88],
+    zenith_day: [0.065, 0.35, 0.64],
     zenith_evening: [0.24, 0.12, 0.48],
-    zenith_night: [0.02, 0.04, 0.14],
+    zenith_night: [0.007, 0.023, 0.065],
     horizon_morning: [0.96, 0.68, 0.56],
-    horizon_day: [0.68, 0.88, 1.00],
+    horizon_day: [0.77, 0.89, 0.98],
     horizon_evening: [0.94, 0.36, 0.54],
-    horizon_night: [0.06, 0.14, 0.30],
+    horizon_night: [0.11, 0.21, 0.345],
     sun_glow_morning: [1.0, 0.82, 0.56],
     sun_glow_day: [1.0, 0.96, 0.80],
     sun_glow_evening: [1.0, 0.44, 0.58],
@@ -40,13 +44,13 @@ pub const SPACEPORT_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     cloud_density: 0.24,
 };
 
-/// Tech-metallic clock ring with neon accent rim and rocket/satellite hands!
+/// Tech-metallic clock ring with neon accent rim and illuminated hands.
 pub fn spaceport_clock_theme() -> ClockTheme {
     ClockTheme {
         bezel_color: Color::srgb(0.24, 0.30, 0.40),
         bezel_metallic: 0.86,
-        face_color: Color::srgb(0.10, 0.13, 0.20),
-        inner_ring_color: Color::srgb(0.18, 0.86, 0.96),
+        face_color: Color::srgb(0.045, 0.105, 0.17),
+        inner_ring_color: Color::srgb(0.09, 0.23, 0.32),
         major_tick_color: Color::srgb(0.84, 0.96, 1.0),
         minor_tick_color: Color::srgb(0.44, 0.64, 0.80),
         hour_numeral_color: Color::srgb(0.88, 0.98, 1.0),
@@ -57,15 +61,15 @@ pub fn spaceport_clock_theme() -> ClockTheme {
         hour_hand_hint_color: Color::srgb(1.0, 0.46, 0.26),
         minute_hand_hint_color: Color::srgb(0.26, 0.90, 1.0),
         second_hand_hint_color: Color::srgb(0.36, 0.96, 0.62),
-        center_cap_color: Color::srgb(0.26, 0.88, 0.98),
+        center_cap_color: Color::srgb(0.26, 0.53, 0.69),
         hour_sector_color: Color::srgba(1.0, 0.48, 0.24, 0.28),
-        minute_arc_color: Color::srgba(0.24, 0.88, 1.0, 0.34),
+        minute_arc_color: Color::srgba(0.24, 0.88, 1.0, 0.19),
         spin_glint_color: Color::srgba(0.42, 0.96, 1.0, 0.86),
     }
 }
 
 /// World 10: Futuristic Spaceport with rocket launch celebration, neon diurnal bezel,
-/// cooling vapor, delivery drones, floodlights, runway chase lights, and satellites!
+/// cooling vapor, mission control and an orbiting satellite.
 pub struct SpaceportScenePlugin;
 
 impl ClockScenePlugin for SpaceportScenePlugin {
@@ -80,723 +84,42 @@ impl ClockScenePlugin for SpaceportScenePlugin {
     }
 
     fn build_scene(&self, app: &mut App) {
-        app.init_resource::<SpaceportState>()
+        crate::sampling::install(app);
+        app.init_resource::<Assets<DesertMoonMaterial>>()
+            .init_resource::<Assets<PortMaterial>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<SpaceportState>()
             .add_systems(
                 Update,
                 (
-                    spawn_spaceport_scene,
-                    animate_spaceport_sky_and_neon,
-                    animate_spaceport_rocket_drones_and_lights,
-                ),
+                    spawn,
+                    animate.after(clock_engine::viewport::sync_viewports_and_clock_scale),
+                )
+                    .chain()
+                    .run_if(in_spaceport),
             )
             .add_systems(
                 PostUpdate,
-                emit_spaceport_particles_and_feedback.before(crate::particles::ParticleSpawnSet),
+                feedback
+                    .run_if(in_spaceport)
+                    .before(crate::particles::ParticleSpawnSet),
             );
     }
 }
 
-#[derive(Resource, Default)]
-struct SpaceportState {
-    vapor_timer: f32,
-    exhaust_timer: f32,
-    celebration_aura: f32,
-    rocket_y: f32,
-    rocket_vel: f32,
-    launching: bool,
+fn in_spaceport(scene: Res<ActiveScene>) -> bool {
+    scene.current.as_str() == SPACEPORT_SCENE_ID
 }
 
-#[derive(Component)]
-struct SpaceSkyBackdrop;
-
-#[derive(Component)]
-struct SpaceSunDisc;
-
-#[derive(Component)]
-struct SpaceSunCorona;
-
-#[derive(Component)]
-struct SpaceMoonCrescent;
-
-#[derive(Component)]
-struct LaunchpadGround;
-
-#[derive(Component)]
-struct RocketVehicleRoot;
-
-#[derive(Component)]
-struct RocketEngineFlame;
-
-#[derive(Component)]
-struct TowerFloodlightBeam;
-
-#[derive(Component)]
-struct RunwayChaseLight {
-    index: usize,
-}
-
-#[derive(Component)]
-struct CautionBeaconLight;
-
-#[derive(Component)]
-struct DeliveryDrone {
-    base_y: f32,
-    speed: f32,
-    phase: f32,
-}
-
-#[derive(Component)]
-struct OrbitSatellite {
-    base_y: f32,
-    speed: f32,
-}
-
-#[allow(clippy::too_many_arguments)]
-fn spawn_spaceport_scene(
-    mut commands: Commands,
-    mut spawn_events: MessageReader<SpawnSceneMessage>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    mut sky_mats: ResMut<Assets<DiurnalSkyMaterial>>,
-    mut theme: ResMut<ClockTheme>,
-    mut extras: ResMut<ClockVisualExtras>,
-    mut state: ResMut<SpaceportState>,
-) {
-    let should_spawn = spawn_events
-        .read()
-        .any(|ev| ev.0.as_str() == SPACEPORT_SCENE_ID);
-    if !should_spawn {
-        return;
-    }
-
-    *theme = spaceport_clock_theme();
-    *extras = ClockVisualExtras {
-        hand_style: ClockHandStyle::Spaceport,
-        bezel_emissive: LinearRgba::rgb(0.08, 0.42, 0.56),
-        luminous_dial: LinearRgba::rgb(0.18, 0.50, 0.64),
-        inner_ring_emissive: LinearRgba::rgb(0.14, 0.72, 0.88),
-        ..default()
-    };
-    *state = SpaceportState {
-        vapor_timer: 0.0,
-        exhaust_timer: 0.0,
-        celebration_aura: 0.0,
-        rocket_y: -252.0,
-        rocket_vel: 0.0,
-        launching: false,
-    };
-    let layer = RenderLayers::layer(SCENE_2D_LAYER);
-
-    // 1. WGSL diurnal sky with crisp horizon & starfield.
-    let sky_mat = sky_mats.add(DiurnalSkyMaterial::default());
-    commands.spawn((
-        SceneRoot,
-        SpaceSkyBackdrop,
-        Mesh2d(meshes.add(Rectangle::new(SKY_W, SKY_H))),
-        MeshMaterial2d(sky_mat),
-        Transform::from_xyz(0.0, 0.0, -10.0),
-        layer.clone(),
-    ));
-
-    // 2. Sun, corona, and crescent Moon.
-    commands.spawn((
-        SceneRoot,
-        SpaceSunCorona,
-        Mesh2d(meshes.add(build_star_mesh(12, 66.0, 44.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-            1.0, 0.90, 0.54, 0.42,
-        )))),
-        Transform::from_xyz(0.0, 240.0, -8.5),
-        layer.clone(),
-    ));
-    commands.spawn((
-        SceneRoot,
-        SpaceSunDisc,
-        Mesh2d(meshes.add(Circle::new(40.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.97, 0.80)))),
-        Transform::from_xyz(0.0, 240.0, -8.0),
-        layer.clone(),
-    ));
-    let moon_svg = "M 10 -34 C -16 -34 -32 -16 -32 0 C -32 16 -16 34 10 34 \
-                    C -6 26 -14 14 -14 0 C -14 -14 -6 -26 10 -34 Z";
-    commands.spawn((
-        SceneRoot,
-        SpaceMoonCrescent,
-        Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.98, 1.0)))),
-        Transform::from_xyz(0.0, -240.0, -8.0),
-        layer.clone(),
-    ));
-
-    // 3. Open concrete launchpad horizon & runway strip with running approach lights!
-    commands.spawn((
-        SceneRoot,
-        LaunchpadGround,
-        Mesh2d(meshes.add(Rectangle::new(SKY_W, 220.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.30, 0.38)))),
-        Transform::from_xyz(0.0, -350.0, -5.2),
-        layer.clone(),
-    ));
-    // Runway centerline & running chase lights across the lower apron.
-    for i in 0..12 {
-        let lx = -520.0 + i as f32 * 96.0;
-        commands.spawn((
-            SceneRoot,
-            RunwayChaseLight { index: i },
-            Mesh2d(meshes.add(Circle::new(5.5))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-                0.24, 0.92, 1.0, 0.8,
-            )))),
-            Transform::from_xyz(lx, -278.0, -4.4),
-            layer.clone(),
-        ));
-    }
-
-    // 4. Launch gantry tower + orbital rocket on the left pad (x = -405)!
-    let pad_x = -405.0;
-    let pad_y = -252.0;
-    // Steel launch tower gantry
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(Rectangle::new(22.0, 235.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.44, 0.48, 0.56)))),
-        Transform::from_xyz(pad_x - 46.0, pad_y + 118.0, -4.5),
-        layer.clone(),
-    ));
-    // Umbilical swing arms
-    for dy in [80.0_f32, 155.0] {
-        commands.spawn((
-            SceneRoot,
-            Mesh2d(meshes.add(Rectangle::new(42.0, 7.0))),
-            MeshMaterial2d(
-                color_mats.add(ColorMaterial::from_color(Color::srgb(0.56, 0.60, 0.68))),
-            ),
-            Transform::from_xyz(pad_x - 22.0, pad_y + dy, -4.4),
-            layer.clone(),
-        ));
-    }
-    // Night floodlight beams shining from the launch tower onto the rocket!
-    commands.spawn((
-        SceneRoot,
-        TowerFloodlightBeam,
-        Mesh2d(meshes.add(build_svg_polygon_mesh("M 0 0 L 140 -140 L 75 -170 Z", 2))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-            0.78, 0.94, 1.0, 0.0,
-        )))),
-        Transform::from_xyz(pad_x - 36.0, pad_y + 225.0, -4.2),
-        layer.clone(),
-    ));
-    // Yellow caution beacons on left & right pads (flash brightly on mistake!)
-    for bx in [pad_x - 62.0, pad_x + 56.0, 415.0] {
-        commands.spawn((
-            SceneRoot,
-            CautionBeaconLight,
-            Mesh2d(meshes.add(Circle::new(9.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-                1.0, 0.80, 0.14, 0.25,
-            )))),
-            Transform::from_xyz(bx, pad_y + 10.0, -3.4),
-            layer.clone(),
-        ));
-    }
-
-    // Gleaming orbital rocket standing on the pad — blasts off into orbit on victory!
-    commands
-        .spawn((
-            SceneRoot,
-            RocketVehicleRoot,
-            Transform::from_xyz(pad_x, pad_y, -3.8),
-            Visibility::Visible,
-            layer.clone(),
-        ))
-        .with_children(|r| {
-            // Engine thruster flame (visible during launch!)
-            r.spawn((
-                RocketEngineFlame,
-                Mesh2d(meshes.add(build_svg_polygon_mesh("M -14 0 L 0 -64 L 14 0 Z", 2))),
-                MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-                    1.0, 0.64, 0.16, 0.0,
-                )))),
-                Transform::from_xyz(0.0, 2.0, -0.1),
-                layer.clone(),
-            ));
-            // Crimson aerodynamic tail fins
-            r.spawn((
-                Mesh2d(meshes.add(build_svg_polygon_mesh(
-                    "M -30 0 L -14 52 L 14 52 L 30 0 L 16 10 L -16 10 Z",
-                    2,
-                ))),
-                MeshMaterial2d(
-                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.28, 0.22))),
-                ),
-                Transform::from_xyz(0.0, 4.0, 0.0),
-                layer.clone(),
-            ));
-            // White aerospace fuselage
-            r.spawn((
-                Mesh2d(meshes.add(Rectangle::new(32.0, 140.0))),
-                MeshMaterial2d(
-                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.94, 0.96, 0.99))),
-                ),
-                Transform::from_xyz(0.0, 82.0, 0.05),
-                layer.clone(),
-            ));
-            // Pointed nosecone fairing
-            r.spawn((
-                Mesh2d(meshes.add(build_svg_polygon_mesh(
-                    "M -16 0 Q -12 34 0 54 Q 12 34 16 0 Z",
-                    6,
-                ))),
-                MeshMaterial2d(
-                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.28, 0.22))),
-                ),
-                Transform::from_xyz(0.0, 152.0, 0.06),
-                layer.clone(),
-            ));
-            // Glowing cockpit porthole
-            r.spawn((
-                Mesh2d(meshes.add(Circle::new(8.0))),
-                MeshMaterial2d(
-                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.88, 1.0))),
-                ),
-                Transform::from_xyz(0.0, 118.0, 0.12),
-                layer.clone(),
-            ));
-        });
-
-    // 5. Futuristic dome control center on the right margin (x = 435).
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(build_svg_polygon_mesh(
-            "M -74 0 Q -68 68 0 72 Q 68 68 74 0 Z",
-            10,
-        ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.42, 0.56)))),
-        Transform::from_xyz(435.0, pad_y, -4.2),
-        layer.clone(),
-    ));
-    // Glowing cyan observation strip on dome
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(Rectangle::new(96.0, 10.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.28, 0.92, 1.0)))),
-        Transform::from_xyz(435.0, pad_y + 26.0, -4.0),
-        layer.clone(),
-    ));
-
-    // 6. Hovering delivery drones zipping across the spaceport + high-orbit night satellite!
-    for &(dx, dy, spd, ph) in &[
-        (-220.0_f32, 170.0_f32, 72.0_f32, 0.0_f32),
-        (240.0, -150.0, -58.0, 2.3),
-    ] {
-        commands
-            .spawn((
-                SceneRoot,
-                DeliveryDrone {
-                    base_y: dy,
-                    speed: spd,
-                    phase: ph,
-                },
-                Transform::from_xyz(dx, dy, -3.2),
-                Visibility::Visible,
-                layer.clone(),
-            ))
-            .with_children(|d| {
-                d.spawn((
-                    Mesh2d(meshes.add(Rectangle::new(28.0, 10.0))),
-                    MeshMaterial2d(
-                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.84, 0.90, 0.96))),
-                    ),
-                    Transform::from_xyz(0.0, 0.0, 0.0),
-                    layer.clone(),
-                ));
-                d.spawn((
-                    Mesh2d(meshes.add(Circle::new(4.0))),
-                    MeshMaterial2d(
-                        color_mats.add(ColorMaterial::from_color(Color::srgb(0.26, 0.96, 1.0))),
-                    ),
-                    Transform::from_xyz(0.0, -6.0, 0.05),
-                    layer.clone(),
-                ));
-            });
-    }
-
-    commands.spawn((
-        SceneRoot,
-        OrbitSatellite {
-            base_y: 285.0,
-            speed: 36.0,
-        },
-        Mesh2d(meshes.add(build_svg_polygon_mesh(
-            "M -22 -4 L -6 -4 L -6 -8 L 6 -8 L 6 -4 L 22 -4 L 22 4 L 6 4 L 6 8 L -6 8 L -6 4 L -22 4 Z",
-            2,
-        ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-            0.86, 0.96, 1.0, 0.0,
-        )))),
-        Transform::from_xyz(-420.0, 285.0, -6.4),
-        layer.clone(),
-    ));
-}
-
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn animate_spaceport_sky_and_neon(
-    active_scene: Res<ActiveScene>,
-    clock: Res<GameClockState>,
-    time: Res<Time>,
+fn feedback(
     state: Res<SpaceportState>,
-    mut extras: ResMut<ClockVisualExtras>,
-    mut sky_mats: ResMut<Assets<DiurnalSkyMaterial>>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<SpaceSkyBackdrop>>,
-    mut sun_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<SpaceSunDisc>,
-            Without<SpaceSunCorona>,
-            Without<SpaceMoonCrescent>,
-        ),
-    >,
-    mut corona_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<SpaceSunCorona>,
-            Without<SpaceSunDisc>,
-            Without<SpaceMoonCrescent>,
-        ),
-    >,
-    mut moon_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<SpaceMoonCrescent>,
-            Without<SpaceSunDisc>,
-            Without<SpaceSunCorona>,
-        ),
-    >,
-) {
-    if active_scene.current.as_str() != SPACEPORT_SCENE_ID {
-        return;
-    }
-
-    let d = &clock.diurnal;
-    let w = d.weights;
-    let elapsed = time.elapsed_secs();
-
-    // Neon rim color shifts dynamically with time of day (gold sunrise -> crisp cyan day -> magenta dusk -> electric neon teal night)!
-    let neon = blend_phase_color(
-        w,
-        [1.0, 0.66, 0.24],
-        [0.16, 0.84, 1.0],
-        [0.98, 0.30, 0.72],
-        [0.18, 1.0, 0.78],
-    )
-    .to_linear();
-    extras.bezel_emissive = neon * 0.48;
-    extras.inner_ring_emissive = neon * 1.15;
-
-    if let Ok(mat_h) = sky_q.single()
-        && let Some(mut mat) = sky_mats.get_mut(&mat_h.0)
-    {
-        mat.data = SPACEPORT_SKY_PALETTE.evaluate_uniform(
-            d,
-            elapsed,
-            state.celebration_aura,
-            SKY_W,
-            SKY_H,
-            ARC_RX,
-            ARC_RY,
-            HORIZON_Y,
-        );
-    }
-
-    let sun_pos = Vec2::new(
-        d.sun.azimuth_x * ARC_RX,
-        HORIZON_Y + d.sun.elevation * ARC_RY,
-    );
-    let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
-    if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
-        tr.translation.x = sun_pos.x;
-        tr.translation.y = sun_pos.y;
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.97, 0.82, sun_vis);
-        }
-    }
-    if let Ok((mut tr, mat_h)) = corona_q.single_mut() {
-        tr.translation.x = sun_pos.x;
-        tr.translation.y = sun_pos.y;
-        tr.rotation = Quat::from_rotation_z(elapsed * 0.24);
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(
-                1.0,
-                0.90,
-                0.54,
-                sun_vis * (0.40 + 0.28 * state.celebration_aura),
-            );
-        }
-    }
-
-    let moon_pos = Vec2::new(
-        d.moon.azimuth_x * ARC_RX,
-        HORIZON_Y + d.moon.elevation * ARC_RY,
-    );
-    let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
-    if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
-        tr.translation.x = moon_pos.x;
-        tr.translation.y = moon_pos.y;
-        tr.rotation = Quat::from_rotation_z(-0.24);
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(0.94, 0.98, 1.0, moon_vis);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn animate_spaceport_rocket_drones_and_lights(
-    active_scene: Res<ActiveScene>,
-    clock: Res<GameClockState>,
-    loop_state: Res<GameLoopState>,
-    time: Res<Time>,
-    mut state: ResMut<SpaceportState>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    ground_q: Query<&MeshMaterial2d<ColorMaterial>, With<LaunchpadGround>>,
-    mut rocket_q: Query<
-        &mut Transform,
-        (
-            With<RocketVehicleRoot>,
-            Without<DeliveryDrone>,
-            Without<OrbitSatellite>,
-        ),
-    >,
-    flame_q: Query<
-        &MeshMaterial2d<ColorMaterial>,
-        (With<RocketEngineFlame>, Without<LaunchpadGround>),
-    >,
-    flood_q: Query<
-        &MeshMaterial2d<ColorMaterial>,
-        (
-            With<TowerFloodlightBeam>,
-            Without<LaunchpadGround>,
-            Without<RocketEngineFlame>,
-        ),
-    >,
-    runway_q: Query<
-        (&RunwayChaseLight, &MeshMaterial2d<ColorMaterial>),
-        (
-            Without<LaunchpadGround>,
-            Without<RocketEngineFlame>,
-            Without<TowerFloodlightBeam>,
-        ),
-    >,
-    beacon_q: Query<
-        &MeshMaterial2d<ColorMaterial>,
-        (
-            With<CautionBeaconLight>,
-            Without<LaunchpadGround>,
-            Without<RocketEngineFlame>,
-            Without<TowerFloodlightBeam>,
-            Without<RunwayChaseLight>,
-        ),
-    >,
-    mut drone_q: Query<
-        (&DeliveryDrone, &mut Transform),
-        (Without<RocketVehicleRoot>, Without<OrbitSatellite>),
-    >,
-    mut sat_q: Query<
-        (
-            &OrbitSatellite,
-            &mut Transform,
-            &MeshMaterial2d<ColorMaterial>,
-        ),
-        (
-            Without<RocketVehicleRoot>,
-            Without<DeliveryDrone>,
-            Without<LaunchpadGround>,
-            Without<RocketEngineFlame>,
-            Without<TowerFloodlightBeam>,
-            Without<RunwayChaseLight>,
-            Without<CautionBeaconLight>,
-        ),
-    >,
-) {
-    if active_scene.current.as_str() != SPACEPORT_SCENE_ID {
-        return;
-    }
-
-    let dt = time.delta_secs();
-    let elapsed = time.elapsed_secs();
-    let w = clock.diurnal.weights;
-    let night_factor = (1.0 - clock.diurnal.daylight_factor).clamp(0.0, 1.0);
-
-    // Rocket launch physics on celebration!
-    if loop_state.phase == GameLoopPhase::Celebrating {
-        state.launching = true;
-    } else if loop_state.phase == GameLoopPhase::Spinning {
-        state.launching = false;
-        state.rocket_y = -252.0;
-        state.rocket_vel = 0.0;
-    }
-    if state.launching {
-        state.rocket_vel += 340.0 * dt;
-        state.rocket_y += state.rocket_vel * dt;
-    }
-    if let Ok(mut tr) = rocket_q.single_mut() {
-        let shake = if state.launching {
-            (elapsed * 45.0).sin() * 2.2
-        } else {
-            0.0
-        };
-        tr.translation.x = -405.0 + shake;
-        tr.translation.y = state.rocket_y;
-    }
-    if let Ok(mat_h) = flame_q.single()
-        && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
-    {
-        let alpha = if state.launching { 0.95 } else { 0.0 };
-        mat.color = Color::srgba(1.0, 0.62 + 0.25 * (elapsed * 30.0).sin().abs(), 0.16, alpha);
-    }
-
-    if let Ok(mat_h) = ground_q.single()
-        && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
-    {
-        mat.color = blend_phase_color(
-            w,
-            [0.34, 0.34, 0.44],
-            [0.28, 0.34, 0.44],
-            [0.26, 0.20, 0.34],
-            [0.10, 0.13, 0.20],
-        );
-    }
-
-    let night_lights = ((night_factor - 0.14) / 0.44).clamp(0.0, 1.0);
-    if let Ok(mat_h) = flood_q.single()
-        && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
-    {
-        mat.color = Color::srgba(0.76, 0.94, 1.0, night_lights * 0.28);
-    }
-
-    // Running chase lights along the launchpad runway!
-    let chase_pos = (elapsed * 7.5) % 12.0;
-    for (rl, mat_h) in &runway_q {
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            let d_idx = ((rl.index as f32 - chase_pos).rem_euclid(12.0))
-                .min(12.0 - (rl.index as f32 - chase_pos).rem_euclid(12.0));
-            let pulse = (1.0 - d_idx / 2.2).clamp(0.18, 1.0);
-            let vis = 0.25 + 0.75 * night_lights;
-            mat.color = Color::srgba(0.24, 0.92, 1.0, pulse * vis);
-        }
-    }
-
-    // Yellow caution beacons blink intensely on mistake!
-    let warn_flash = if loop_state.phase == GameLoopPhase::ShowingCorrection {
-        0.35 + 0.65 * (elapsed * 9.0).sin().abs()
-    } else {
-        0.20 * night_lights
-    };
-    for mat_h in &beacon_q {
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.82, 0.14, warn_flash);
-        }
-    }
-
-    for (drone, mut tr) in &mut drone_q {
-        tr.translation.x += drone.speed * dt;
-        if tr.translation.x > 640.0 {
-            tr.translation.x = -640.0;
-        } else if tr.translation.x < -640.0 {
-            tr.translation.x = 640.0;
-        }
-        tr.translation.y = drone.base_y + (elapsed * 2.8 + drone.phase).sin() * 10.0;
-    }
-
-    for (sat, mut tr, mat_h) in &mut sat_q {
-        tr.translation.x += sat.speed * dt;
-        if tr.translation.x > 660.0 {
-            tr.translation.x = -660.0;
-        }
-        tr.translation.y = sat.base_y + (elapsed * 0.6).sin() * 6.0;
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            let glint = 0.65 + 0.35 * (elapsed * 5.0).sin();
-            mat.color = Color::srgba(0.86, 0.96, 1.0, night_lights * glint);
-        }
-    }
-}
-
-fn emit_spaceport_particles_and_feedback(
-    active_scene: Res<ActiveScene>,
-    loop_state: Res<GameLoopState>,
-    time: Res<Time>,
-    mut state: ResMut<SpaceportState>,
     mut answers: MessageReader<AnswerEvaluatedMessage>,
     mut bursts: MessageWriter<ParticleBurstMessage>,
 ) {
-    if active_scene.current.as_str() != SPACEPORT_SCENE_ID {
-        return;
-    }
-
-    let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
-        1.0
-    } else {
-        0.0
-    };
-    state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
-
-    // Cryogenic cooling vapor drifting from rocket base while standing on the pad.
-    if !state.launching {
-        state.vapor_timer += dt;
-        if state.vapor_timer >= 0.24 {
-            state.vapor_timer = 0.0;
-            bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(-405.0, -242.0),
-                spread: Vec2::new(22.0, 6.0),
-                count: 2,
-                shape: ParticleShape::Circle,
-                colors: vec![Color::srgba(0.84, 0.94, 1.0, 0.45)],
-                speed_min: 18.0,
-                speed_max: 42.0,
-                angle_min_rad: -0.25,
-                angle_max_rad: 0.35,
-                gravity: Vec2::new(14.0, 6.0),
-                lifetime_min: 1.1,
-                lifetime_max: 1.9,
-                start_scale: 0.65,
-                end_scale: 1.8,
-                z_depth: 1.6,
-            });
-        }
-    } else if state.rocket_y < 420.0 {
-        // Fiery rocket exhaust & billowing smoke trail during launch!
-        state.exhaust_timer += dt;
-        if state.exhaust_timer >= 0.05 {
-            state.exhaust_timer = 0.0;
-            bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(-405.0, state.rocket_y - 4.0),
-                spread: Vec2::new(14.0, 6.0),
-                count: 4,
-                shape: ParticleShape::Circle,
-                colors: vec![
-                    Color::srgba(1.0, 0.62, 0.16, 0.92),
-                    Color::srgba(1.0, 0.88, 0.34, 0.88),
-                    Color::srgba(0.92, 0.94, 0.98, 0.74),
-                ],
-                speed_min: 90.0,
-                speed_max: 210.0,
-                angle_min_rad: -PI * 0.68,
-                angle_max_rad: -PI * 0.32,
-                gravity: Vec2::new(0.0, -40.0),
-                lifetime_min: 0.6,
-                lifetime_max: 1.3,
-                start_scale: 1.0,
-                end_scale: 2.4,
-                z_depth: 2.2,
-            });
-        }
-    }
-
     for ev in answers.read() {
         if ev.evaluation.is_correct {
             bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(0.0, 0.0),
+                origin: state.pad,
                 spread: Vec2::new(45.0, 45.0),
                 count: 42,
                 shape: ParticleShape::Star,
@@ -819,7 +142,7 @@ fn emit_spaceport_particles_and_feedback(
             });
         } else {
             bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(-405.0, -240.0),
+                origin: state.pad,
                 spread: Vec2::new(45.0, 12.0),
                 count: 10,
                 shape: ParticleShape::Diamond,
@@ -836,5 +159,427 @@ fn emit_spaceport_particles_and_feedback(
                 z_depth: 2.1,
             });
         }
+    }
+}
+
+#[derive(Resource, Default)]
+struct SpaceportState {
+    stage: Option<Stage>,
+    pad: Vec2,
+    flight: f32,
+    warning: f32,
+}
+
+#[derive(SystemParam)]
+struct Paints<'w> {
+    color: ResMut<'w, Assets<ColorMaterial>>,
+    images: ResMut<'w, Assets<Image>>,
+    port: ResMut<'w, Assets<PortMaterial>>,
+    moon: ResMut<'w, Assets<DesertMoonMaterial>>,
+}
+
+#[derive(Clone, Copy, Component)]
+enum Layer {
+    Sky,
+    Sun,
+    Moon,
+    Stars,
+    Satellite,
+    Ground,
+    Pad,
+    Service,
+    Control,
+    Arm(f32),
+    Vehicle,
+    Flame,
+    Steam(usize),
+}
+
+enum Surface {
+    Port(usize),
+    Moon,
+    Paint(Handle<ColorMaterial>),
+}
+
+struct Stage {
+    layers: Vec<(Layer, Handle<Mesh>, Surface)>,
+    port: [Handle<PortMaterial>; 5],
+    moon: Handle<DesertMoonMaterial>,
+    sun: Handle<ColorMaterial>,
+    night: Handle<ColorMaterial>,
+    beacons: Handle<ColorMaterial>,
+    flame: Handle<ColorMaterial>,
+}
+
+fn canvas(w: f32, h: f32) -> Mesh {
+    Mesh::from(Rectangle::new(w, h))
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1f32; 4]; 4])
+}
+
+impl Stage {
+    fn new(meshes: &mut Assets<Mesh>, mat: &mut Paints) -> Self {
+        use Layer::*;
+        let mut brush = || {
+            mat.color.add(ColorMaterial {
+                alpha_mode: bevy::sprite_render::AlphaMode2d::Blend,
+                ..default()
+            })
+        };
+        let (sun, night, beacons, flame) = (brush(), brush(), brush(), brush());
+        let tile = mat.images.add(material::atmosphere());
+        let port = std::array::from_fn(|_| {
+            mat.port.add(PortMaterial {
+                tile: tile.clone(),
+                sky: DiurnalSkyMaterial::default().data,
+                surface: Vec4::ZERO,
+            })
+        });
+        let (ground, strip) = airfield::ground();
+        let (building, glass, antenna) = airfield::control();
+        let (tower, lights, lamps) = launch::pad();
+        let lit = || Surface::Paint(night.clone());
+        let blink = || Surface::Paint(beacons.clone());
+        let metal = || Surface::Port(3);
+        let mut layers = vec![
+            (Sky, meshes.add(canvas(SKY_W, SKY_H)), Surface::Port(0)),
+            (Stars, meshes.add(airfield::stars()), lit()),
+            (Satellite, meshes.add(airfield::satellite()), lit()),
+            (Sun, meshes.add(art::sun()), Surface::Paint(sun.clone())),
+            (
+                Moon,
+                meshes.add(Rectangle::from_size(Vec2::splat(4. * MOON_RADIUS))),
+                Surface::Moon,
+            ),
+            (Ground, meshes.add(ground), Surface::Port(1)),
+            (Ground, meshes.add(strip), lit()),
+            (Control, meshes.add(building), Surface::Port(4)),
+            (Control, meshes.add(glass), lit()),
+            (Control, meshes.add(antenna), blink()),
+            (Pad, meshes.add(tower), metal()),
+            (Pad, meshes.add(lights), lit()),
+            (Pad, meshes.add(lamps), blink()),
+        ];
+        let arm = meshes.add(launch::arm());
+        for y in [85., 167., 214.] {
+            layers.push((Arm(y), arm.clone(), metal()));
+        }
+        layers.push((
+            Flame,
+            meshes.add(launch::flame()),
+            Surface::Paint(flame.clone()),
+        ));
+        layers.push((Vehicle, meshes.add(launch::vehicle()), metal()));
+        let steam = meshes.add(canvas(2., 2.));
+        for i in 0..8 {
+            layers.push((Steam(i), steam.clone(), Surface::Port(2)));
+        }
+        layers.push((Service, meshes.add(launch::service()), Surface::Port(4)));
+        Self {
+            layers,
+            port,
+            moon: mat.moon.add(DesertMoonMaterial::default()),
+            sun,
+            night,
+            beacons,
+            flame,
+        }
+    }
+}
+
+#[derive(Component)]
+struct NightLights;
+
+fn spawn(
+    mut commands: Commands,
+    mut events: MessageReader<SpawnSceneMessage>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mat: Paints,
+    mut state: ResMut<SpaceportState>,
+    mut theme: ResMut<ClockTheme>,
+    mut extras: ResMut<ClockVisualExtras>,
+) {
+    if !events.read().any(|e| e.0.as_str() == SPACEPORT_SCENE_ID) {
+        return;
+    }
+    *theme = spaceport_clock_theme();
+    *extras = ClockVisualExtras {
+        hand_style: ClockHandStyle::Spaceport,
+        dial_style: ClockDialStyle::Orbital,
+        night_face_backlight: LinearRgba::rgb(0.002, 0.008, 0.018),
+        ..default()
+    };
+    *state = SpaceportState {
+        stage: state.stage.take(),
+        ..default()
+    };
+    let stage = state
+        .stage
+        .get_or_insert_with(|| Stage::new(&mut meshes, &mut mat));
+    for (n, (layer, mesh, surface)) in stage.layers.iter().enumerate() {
+        let mut e = commands.spawn((
+            SceneRoot,
+            *layer,
+            Mesh2d(mesh.clone()),
+            Transform::from_xyz(0., 0., -12. + n as f32 * 0.22),
+            RenderLayers::layer(SCENE_2D_LAYER),
+        ));
+        if let Layer::Sun = layer {
+            e.insert(CelestialDisc(art::SUN_RADIUS));
+        }
+        if matches!(surface,Surface::Paint(h) if h==&stage.night) {
+            e.insert(NightLights);
+        }
+        match surface {
+            Surface::Moon => e.insert((
+                MeshMaterial2d(stage.moon.clone()),
+                CelestialDisc(MOON_RADIUS),
+            )),
+            Surface::Port(i) => e.insert(MeshMaterial2d(stage.port[*i].clone())),
+            Surface::Paint(c) => e.insert(MeshMaterial2d(c.clone())),
+        };
+    }
+}
+
+struct Framing {
+    pad: Vec2,
+    control: Vec2,
+    scale: f32,
+    orbit: SkyOrbit,
+    pitch_over: f32,
+}
+impl Framing {
+    fn new(half: f32, radius: f32) -> Self {
+        // In answering view, lower the launch complex into the free corners of the dial.
+        let scale = ((half - radius + 58.) / 299.).clamp(0.29, 1.);
+        let pad = vec2(-half + 174. * scale, -227. - (1. - scale) * 105.);
+        Self {
+            pad,
+            // Reserve room for the boosters beside the raised rim. With no gap at
+            // maximum zoom the rocket banks out of view through the left edge.
+            pitch_over: (pad.x + radius * 1.03 + 42. * scale + 4.).max(0.),
+            scale,
+            control: vec2(half - 157. * scale, -252. - (1. - scale) * 74.),
+            orbit: SkyOrbit::new(half, radius, (pad.y + 386. * scale + 42.).max(112.)),
+        }
+    }
+
+    fn vehicle(&self, height: f32) -> (Vec2, f32) {
+        let start = 55. * self.scale;
+        let run = (-self.pad.y - 122. * self.scale - start).max(80.);
+        let t = ((height - start) / run).clamp(0., 1.);
+        let x = self.pitch_over * t * t * (3. - 2. * t);
+        let slope = 6. * self.pitch_over * t * (1. - t) / run;
+        (self.pad + vec2(-x, height), slope.atan() * 0.62)
+    }
+}
+
+const RETRACT: f32 = 0.28;
+fn ascent(flight: f32) -> f32 {
+    165. * (flight - RETRACT).max(0.).powi(2)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn animate(
+    time: Res<Time>,
+    clock: Res<GameClockState>,
+    game: Res<GameLoopState>,
+    layout: Res<LayoutState>,
+    mut state: ResMut<SpaceportState>,
+    mut mat: Paints,
+    mut layers: Query<(&Layer, &mut Transform, &mut Visibility, Has<NightLights>)>,
+) {
+    let dt = time.delta_secs();
+    let t = time.elapsed_secs();
+    let d = &clock.diurnal;
+
+    let day = d.daylight_factor;
+    let viewport = layout.frame.scene_viewport;
+    let half = WORLD_HEIGHT * 0.5 * viewport.width / viewport.height.max(1.);
+    let radius = layout.clock_world_scale * 0.5 * BASE_CLOCK_DIAMETER;
+    let frame = Framing::new(half, radius);
+    let s = frame.scale;
+    let orbit = &frame.orbit;
+
+    state.pad = frame.pad;
+    match game.phase {
+        GameLoopPhase::Celebrating => state.flight += dt,
+        GameLoopPhase::PanelSlidingOut | GameLoopPhase::CurtainClosing if state.flight > 0. => {
+            state.flight += dt
+        }
+        _ => state.flight = 0.,
+    }
+    let flight = state.flight;
+    let height = ascent(flight);
+    let glow = (flight * 6.).min(1.) * (1. - height / 235.).max(0.);
+    state.warning = state.warning.lerp(
+        f32::from(game.phase == GameLoopPhase::ShowingCorrection),
+        (dt * 4.).min(1.),
+    );
+    let abort = state.warning;
+    let Some(stage) = &state.stage else { return };
+    let sun_alpha = SkyOrbit::opacity(d.sun);
+    let moon_alpha = SkyOrbit::opacity(d.moon);
+    let light = (1. - day).powi(2);
+    let blink = 0.58 + 0.42 * (t * 4.6).cos();
+    let fade = |a| Color::srgba(1., 1., 1., a);
+    for (h, color) in [
+        (&stage.sun, fade(sun_alpha)),
+        (&stage.night, fade(light)),
+        (&stage.beacons, fade((0.5 + 0.5 * blink).lerp(blink, abort))),
+        (&stage.flame, fade((flight * 6.).min(1.))),
+    ] {
+        if mat.color.get(h).is_some_and(|m| m.color != color)
+            && let Some(mut m) = mat.color.get_mut(h)
+        {
+            m.color = color;
+        }
+    }
+    let sky = SPACEPORT_SKY_PALETTE.evaluate_uniform(
+        d,
+        t,
+        glow,
+        SKY_W,
+        SKY_H,
+        orbit.radii.x,
+        orbit.radii.y,
+        orbit.horizon - SKY_CENTER_Y,
+    );
+
+    for (i, h) in stage.port.iter().enumerate() {
+        if let Some(mut m) = mat.port.get_mut(h) {
+            m.sky = sky;
+            m.surface = if i == 4 {
+                vec4(3., d.sun.azimuth_x, 0., 0.)
+            } else {
+                vec4(i as f32, d.sun.azimuth_x, glow, abort * blink)
+            };
+        }
+    }
+    if moon_alpha > 0.
+        && let Some(mut m) = mat.moon.get_mut(&stage.moon)
+    {
+        m.data.params = vec4(moon_alpha, t, day, glow);
+    }
+    use Layer::*;
+    for (&layer, mut tr, mut visibility, night_only) in &mut layers {
+        if night_only && light == 0. {
+            visibility.set_if_neq(Visibility::Hidden);
+            continue;
+        }
+        let mut angle = 0.;
+        let mut scale = Vec2::splat(s);
+        let mut show = true;
+        let pos = match layer {
+            Sky => {
+                scale = Vec2::ONE;
+                vec2(0., SKY_CENTER_Y)
+            }
+            Sun | Moon => {
+                let (body, alpha) = if matches!(layer, Sun) {
+                    (d.sun, sun_alpha)
+                } else {
+                    (d.moon, moon_alpha)
+                };
+                let p = orbit.position(body);
+                scale = Vec2::splat(orbit.scale(p));
+                show = alpha > 0.;
+                p
+            }
+
+            Ground | Stars => {
+                scale = Vec2::ONE;
+                Vec2::ZERO
+            }
+            Satellite => {
+                let phase = (0.21 + t / 37.).fract();
+                angle = 0.38 * (1. - 2. * phase);
+                scale = Vec2::splat((half / 630.).clamp(0.45, 1.));
+                vec2(
+                    (2. * phase - 1.) * (half + 160.),
+                    204. + (PI * phase).sin() * 126.,
+                )
+            }
+            Service => vec2(frame.pad.x, -360.),
+            Pad => frame.pad,
+            Control => frame.control,
+            Arm(y) => {
+                scale.x *= 1. - 0.97 * (flight / RETRACT).min(1.) - 0.42 * abort;
+                frame.pad + s * vec2(-54., y)
+            }
+            Vehicle | Flame => {
+                show = height < 820.;
+                if matches!(layer, Flame) {
+                    show &= flight > 0.;
+                    scale.y *= (flight * 5.).min(1.) * (1. + 0.13 * (t * 37.).sin());
+                }
+                let (pos, tilt) = frame.vehicle(height);
+                angle = tilt;
+                pos
+            }
+            Steam(i) => {
+                let side = if i % 2 == 0 { 1. } else { -1. };
+                let age = (t * 0.35 + i as f32 * 0.261).fract();
+                let plume = glow + abort;
+                let spread = age * (42. + 78. * plume);
+                scale *= vec2(48., 31.) * (0.36 + age + plume) * (age * PI).sin();
+                frame.pad + s * vec2(side * (18. + spread), -14. + age * (32. + 54. * plume))
+            }
+        };
+        visibility.set_if_neq(if show {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+        if show {
+            let z = tr.translation.z;
+            tr.set_if_neq(Transform {
+                translation: pos.extend(z),
+                rotation: Quat::from_rotation_z(angle),
+                scale: scale.extend(1.),
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn port_is_portable_wgsl() {
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let source = include_str!("spaceport/port.wgsl");
+        assert!(!source.contains("#import") && !source.contains("pow("));
+        let module = naga::front::wgsl::parse_str(source).unwrap();
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap();
+    }
+
+    #[test]
+    fn lights_clear_the_clock_as_the_panel_opens() {
+        crate::orbit::check_clearance(|half, r| Framing::new(half, r).orbit);
+    }
+
+    #[test]
+    fn pad_and_control_stay_in_frame_and_launch_clears_the_dial() {
+        for half in [240.0_f32, 288., 345., 480., 576., 860.] {
+            for radius in [140., half.min(280.), half.min(345.)] {
+                let f = Framing::new(half, radius);
+                assert!(f.pad.x - 153. * f.scale >= -half);
+                assert!(f.control.x + 151. * f.scale < half);
+                assert!(f.pad.y - 33. * f.scale > -360.);
+                assert_eq!(f.vehicle(0.), (f.pad, 0.));
+                let (pos, tilt) = f.vehicle(-f.pad.y);
+                assert_eq!(tilt, 0.);
+                assert!(pos.x + 37. * f.scale < -radius * 1.03);
+            }
+        }
+    }
+
+    #[test]
+    fn retract_before_liftoff_and_clear_sky_before_celebration_ends() {
+        assert_eq!(ascent(RETRACT), 0.);
+        assert!(ascent(2.5) > 720.);
     }
 }

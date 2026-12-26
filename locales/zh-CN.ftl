@@ -78,7 +78,7 @@ scene-fairy_forest-desc = 橡木年轮时钟、晨雾与发光蘑菇林
 scene-cozy_farm-title = 温馨农场
 scene-cozy_farm-desc = 旋转风车、金色麦田与谷仓暖灯
 scene-spaceport-title = 未来航天港
-scene-spaceport-desc = 火箭发射台、霓虹时钟、无人机与星光跑道
+scene-spaceport-desc = 火箭发射台、任务控制中心、卫星和跑道灯
 
 unit-hours = { $count } 小时
 unit-minutes = { $count } 分钟

@@ -43,3 +43,54 @@ impl SkyOrbit {
         self.radius.min(0.9 * gap.max(0.)) / MOON_RADIUS
     }
 }
+
+#[cfg(test)]
+pub(crate) fn check_clearance(project: impl Fn(f32, f32) -> SkyOrbit) {
+    use clock_core::{FrameLayout, GameConfig, GameTime};
+    use clock_engine::viewport::{
+        BASE_CLOCK_DIAMETER, compute_clock_world_scale, compute_effective_clock_scale,
+    };
+    let config = GameConfig::default();
+    let mut cfg = config.layout;
+    let day: Vec<_> = (0..24)
+        .flat_map(|h| (0..60).step_by(10).map(move |m| (h, m)))
+        .map(|(h, m)| {
+            GameTime::new(h, m, 0)
+                .unwrap()
+                .to_continuous()
+                .diurnal_state(&config.diurnal)
+        })
+        .collect();
+    for (w, h) in [(800., 600.), (1280., 720.), (3440., 1440.)] {
+        for panel in (20..=50).step_by(5) {
+            cfg.answer_panel_width_percent = panel;
+            for scale in [50, 100, 120] {
+                cfg.answer_clock_scale_percent = scale;
+                let base = compute_clock_world_scale(w, h, &cfg);
+                for reveal in [0., 0.5, 1.] {
+                    let view = FrameLayout::compute(w, h, reveal, &cfg).scene_viewport;
+                    let half = WORLD_HEIGHT * 0.5 * view.width / view.height;
+                    let r = compute_effective_clock_scale(base, reveal, &cfg)
+                        * BASE_CLOCK_DIAMETER
+                        * 0.5;
+                    let orbit = project(half, r);
+                    for d in &day {
+                        for body in [d.sun, d.moon] {
+                            if SkyOrbit::opacity(body) == 0. {
+                                continue;
+                            }
+                            let p = orbit.position(body);
+                            let size = orbit.scale(p) * MOON_RADIUS;
+                            assert!(
+                                size > 0.
+                                    && p.x.abs() + size < half
+                                    && p.y + size < WORLD_HEIGHT * 0.5
+                            );
+                            assert!(p.length() > r + size);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

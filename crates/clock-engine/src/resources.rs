@@ -140,7 +140,7 @@ pub enum ClockHandStyle {
     OakLeaf,
     /// Chunky carved wooden farmhouse hands.
     WoodFarm,
-    /// Futuristic rocket-shaped hour hand and satellite-tipped minute hand.
+    /// Amber and cyan blades with illuminated inserts.
     Spaceport,
     /// Nautical sea-porthole hands: anchor-tail ocean-navy hour hand and sleek sea-teal minute blade.
     Nautical,
@@ -188,6 +188,8 @@ pub enum ClockDialStyle {
     RivieraAzure,
     /// Cast iron station clock with a turned brass lip and slotted screws.
     RailwayIron,
+    /// Segmented metal chronometer with an illuminated outer track.
+    Orbital,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

@@ -4,7 +4,7 @@ mod material;
 mod train;
 mod valley;
 mod viaduct;
-use crate::art::Art;
+use crate::art::{self, Art, band, hash, line};
 use crate::desert_shaders::DesertMoonMaterial;
 use crate::orbit::{MOON_RADIUS, SkyOrbit};
 pub(crate) use material::RailwayShaders;
@@ -167,25 +167,6 @@ fn feedback(
     }
 }
 
-fn hash(i: i32) -> f32 {
-    let n = (i as u32).wrapping_mul(0x9e3779b9);
-    ((n ^ (n >> 16)).wrapping_mul(0x85ebca6b) >> 8) as f32 / 16777216.
-}
-
-fn band(a: &mut Art, x: f32, y: f32, w: f32, h: f32, top: u32, bottom: u32) {
-    a.band(
-        [vec2(x, y + h), vec2(x + w, y + h)],
-        [vec2(x, y), vec2(x + w, y)],
-        top,
-        bottom,
-    );
-}
-
-fn line(a: &mut Art, p: Vec2, q: Vec2, w: f32, c: u32) {
-    let n = (q - p).normalize_or_zero().perp() * (w * 0.5);
-    a.band([p + n, q + n], [p - n, q - n], c, c);
-}
-
 #[derive(Resource, Default)]
 struct RailwayState {
     stage: Option<Stage>,
@@ -273,7 +254,7 @@ impl Stage {
         let lit = || Surface::Paint(windows.clone());
         let mut layers = vec![
             (Sky, meshes.add(Rectangle::new(SKY_W, SKY_H)), Surface::Sky),
-            (Sun, meshes.add(valley::sun()), Surface::Paint(sun.clone())),
+            (Sun, meshes.add(art::sun()), Surface::Paint(sun.clone())),
             (
                 Moon,
                 meshes.add(Rectangle::from_size(Vec2::splat(4. * MOON_RADIUS))),
@@ -360,7 +341,7 @@ fn spawn(
             RenderLayers::layer(SCENE_2D_LAYER),
         ));
         if let Layer::Sun = layer {
-            e.insert(CelestialDisc(valley::SUN_RADIUS));
+            e.insert(CelestialDisc(art::SUN_RADIUS));
         }
         if matches!(surface,Surface::Paint(h) if h==&stage.windows) {
             e.insert(NightLights);
@@ -620,51 +601,7 @@ mod tests {
 
     #[test]
     fn both_lights_clear_the_clock_as_the_panel_opens() {
-        use clock_core::{FrameLayout, GameConfig, GameTime};
-        use clock_engine::viewport::{compute_clock_world_scale, compute_effective_clock_scale};
-        let config = GameConfig::default();
-        let mut cfg = config.layout;
-        let day: Vec<_> = (0..24)
-            .flat_map(|h| (0..60).step_by(10).map(move |m| (h, m)))
-            .map(|(h, m)| {
-                GameTime::new(h, m, 0)
-                    .unwrap()
-                    .to_continuous()
-                    .diurnal_state(&config.diurnal)
-            })
-            .collect();
-        for (w, h) in [(800., 600.), (1280., 720.), (3440., 1440.)] {
-            for panel in (20..=50).step_by(5) {
-                cfg.answer_panel_width_percent = panel;
-                for scale in [50, 100, 120] {
-                    cfg.answer_clock_scale_percent = scale;
-                    let base = compute_clock_world_scale(w, h, &cfg);
-                    for reveal in [0., 0.5, 1.] {
-                        let view = FrameLayout::compute(w, h, reveal, &cfg).scene_viewport;
-                        let half = WORLD_HEIGHT * 0.5 * view.width / view.height;
-                        let r = compute_effective_clock_scale(base, reveal, &cfg)
-                            * BASE_CLOCK_DIAMETER
-                            * 0.5;
-                        let orbit = Framing::new(half, r).orbit;
-                        for d in &day {
-                            for body in [d.sun, d.moon] {
-                                if SkyOrbit::opacity(body) == 0. {
-                                    continue;
-                                }
-                                let p = orbit.position(body);
-                                let size = orbit.scale(p) * MOON_RADIUS;
-                                assert!(
-                                    size > 0.
-                                        && p.x.abs() + size < half
-                                        && p.y + size < WORLD_HEIGHT * 0.5
-                                );
-                                assert!(p.length() > r + size);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        crate::orbit::check_clearance(|half, r| Framing::new(half, r).orbit);
     }
 
     #[test]

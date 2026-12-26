@@ -78,7 +78,7 @@ scene-fairy_forest-desc = Reloj de roble, niebla matinal, setas luminosas y chis
 scene-cozy_farm-title = Granja Acogedora
 scene-cozy_farm-desc = Molino de viento, campos de trigo dorado y farol del granero
 scene-spaceport-title = Puerto Espacial
-scene-spaceport-desc = Plataforma de cohete, reloj neón, drones y pista luminosa
+scene-spaceport-desc = Plataforma de lanzamiento, centro de control, satélite y luces de pista
 
 unit-hours = { $count ->
     [one] { $count } hora
