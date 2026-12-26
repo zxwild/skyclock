@@ -55,6 +55,7 @@ fn all_procedural_timbres_render_finite_bounded_audio() {
         Timbre::HarpPluck,
         Timbre::Accordion,
         Timbre::Koto,
+        Timbre::Shakuhachi,
         Timbre::Banjo,
         Timbre::SynthLead,
         Timbre::SteamWhistle,
@@ -633,6 +634,7 @@ fn wind_timbres_have_pure_tone_without_hiss_and_limiter_is_smooth() {
     // 1. Every wind / brass / reed timbre must produce clean harmonic output without broadband
     //    white-noise hiss across both mid (440 Hz) and high (880 Hz) registers.
     let wind_timbres = [
+        Timbre::Shakuhachi,
         Timbre::DesertFlute,
         Timbre::Ocarina,
         Timbre::WarmPad,
@@ -1204,6 +1206,27 @@ fn transfer_orbit_has_distinct_launch_and_hold_signals() {
     assert!(up.len() >= 3 && up.windows(2).all(|w| w[0] < w[1]));
     assert!(down.len() >= 3 && down.windows(2).all(|w| w[0] > w[1]));
     check_full_arrangement("spaceport");
+}
+
+#[test]
+fn pond_score_follows_the_koi_jump_and_has_a_quiet_correction() {
+    let profile = clock_audio::music::japanese_garden_scene_profile();
+    let win = &profile.victory_march;
+    assert!(
+        win.iter()
+            .any(|n| n.timbre == Timbre::Shakuhachi && (n.start_sec - 0.83).abs() < 0.08)
+    );
+    assert!(
+        win.iter()
+            .any(|n| n.timbre == Timbre::Celesta && (n.start_sec - 1.38).abs() < 0.02)
+    );
+    let miss = &profile.sad_melody;
+    assert_eq!(
+        miss.iter().map(|n| n.timbre).collect::<Vec<_>>(),
+        [Timbre::Koto, Timbre::Koto, Timbre::Gong]
+    );
+    assert!(miss[0].midi > miss[1].midi);
+    check_full_arrangement("japanese_garden");
 }
 
 fn check_full_arrangement(id: &str) {

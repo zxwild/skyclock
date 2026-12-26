@@ -86,6 +86,19 @@ impl Art {
         }
     }
 
+    /// Quad with a top-down sub-rectangle of a texture atlas.
+    pub fn stamp(&mut self, center: Vec2, size: Vec2, tilt: f32, uv: Rect, color: u32) {
+        let ink = rgba(color, 1.);
+        let axis = Vec2::from_angle(tilt);
+        for x in [0., 1.] {
+            for y in [0., 1.] {
+                let p = center + axis * ((x - 0.5) * size.x) + axis.perp() * ((0.5 - y) * size.y);
+                self.vertex(p, uv.min + uv.size() * vec2(x, y), ink);
+            }
+        }
+        self.strip(self.points.len() as u32 - 1);
+    }
+
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: u32) {
         self.poly(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)], color);
     }

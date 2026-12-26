@@ -29,6 +29,7 @@ pub mod sky_harbor_shaders;
 pub mod sky_shader;
 pub mod spaceport;
 pub mod svg_geometry;
+mod weather;
 
 use bevy::prelude::*;
 
@@ -74,6 +75,7 @@ impl Plugin for ClockScenesCommonPlugin {
             beach::BeachShaders,
             railway::RailwayShaders,
             spaceport::SpaceportShaders,
+            japanese_garden::GardenShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

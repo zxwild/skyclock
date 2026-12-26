@@ -137,7 +137,7 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct and Spaceport, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport and Japanese Garden, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
 
 ### Railway Viaduct
 
@@ -150,6 +150,12 @@ The train travels between two points outside the viewport. Its normalized positi
 [Spaceport](../crates/clock-scenes/src/spaceport.rs) anchors the launch pad and mission control to opposite edges of the scene viewport. Both move down and scale into the free corners as the panel opens. The orbit projection shared with Golden Desert also drives the halos in the [sky shader](../crates/clock-scenes/src/spaceport/port.wgsl). A single 256×256 two-channel texture supplies cloud cover, surface grain and the eight reusable steam plumes.
 
 On success the service arms withdraw before the rocket accelerates. On a correction the vehicle stays on the pad while the amber lights pulse and the valves vent. The dial uses a segmented steel bezel and two illuminated inserts. The normal difficulty settings still govern the numerals, ticks and learning overlays.
+
+### Japanese Garden
+
+[Japanese Garden](../crates/clock-scenes/src/japanese_garden.rs) frames a bridge and a stone lantern on opposite banks. The cherry and pine trunks follow quadratic splines. The garden caches these meshes and stamps the foliage from a small atlas. [The shader](../crates/clock-scenes/src/japanese_garden/garden.wgsl) shares a weather texture generator with Spaceport. Only the pond mesh evaluates the reflected arch, lamps and moving celestial light. The dial combines a paper face with a lacquer rim and shell inlays.
+
+The golden koi leaps on a correct answer and turns near the surface in a narrow viewport. Droplets and waves start at its landing point. On a correction the white koi dives and a single petal touches the pond. The fish, ripples and foliage reuse their meshes across rounds.
 
 ## Configuration and difficulty
 
@@ -170,3 +176,5 @@ The synthesizer shares 64 voices and reuses a quiet voice when the pool fills. V
 [The Mail Express](../crates/clock-audio/src/music/railway.rs) runs for 16 bars in 6/8 at 80 dotted quarters per minute. Piano, accordion and strings pass the melody between them over a 24-second daytime loop. Dawn adds flute, dusk brings out the strings and night adds celesta. Only a correct answer triggers the double steam whistle.
 
 [Transfer Orbit](../crates/clock-audio/src/music/spaceport.rs) uses a 16-bar electronic score in D major. A half-time bass pulse supports a repeating 3+3+2 figure. The 24-second daytime loop adds celesta at dawn, sustained strings at dusk and vibraphone at night. Launch and hold each have a separate musical cue.
+
+[Ripples on the Pond](../crates/clock-audio/src/music/japanese_garden.rs) pairs koto with a synthesized shakuhachi in D major pentatonic. Its 16 bars of 2/4 at 80 BPM last 24 seconds by day. Morning brings out the flute, daytime adds plucked strings and a small drum, dusk brings in bowed strings and night adds celesta. The victory cue follows the jump and landing. Two descending plucks and a quiet gong accompany a correction.

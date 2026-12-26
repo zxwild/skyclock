@@ -68,6 +68,8 @@ pub enum Timbre {
     Accordion,
     /// Crisp plucked Japanese koto string for Japanese Garden pentatonic melodies.
     Koto,
+    /// End-blown bamboo flute with a bending attack and delayed vibrato.
+    Shakuhachi,
     /// Cheerful resonant banjo pluck for Cozy Farm melodies.
     Banjo,
     /// Bright melodic retro-futuristic analog synth lead for Spaceport.
@@ -230,6 +232,12 @@ impl Timbre {
                 decay_sec: 0.14,
                 sustain_level: 0.78,
                 release_sec: 0.20,
+            },
+            Self::Shakuhachi => AdsrSpec {
+                attack_sec: 0.076,
+                decay_sec: 0.15,
+                sustain_level: 0.71,
+                release_sec: 0.24,
             },
             Self::Koto => AdsrSpec {
                 attack_sec: 0.003,
@@ -632,6 +640,18 @@ impl Voice {
                 let cutoff = (1200.0 + 750.0 * bellows).clamp(900.0, 2200.0);
                 let (lp, _, _) = self.filter.process(reed, cutoff, 0.18, sample_rate);
                 lp * 0.84
+            }
+            Timbre::Shakuhachi => {
+                // The attack rises into tune as the octave fades, leaving a hollow fifth.
+                let onset = (-self.age_sec * 13.0).exp();
+                let vibrato = (self.age_sec * 4.7 * TAU).sin()
+                    * ((self.age_sec - 0.14) * 3.1).clamp(0.0, 1.0);
+                let pitch = freq * (1.0 - 0.013 * onset + 0.0048 * vibrato);
+                self.phase = (self.phase + pitch * dt * TAU).rem_euclid(TAU);
+                let tone = 0.76 * self.phase.sin()
+                    + (0.075 + 0.24 * onset) * (2.0 * self.phase).sin()
+                    + 0.105 * (3.0 * self.phase).sin();
+                tone * (1.0 + 0.045 * vibrato)
             }
             Timbre::Koto => {
                 // Crisp silk-string Japanese koto: bright plectrum pluck + subtle initial pitch bend.

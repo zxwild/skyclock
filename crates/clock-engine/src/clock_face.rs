@@ -14,6 +14,7 @@ use crate::resources::{
 use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
+const SAKURA_RIM_RADIUS: f32 = 287.;
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
 const ORBITAL_RIM_RADIUS: f32 = 288.;
@@ -95,6 +96,7 @@ pub struct ClockRimLight;
 struct ClockMaterialHandles {
     bezel: Handle<StandardMaterial>,
     face: Handle<StandardMaterial>,
+    paper: Handle<Image>,
     inner_ring: Handle<StandardMaterial>,
     major_tick: Handle<StandardMaterial>,
     minor_tick: Handle<StandardMaterial>,
@@ -245,6 +247,7 @@ fn spawn_procedural_clock(
     });
 
     let handles = ClockMaterialHandles {
+        paper: images.add(washi()),
         bezel: materials.add(StandardMaterial {
             base_color: theme.bezel_color,
             metallic: (theme.bezel_metallic * 0.42).clamp(0.0, 0.34),
@@ -583,6 +586,16 @@ fn spawn_procedural_clock(
     let (iron, screws) = build_railway_bezel();
     let railway_iron = meshes.add(iron);
     let railway_brass = meshes.add(screws);
+    let (wood, trim, petals) = sakura_inlays();
+    let lacquer = meshes.add(wood);
+    let lips = meshes.add(trim);
+    let shells = meshes.add(petals);
+    let pearl_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(1., 0.77, 0.76),
+        metallic: 0.17,
+        perceptual_roughness: 0.29,
+        ..default()
+    });
     let (walnut, brass, flowers) = build_alpine_inlays();
     let alpine_rim = meshes.add(walnut);
     let alpine_brass = meshes.add(brass);
@@ -986,6 +999,21 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
+                for (name, mesh, material) in [
+                    ("SakuraLacquer", lacquer, handles.bezel.clone()),
+                    ("SakuraBrass", lips, brushed_gold_mat.clone()),
+                    ("ShellBlossoms", shells, pearl_mat),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::Sakura),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
                 for (name, mesh, material) in [
                     ("OrbitalSteel", orbital_steel, steel_mat),
                     ("OrbitalGlass", reflection, glass_mat),
@@ -2221,6 +2249,8 @@ fn sync_clock_theme_and_difficulty(
         }
         if let Some(mut m) = materials.get_mut(&handles.face) {
             m.base_color = theme.face_color;
+            m.base_color_texture =
+                (extras.dial_style == ClockDialStyle::Sakura).then(|| handles.paper.clone());
         }
         if let Some(mut m) = materials.get_mut(&handles.inner_ring) {
             m.base_color = theme.inner_ring_color;
@@ -2633,6 +2663,7 @@ fn animate_clock_3d_spin_and_feedback(
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,
+        ClockDialStyle::Sakura => SAKURA_RIM_RADIUS,
         ClockDialStyle::RivieraAzure => RIVIERA_RIM_RADIUS,
         _ => CLOCK_RADIUS,
     };
@@ -3673,6 +3704,94 @@ fn build_railway_bezel() -> (Mesh, Mesh) {
         .expect("screw slot");
     }
     (iron, brass)
+}
+
+fn washi() -> Image {
+    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+    let bytes = (0..256u32 * 256)
+        .flat_map(|i| {
+            let grain = i.wrapping_mul(0x9e3779b9);
+            let v = 255 - ((grain ^ (grain >> 13)) % 13) as u8;
+            [v, v, v, 255]
+        })
+        .collect();
+    Image::new(
+        Extent3d {
+            width: 256,
+            height: 256,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        bytes,
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::default(),
+    )
+}
+
+/// Thin rings of grain are turned with the rim. Scatter a few shell blossoms
+/// between labels without suggesting extra tick marks.
+fn sakura_inlays() -> (Mesh, Mesh, Mesh) {
+    let mut wood = build_bezel_ring_mesh(274., SAKURA_RIM_RADIUS, 18., 128);
+    let mut brass = build_bezel_ring_mesh(238., 244., 16., 128).translated_by(Vec3::Z * 3.4);
+    let mut shell =
+        build_annular_wedge_mesh(242., 243., 0., TAU, 128).translated_by(Vec3::Z * 11.7);
+    for (r, z) in [(274., 11.5), (284., 9.3), (14., 24.)] {
+        brass
+            .merge(&build_bezel_ring_mesh(r, r + 2.25, 1.8, 112).translated_by(Vec3::Z * z))
+            .expect("brass lip");
+    }
+    for j in 0..12 {
+        let angle = j as f32 * TAU / 12.;
+        for k in 0..6 {
+            let r = 246. + 4.4 * k as f32;
+            wood.merge(
+                &build_annular_wedge_mesh(r, r + 0.75, angle, TAU / 12., 14)
+                    .translated_by(Vec3::Z * 11.16),
+            )
+            .expect("wood grain");
+        }
+    }
+    let bevy::mesh::VertexAttributeValues::Float32x3(points) =
+        wood.attribute(Mesh::ATTRIBUTE_POSITION).unwrap()
+    else {
+        unreachable!()
+    };
+    let colors: Vec<_> = points
+        .iter()
+        .map(|&[x, y, _]| {
+            let g = 0.81 + 0.23 * (x * 0.11 + y * 0.043).sin() + 0.15 * (x * 0.04 - y * 0.1).sin();
+            [g, g, g, 1.]
+        })
+        .collect();
+    wood.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    let petal = build_symmetric_hand_mesh(
+        &[(0., 0.4), (4., 2.4), (7., 2.5), (8.5, 1.7), (9., 0.6)],
+        1.,
+    );
+    for j in [1., 4., 7., 10.] {
+        let rot = Quat::from_rotation_z((j + 0.5) * TAU / 12.);
+        let p = rot * vec3(0., 259., 12.);
+        for k in 0..5 {
+            let q = rot * Quat::from_rotation_z(k as f32 * TAU / 5.);
+            shell
+                .merge(&petal.clone().rotated_by(q).translated_by(p))
+                .expect("shell petal");
+        }
+        for side in [-1., 1.] {
+            shell
+                .merge(
+                    &petal
+                        .clone()
+                        .rotated_by(rot * Quat::from_rotation_z(side * 1.14))
+                        .translated_by(p + rot * vec3(side * 19., -3., 0.)),
+                )
+                .expect("loose petal");
+        }
+        brass
+            .merge(&Sphere::new(2.).mesh().uv(8, 4).translated_by(p + Vec3::Z))
+            .expect("pollen");
+    }
+    (wood, brass, shell)
 }
 
 /// Turned wood, a sawtooth skyline and twelve enamel flowers between the minute labels.

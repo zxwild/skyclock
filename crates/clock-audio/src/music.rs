@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 mod beach;
+mod japanese_garden;
 mod maya;
 mod mountains;
 mod railway;
@@ -1274,12 +1275,11 @@ pub fn sky_harbor_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// Japanese Garden & Koi Pond: serene D Major Yo Pentatonic on Koto & bamboo Celesta chimes,
-/// with rustling leaves and a single warm bronze Gong on wrong answers!
+/// Ripples on the Pond. Koto and shakuhachi in D major pentatonic.
 pub fn japanese_garden_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "japanese_garden".to_string(),
-        bpm: 86.0,
+        bpm: japanese_garden::BPM,
         root_midi: 62, // D4
         // Classic bright Japanese Yo Pentatonic: D E F# A B (zero semitone clashes!)
         scale: vec![0, 2, 4, 7, 9],
@@ -1343,9 +1343,9 @@ pub fn japanese_garden_scene_profile() -> SceneMusicProfile {
             None,
         ],
         drum_steps: vec![],
-        rich_loop: None,
-        victory_march: build_japanese_pentatonic_victory(),
-        sad_melody: build_japanese_gong_sad(),
+        rich_loop: Some(japanese_garden::arrangement()),
+        victory_march: japanese_garden::victory(),
+        sad_melody: japanese_garden::try_again(),
     }
 }
 
@@ -2347,81 +2347,6 @@ fn build_sky_harbor_waltz_victory() -> Vec<ScheduledNote> {
     ));
 
     notes
-}
-
-/// Japanese Garden victory: sparkling pentatonic Koto & bamboo Celesta flourish!
-fn build_japanese_pentatonic_victory() -> Vec<ScheduledNote> {
-    // D4, E4, F#4, A4, B4, D5, F#5
-    let pitches = [62.0_f32, 64.0, 66.0, 69.0, 71.0, 74.0, 78.0];
-    let mut notes = Vec::new();
-    for (i, &p) in pitches.iter().enumerate() {
-        let t = i as f32 * 0.14;
-        notes.push(ScheduledNote::new(
-            t,
-            0.42,
-            p,
-            0.52,
-            Timbre::Koto,
-            (i as f32 - 3.0) * 0.12,
-            0.45,
-        ));
-        if i >= 3 {
-            notes.push(ScheduledNote::new(
-                t + 0.05,
-                0.55,
-                p + 12.0,
-                0.34,
-                Timbre::Celesta,
-                -(i as f32 - 3.0) * 0.14,
-                0.58,
-            ));
-        }
-    }
-    notes.push(ScheduledNote::new(
-        0.98,
-        0.85,
-        74.0,
-        0.58,
-        Timbre::Koto,
-        0.0,
-        0.52,
-    ));
-    notes.push(ScheduledNote::new(
-        0.98,
-        0.85,
-        81.0,
-        0.40,
-        Timbre::Celesta,
-        0.25,
-        0.62,
-    ));
-    notes.push(ScheduledNote::new(
-        0.00,
-        0.90,
-        50.0,
-        0.30,
-        Timbre::WarmPad,
-        0.0,
-        0.45,
-    ));
-    notes
-}
-
-/// Japanese Garden miss: soft rustling leaves + single deep resonant bronze Gong!
-fn build_japanese_gong_sad() -> Vec<ScheduledNote> {
-    vec![
-        ScheduledNote::with_slide(
-            0.00,
-            0.55,
-            96.0,
-            88.0,
-            0.24,
-            Timbre::NoiseBrush,
-            -0.25,
-            0.40,
-        ),
-        ScheduledNote::new(0.18, 1.65, 42.0, 0.64, Timbre::Gong, 0.0, 0.62),
-    ]
 }
 
 /// Rich 8-bar (16.0 second) 6/8 enchanting fairytale woodland composition in F Lydian / F Major:

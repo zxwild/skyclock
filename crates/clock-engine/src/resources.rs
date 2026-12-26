@@ -190,6 +190,8 @@ pub enum ClockDialStyle {
     RailwayIron,
     /// Segmented metal chronometer with an illuminated outer track.
     Orbital,
+    /// Lacquer, brass and shell inlays around a washi paper face.
+    Sakura,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

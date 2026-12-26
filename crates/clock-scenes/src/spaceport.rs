@@ -226,7 +226,7 @@ impl Stage {
             })
         };
         let (sun, night, beacons, flame) = (brush(), brush(), brush(), brush());
-        let tile = mat.images.add(material::atmosphere());
+        let tile = mat.images.add(crate::weather::tile());
         let port = std::array::from_fn(|_| {
             mat.port.add(PortMaterial {
                 tile: tile.clone(),
