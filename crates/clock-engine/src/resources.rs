@@ -192,6 +192,8 @@ pub enum ClockDialStyle {
     Orbital,
     /// Lacquer, brass and shell inlays around a washi paper face.
     Sakura,
+    /// Turned oak with paired wheat inlays.
+    Harvest,
 }
 
 /// Optional per-scene visual extensions (custom 3D hand geometry, carved bezel relief,

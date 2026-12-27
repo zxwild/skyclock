@@ -7,6 +7,7 @@ pub mod aquarium;
 pub mod aquarium_shaders;
 mod art;
 pub mod beach;
+mod botany;
 pub mod castle;
 pub mod castle_shaders;
 pub mod cozy_farm;
@@ -76,6 +77,7 @@ impl Plugin for ClockScenesCommonPlugin {
             railway::RailwayShaders,
             spaceport::SpaceportShaders,
             japanese_garden::GardenShaders,
+            cozy_farm::FarmShaders,
             AquariumShadersPlugin,
             CastleShadersPlugin,
             SkyHarborShadersPlugin,

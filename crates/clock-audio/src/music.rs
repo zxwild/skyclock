@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 mod beach;
+mod cozy_farm;
 mod japanese_garden;
 mod maya;
 mod mountains;
@@ -1422,14 +1423,14 @@ pub fn fairy_forest_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// 9. Cozy Farm & Windmill: sunny A Major folk Banjo & Flute countryside melody!
+/// The Way Home. An A major air for solo fiddle, guitar and answering banjo.
 pub fn cozy_farm_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "cozy_farm".to_string(),
-        bpm: 114.0,
+        bpm: cozy_farm::BPM,
         root_midi: 69, // A4
         scale: vec![0, 2, 4, 5, 7, 9, 11],
-        lead_timbre: Timbre::Banjo,
+        lead_timbre: Timbre::Fiddle,
         harmony_timbre: Timbre::WarmPad,
         bass_timbre: Timbre::SoftBass,
         // A | D | E | A
@@ -1506,9 +1507,9 @@ pub fn cozy_farm_scene_profile() -> SceneMusicProfile {
             Some(0.10),
             None,
         ],
-        rich_loop: None,
-        victory_march: build_victory_march(69, Timbre::Banjo, Timbre::DesertFlute),
-        sad_melody: build_sad_melody(69, Timbre::Banjo, Timbre::WarmPad),
+        rich_loop: Some(cozy_farm::arrangement()),
+        victory_march: cozy_farm::victory(),
+        sad_melody: cozy_farm::try_again(),
     }
 }
 

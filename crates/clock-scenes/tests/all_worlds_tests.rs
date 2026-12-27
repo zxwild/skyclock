@@ -417,12 +417,14 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         RAILWAY_SCENE_ID,
         SPACEPORT_SCENE_ID,
         JAPANESE_GARDEN_SCENE_ID,
+        COZY_FARM_SCENE_ID,
         MOUNTAINS_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
         RAILWAY_SCENE_ID,
         SPACEPORT_SCENE_ID,
         JAPANESE_GARDEN_SCENE_ID,
+        COZY_FARM_SCENE_ID,
         BEACH_SCENE_ID,
         DESERT_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
@@ -441,6 +443,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
             MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
+            COZY_FARM_SCENE_ID => ClockDialStyle::Harvest,
             JAPANESE_GARDEN_SCENE_ID => ClockDialStyle::Sakura,
             SPACEPORT_SCENE_ID => ClockDialStyle::Orbital,
             RAILWAY_SCENE_ID => ClockDialStyle::RailwayIron,
@@ -457,6 +460,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
                 | RAILWAY_SCENE_ID
                 | SPACEPORT_SCENE_ID
                 | JAPANESE_GARDEN_SCENE_ID
+                | COZY_FARM_SCENE_ID
         );
         let mut cameras =
             world.query_filtered::<(&Msaa, Has<Clock3dCamera>, Has<Fxaa>), GameCamera>();
@@ -506,6 +510,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
 
 #[test]
 fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
+    check_rim(COZY_FARM_SCENE_ID, &["HarvestOak", "HarvestBrass"]);
     check_rim(JAPANESE_GARDEN_SCENE_ID, &["SakuraLacquer", "SakuraBrass"]);
     check_rim(SPACEPORT_SCENE_ID, &["OrbitalSteel", "OrbitalTrack"]);
     check_rim(RAILWAY_SCENE_ID, &["StationBrass", "StationIron"]);

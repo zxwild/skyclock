@@ -261,7 +261,7 @@ impl Stage {
 
         let (sun, lamps, flies, drops) = (brush(), brush(), brush(), brush());
         let tile = mat.images.add(crate::weather::tile());
-        let foliage = mat.images.add(material::brushes());
+        let foliage = mat.images.add(crate::botany::brushes());
         let materials = std::array::from_fn(|_| {
             mat.materials.add(GardenMaterial {
                 sky: DiurnalSkyMaterial::default().data,

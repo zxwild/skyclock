@@ -1,5 +1,6 @@
 //! Garden elevations. Each pair of meshes keeps masonry and fine foliage separate.
 use super::{Art, band, hash, line};
+use crate::botany::limb;
 use bevy::prelude::*;
 use std::f32::consts::PI;
 
@@ -309,75 +310,6 @@ pub(super) fn pagoda() -> (Mesh, Mesh, Mesh) {
     (b.stone.mesh(), b.leaves.mesh(), lights.mesh())
 }
 
-/// Quadratic B-splines interpolate the position and radius together. Each
-/// pair of spans shares its endpoint and tangent, including through forks.
-fn trunk_sections(path: &[(f32, f32, f32)]) -> Vec<(Vec2, Vec2)> {
-    let knot = |i: usize| {
-        let (x, y, width) = path[i];
-        vec3(x, y, width)
-    };
-    let mut sections = Vec::with_capacity(6 * path.len());
-    let last = path.len() - 1;
-    for i in 0..=last {
-        let b = knot(i);
-        let a = (knot(i.saturating_sub(1)) + b) * 0.5;
-        let c = (knot((i + 1).min(last)) + b) * 0.5;
-        let steps = if i == 0 || i == last { 1 } else { 6 };
-        for j in 0..steps {
-            let t = j as f32 / steps as f32;
-            let l = a.lerp(b, t);
-            let r = b.lerp(c, t);
-            let p = l.lerp(r, t);
-            let direction = (r - l)
-                .truncate()
-                .normalize_or((c - a).truncate().normalize());
-            sections.push((p.truncate(), -direction.perp() * p.z));
-        }
-    }
-    let end = knot(last);
-    let axis = (end - knot(last - 1)).truncate().normalize();
-    sections.push((end.truncate(), -axis.perp() * end.z));
-    sections
-}
-
-fn limb(a: &mut Art, path: &[(f32, f32, f32)]) {
-    let sections = trunk_sections(path);
-    // Adjacent strips share their edges, so the light follows the curvature.
-    let bark = [
-        (1., 0x2b2021),
-        (0.72, 0x50352a),
-        (0.36, 0x35241e),
-        (0.1, 0x54372c),
-        (-0.44, 0x76503c),
-        (-0.76, 0x4c3229),
-        (-1., 0x261d21),
-    ];
-    for pair in bark.windows(2) {
-        let (u, high) = pair[0];
-        let (v, low) = pair[1];
-        a.ribbon(
-            sections.iter().map(|&(p, n)| (p + n * u, p + n * v)),
-            high,
-            low,
-        );
-    }
-    // Interrupted furrows curve with the cambium and narrow at both ends.
-    for (i, run) in sections.windows(6).enumerate().step_by(2) {
-        let k = i as i32 * 7;
-        let offset = (hash(k + 9) - 0.5) * 1.68;
-        let ink = if i % 6 == 0 { 0x946c4a } else { 0x2d1e1f };
-        a.ribbon(
-            run.iter().enumerate().map(|(j, &(p, n))| {
-                let bulge = (j as f32 * PI / 5.).sin();
-                let o = offset + bulge * 0.055;
-                (p + n * o, p + n * (o + bulge * 0.072))
-            }),
-            ink,
-            ink,
-        );
-    }
-}
-
 fn blossoms(a: &mut Art, base: Vec2, tip: Vec2, seed: i32) {
     for i in 0..26 {
         let p = base.lerp(tip, hash(i + seed));
@@ -644,28 +576,4 @@ pub(super) fn shore() -> (Mesh, Mesh) {
     }
     b.shrub(vec2(33., 10.), 115., 51);
     b.finish()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fork_rounds_the_elbow_and_tapers_to_the_tip() {
-        let sections = trunk_sections(&[(0., 0., 24.), (0., 90., 13.), (80., 90., 2.)]);
-        let mut prev = Vec2::Y;
-        for pair in sections.windows(2) {
-            let (p, n) = pair[0];
-            let (q, next) = pair[1];
-            let direction = (q - p).normalize();
-            assert!(direction.dot(prev) > 0.9);
-            assert!(n.length() > next.length());
-            for side in [-1., 1.] {
-                let edge = (q + next * side) - (p + n * side);
-                assert!(direction.dot(edge) > 0.);
-            }
-            prev = direction;
-        }
-        assert!(prev.dot(Vec2::X) > 0.99);
-    }
 }

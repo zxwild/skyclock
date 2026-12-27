@@ -14,7 +14,7 @@ use crate::resources::{
 use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
-const SAKURA_RIM_RADIUS: f32 = 287.;
+const TURNED_RIM_RADIUS: f32 = 287.;
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
 const ORBITAL_RIM_RADIUS: f32 = 288.;
@@ -590,6 +590,7 @@ fn spawn_procedural_clock(
     let lacquer = meshes.add(wood);
     let lips = meshes.add(trim);
     let shells = meshes.add(petals);
+    let wheat = meshes.add(wheat_inlays());
     let pearl_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(1., 0.77, 0.76),
         metallic: 0.17,
@@ -999,6 +1000,21 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
+                for (name, mesh, material) in [
+                    ("HarvestOak", lacquer.clone(), handles.bezel.clone()),
+                    ("HarvestBrass", lips.clone(), brushed_gold_mat.clone()),
+                    ("WheatEars", wheat, brushed_gold_mat.clone()),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::Harvest),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
                 for (name, mesh, material) in [
                     ("SakuraLacquer", lacquer, handles.bezel.clone()),
                     ("SakuraBrass", lips, brushed_gold_mat.clone()),
@@ -2663,7 +2679,7 @@ fn animate_clock_3d_spin_and_feedback(
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,
-        ClockDialStyle::Sakura => SAKURA_RIM_RADIUS,
+        ClockDialStyle::Sakura | ClockDialStyle::Harvest => TURNED_RIM_RADIUS,
         ClockDialStyle::RivieraAzure => RIVIERA_RIM_RADIUS,
         _ => CLOCK_RADIUS,
     };
@@ -3728,10 +3744,36 @@ fn washi() -> Image {
     )
 }
 
+/// Two ears curve around the dial, midway between minute labels.
+fn wheat_inlays() -> Mesh {
+    let mut ears = build_annular_wedge_mesh(241., 242., 0., TAU, 112).translated_by(Vec3::Z * 11.7);
+    let seed = build_symmetric_hand_mesh(&[(0., 0.2), (3., 1.6), (6., 1.4), (9., 0.2)], 1.);
+    for angle in [-1.32, 1.32] {
+        for j in -3..=3 {
+            let rot = Quat::from_rotation_z(angle + 0.019 * j as f32);
+            let p = rot * vec3(0., 259., 12.);
+            for side in [-1_f32, 1.] {
+                ears.merge(
+                    &seed
+                        .clone()
+                        .rotated_by(
+                            rot * Quat::from_rotation_z(
+                                angle.signum() * std::f32::consts::FRAC_PI_2 + 0.82 * side,
+                            ),
+                        )
+                        .translated_by(p),
+                )
+                .expect("wheat grain");
+            }
+        }
+    }
+    ears
+}
+
 /// Thin rings of grain are turned with the rim. Scatter a few shell blossoms
 /// between labels without suggesting extra tick marks.
 fn sakura_inlays() -> (Mesh, Mesh, Mesh) {
-    let mut wood = build_bezel_ring_mesh(274., SAKURA_RIM_RADIUS, 18., 128);
+    let mut wood = build_bezel_ring_mesh(274., TURNED_RIM_RADIUS, 18., 128);
     let mut brass = build_bezel_ring_mesh(238., 244., 16., 128).translated_by(Vec3::Z * 3.4);
     let mut shell =
         build_annular_wedge_mesh(242., 243., 0., TAU, 128).translated_by(Vec3::Z * 11.7);

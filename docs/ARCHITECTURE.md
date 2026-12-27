@@ -137,7 +137,7 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport and Japanese Garden, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
 
 ### Railway Viaduct
 
@@ -156,6 +156,12 @@ On success the service arms withdraw before the rocket accelerates. On a correct
 [Japanese Garden](../crates/clock-scenes/src/japanese_garden.rs) frames a bridge and a stone lantern on opposite banks. The cherry and pine trunks follow quadratic splines. The garden caches these meshes and stamps the foliage from a small atlas. [The shader](../crates/clock-scenes/src/japanese_garden/garden.wgsl) shares a weather texture generator with Spaceport. Only the pond mesh evaluates the reflected arch, lamps and moving celestial light. The dial combines a paper face with a lacquer rim and shell inlays.
 
 The golden koi leaps on a correct answer and turns near the surface in a narrow viewport. Droplets and waves start at its landing point. On a correction the white koi dives and a single petal touches the pond. The fish, ripples and foliage reuse their meshes across rounds.
+
+### Cozy Farm
+
+[Cozy Farm](../crates/clock-scenes/src/cozy_farm.rs) caches the mill, barn, fence and pasture on first entry. The orchard and Japanese Garden share [spline trunks and foliage brushes](../crates/clock-scenes/src/botany.rs). The harvest dial uses turned oak with brass wheat inlays. The camera framing reserves a full revolution for the sails. The mare grazes by rotating the neck, head, ear and jaw about separate pivots while the hooves stay planted.
+
+[The field shader](../crates/clock-scenes/src/cozy_farm/farm.wgsl) places the wheel tracks and shadows relative to the buildings. A gust travels across the wheat on a correct answer. The foreground sheaves sway in small groups and the rotor responds with inertia. A correction calms the wind and drops one straw onto the track.
 
 ## Configuration and difficulty
 
@@ -178,3 +184,5 @@ The synthesizer shares 64 voices and reuses a quiet voice when the pool fills. V
 [Transfer Orbit](../crates/clock-audio/src/music/spaceport.rs) uses a 16-bar electronic score in D major. A half-time bass pulse supports a repeating 3+3+2 figure. The 24-second daytime loop adds celesta at dawn, sustained strings at dusk and vibraphone at night. Launch and hold each have a separate musical cue.
 
 [Ripples on the Pond](../crates/clock-audio/src/music/japanese_garden.rs) pairs koto with a synthesized shakuhachi in D major pentatonic. Its 16 bars of 2/4 at 80 BPM last 24 seconds by day. Morning brings out the flute, daytime adds plucked strings and a small drum, dusk brings in bowed strings and night adds celesta. The victory cue follows the jump and landing. Two descending plucks and a quiet gong accompany a correction.
+
+[The Way Home](../crates/clock-audio/src/music/cozy_farm.rs) is a 16-bar air in A major, in cut time at 80 half notes per minute. The day and night parts share note onsets so the melody can pass from a bowed fiddle to acoustic guitar without restarting. Flute and low strings color dawn and dusk. A rising banjo figure leads into the victory phrase. The correction uses a descending guitar figure.

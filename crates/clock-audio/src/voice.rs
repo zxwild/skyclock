@@ -72,6 +72,10 @@ pub enum Timbre {
     Shakuhachi,
     /// Cheerful resonant banjo pluck for Cozy Farm melodies.
     Banjo,
+    /// Fingerpicked nylon strings with a short, bright nail attack.
+    NylonGuitar,
+    /// Single bowed string, with a soft change of bow and delayed vibrato.
+    Fiddle,
     /// Bright melodic retro-futuristic analog synth lead for Spaceport.
     SynthLead,
     /// Warm multi-pipe locomotive whistle (supports pitch slides, zero static hiss).
@@ -244,6 +248,18 @@ impl Timbre {
                 decay_sec: 0.36,
                 sustain_level: 0.05,
                 release_sec: 0.30,
+            },
+            Self::NylonGuitar => AdsrSpec {
+                attack_sec: 0.004,
+                decay_sec: 0.48,
+                sustain_level: 0.17,
+                release_sec: 0.19,
+            },
+            Self::Fiddle => AdsrSpec {
+                attack_sec: 0.048,
+                decay_sec: 0.14,
+                sustain_level: 0.81,
+                release_sec: 0.125,
             },
             Self::Banjo => AdsrSpec {
                 attack_sec: 0.002,
@@ -664,6 +680,49 @@ impl Voice {
                     self.filter
                         .process(string, 620.0 + 4200.0 * bright, 0.20, sample_rate);
                 lp * 1.08
+            }
+            Timbre::NylonGuitar => {
+                // The high partials fade faster than the string and soundboard.
+                let nail = (-32. * self.age_sec).exp();
+                let ring = (-4.3 * self.age_sec).exp();
+                self.phase = (self.phase + TAU * freq * dt * (1. + 0.006 * nail)).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                let third = 2. * second * c - s;
+                let fourth = 2. * third * c - second;
+                let fifth = 2. * fourth * c - third;
+                let sixth = 2. * fifth * c - fourth;
+                0.62 * s
+                    + (0.19 + 0.12 * ring) * second
+                    + ring * (0.17 * third - 0.1 * fifth)
+                    + nail * (0.14 * fourth + 0.095 * sixth + 0.075 * (2. * sixth * c - fifth))
+            }
+            Timbre::Fiddle => {
+                // A single string settling into pitch. The bridge emphasizes the
+                // middle partials while the bow gradually loses pressure.
+                let age = self.age_sec;
+                let vibrato =
+                    ((age - 0.18) * 4.).clamp(0., 1.) * (age * TAU * (5.05 + 0.21 * age)).sin();
+                let onset = (-28. * age).exp();
+                let f = freq * (1. - 0.009 * onset + 0.006 * vibrato);
+                self.phase = (self.phase + TAU * f * dt).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                let third = 2. * second * c - s;
+                let fourth = 2. * third * c - second;
+                let fifth = 2. * fourth * c - third;
+                let sixth = 2. * fifth * c - fourth;
+                let seventh = 2. * sixth * c - fifth;
+                let eighth = 2. * seventh * c - sixth;
+                let pressure = (1. - 0.22 * t_norm) * (1. + 0.042 * vibrato);
+                let bridge =
+                    0.17 * fourth + 0.15 * fifth + 0.116 * sixth + 0.096 * seventh + 0.075 * eighth;
+                let bow =
+                    0.38 * s + 0.335 * second + 0.225 * third + bridge * (pressure + 0.31 * onset);
+                let (lp, _, _) =
+                    self.filter
+                        .process(bow, 2200. + 1120. * pressure * env, 0.14, sample_rate);
+                lp * pressure
             }
             Timbre::Banjo => {
                 // Lively twangy banjo: snappy resonant drum-skin brightness + brisk decay.

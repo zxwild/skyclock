@@ -57,6 +57,8 @@ fn all_procedural_timbres_render_finite_bounded_audio() {
         Timbre::Koto,
         Timbre::Shakuhachi,
         Timbre::Banjo,
+        Timbre::Fiddle,
+        Timbre::NylonGuitar,
         Timbre::SynthLead,
         Timbre::SteamWhistle,
         Timbre::Gong,
@@ -634,6 +636,7 @@ fn wind_timbres_have_pure_tone_without_hiss_and_limiter_is_smooth() {
     // 1. Every wind / brass / reed timbre must produce clean harmonic output without broadband
     //    white-noise hiss across both mid (440 Hz) and high (880 Hz) registers.
     let wind_timbres = [
+        Timbre::Fiddle,
         Timbre::Shakuhachi,
         Timbre::DesertFlute,
         Timbre::Ocarina,
@@ -1227,6 +1230,30 @@ fn pond_score_follows_the_koi_jump_and_has_a_quiet_correction() {
     );
     assert!(miss[0].midi > miss[1].midi);
     check_full_arrangement("japanese_garden");
+}
+
+#[test]
+fn farm_air_changes_soloist_and_keeps_its_cadence() {
+    let profile = clock_audio::music::cozy_farm_scene_profile();
+    let notes = &profile.rich_loop.as_ref().unwrap().notes;
+    let solo = |role, timbre| {
+        notes
+            .iter()
+            .filter(|n| n.role == role && n.note.timbre == timbre)
+            .map(|n| (n.note.start_sec, n.note.midi))
+            .collect::<Vec<_>>()
+    };
+    let day = solo(LoopVoiceRole::DayAmbience, Timbre::Fiddle);
+    assert!(day.len() > 32);
+    assert_eq!(day, solo(LoopVoiceRole::NightAmbience, Timbre::NylonGuitar));
+    assert!(
+        profile
+            .victory_march
+            .iter()
+            .any(|n| n.timbre == Timbre::Fiddle)
+    );
+    assert!(profile.sad_melody.windows(2).all(|w| w[0].midi > w[1].midi));
+    check_full_arrangement("cozy_farm");
 }
 
 fn check_full_arrangement(id: &str) {

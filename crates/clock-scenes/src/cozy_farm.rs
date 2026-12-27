@@ -1,35 +1,41 @@
-use std::f32::consts::{PI, TAU};
+//! Wind in the Wheat. Fixed geometry with separate pivots for sails, ears and joints.
+mod horse;
+mod landscape;
+mod material;
+use crate::art::{self, Art, band, hash, line};
+use crate::desert_shaders::DesertMoonMaterial;
+use crate::orbit::{MOON_RADIUS, SkyOrbit};
+use material::FarmMaterial;
+pub(crate) use material::FarmShaders;
+use std::f32::consts::PI;
 
 use bevy::camera::visibility::RenderLayers;
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
-    AnswerEvaluatedMessage, ClockHandStyle, ClockTheme, ClockVisualExtras, GameClockState,
-    SpawnSceneMessage,
+    AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
+    GameClockState, SpawnSceneMessage,
 };
-use clock_engine::scene_plugin::{ActiveScene, ClockScenePlugin, SceneRoot};
-use clock_engine::viewport::SCENE_2D_LAYER;
+use clock_engine::scene_plugin::{ActiveScene, CelestialDisc, ClockScenePlugin, SceneRoot};
+use clock_engine::viewport::{BASE_CLOCK_DIAMETER, LayoutState, SCENE_2D_LAYER, WORLD_HEIGHT};
 
 use crate::particles::{ParticleBurstMessage, ParticleShape};
-use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette, blend_phase_color};
-use crate::svg_geometry::{build_horizon_ribbon_mesh, build_star_mesh, build_svg_polygon_mesh};
+use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette};
 
+const SKY_W: f32 = 1920.;
+const SKY_H: f32 = 434.;
+const SKY_CENTER_Y: f32 = 151.;
 pub const COZY_FARM_SCENE_ID: &str = "cozy_farm";
-
-const SKY_W: f32 = 2400.0;
-const SKY_H: f32 = 1080.0;
-const ARC_RX: f32 = 345.0;
-const ARC_RY: f32 = 286.0;
-const HORIZON_Y: f32 = 28.0;
 
 pub const COZY_FARM_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     zenith_morning: [0.36, 0.56, 0.84],
-    zenith_day: [0.16, 0.56, 0.92],
+    zenith_day: [0.12, 0.43, 0.76],
     zenith_evening: [0.32, 0.18, 0.46],
     zenith_night: [0.03, 0.06, 0.18],
     horizon_morning: [1.00, 0.78, 0.48],
-    horizon_day: [0.84, 0.94, 0.86],
+    horizon_day: [0.93, 0.95, 0.98],
     horizon_evening: [0.98, 0.50, 0.28],
     horizon_night: [0.09, 0.14, 0.30],
     sun_glow_morning: [1.0, 0.86, 0.46],
@@ -40,24 +46,24 @@ pub const COZY_FARM_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     cloud_density: 0.46,
 };
 
-/// Warm sunflower-gold & rustic wooden clock theme with chunky carved wooden hands!
+/// Honey oak, brass grain inlays and a warm ivory dial.
 pub fn cozy_farm_clock_theme() -> ClockTheme {
     ClockTheme {
-        bezel_color: Color::srgb(0.92, 0.68, 0.16),
+        bezel_color: Color::srgb(0.54, 0.29, 0.105),
         bezel_metallic: 0.18,
         face_color: Color::srgb(0.99, 0.96, 0.86),
         inner_ring_color: Color::srgb(0.86, 0.72, 0.42),
         major_tick_color: Color::srgb(0.32, 0.20, 0.10),
         minor_tick_color: Color::srgb(0.60, 0.46, 0.28),
         hour_numeral_color: Color::srgb(0.30, 0.18, 0.10),
-        minute_numeral_color: Color::srgb(0.24, 0.14, 0.08),
-        hour_hand_color: Color::srgb(0.44, 0.24, 0.12),
-        minute_hand_color: Color::srgb(0.58, 0.34, 0.16),
+        minute_numeral_color: Color::srgb(1., 0.946, 0.79),
+        hour_hand_color: Color::srgb(0.24, 0.117, 0.06),
+        minute_hand_color: Color::srgb(0.05, 0.27, 0.21),
         second_hand_color: Color::srgb(0.84, 0.22, 0.16),
         hour_hand_hint_color: Color::srgb(0.84, 0.26, 0.16),
         minute_hand_hint_color: Color::srgb(0.18, 0.54, 0.32),
         second_hand_hint_color: Color::srgb(0.86, 0.56, 0.12),
-        center_cap_color: Color::srgb(0.42, 0.24, 0.12),
+        center_cap_color: Color::srgb(0.66, 0.39, 0.105),
         hour_sector_color: Color::srgba(0.98, 0.78, 0.20, 0.34),
         minute_arc_color: Color::srgba(0.24, 0.64, 0.36, 0.36),
         spin_glint_color: Color::srgba(1.0, 0.92, 0.48, 0.82),
@@ -79,605 +85,570 @@ impl ClockScenePlugin for CozyFarmScenePlugin {
     }
 
     fn build_scene(&self, app: &mut App) {
-        app.init_resource::<CozyFarmState>()
+        crate::sampling::install(app);
+        app.init_resource::<Assets<DesertMoonMaterial>>()
+            .init_resource::<Assets<FarmMaterial>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<FarmState>()
             .add_systems(
                 Update,
                 (
-                    spawn_cozy_farm_scene,
-                    animate_farm_sky_and_celestials,
-                    animate_farm_mill_wheat_and_critters,
-                ),
+                    spawn,
+                    animate.after(clock_engine::viewport::sync_viewports_and_clock_scale),
+                )
+                    .chain()
+                    .run_if(in_cozy_farm),
             )
             .add_systems(
                 PostUpdate,
-                emit_farm_particles_and_feedback.before(crate::particles::ParticleSpawnSet),
+                feedback
+                    .run_if(in_cozy_farm)
+                    .before(crate::particles::ParticleSpawnSet),
             );
+    }
+}
+
+fn in_cozy_farm(scene: Res<ActiveScene>) -> bool {
+    scene.current.as_str() == COZY_FARM_SCENE_ID
+}
+
+fn feedback(
+    state: Res<FarmState>,
+    mut answers: MessageReader<AnswerEvaluatedMessage>,
+    mut bursts: MessageWriter<ParticleBurstMessage>,
+) {
+    for ev in answers.read() {
+        if ev.evaluation.is_correct {
+            bursts.write(ParticleBurstMessage {
+                origin: state.chaff,
+                spread: Vec2::new(45.0, 45.0),
+                count: 24,
+                shape: ParticleShape::Diamond,
+                colors: vec![
+                    Color::srgb(1., 0.78, 0.22),
+                    Color::srgb(1., 0.91, 0.59),
+                    Color::srgb(1.0, 0.56, 0.17),
+                    Color::srgb(1., 0.85, 0.41),
+                ],
+                speed_min: 43.,
+                speed_max: 152.,
+                angle_min_rad: 0.32,
+                angle_max_rad: 1.35,
+                gravity: Vec2::new(0.0, -140.0),
+                lifetime_min: 1.1,
+                lifetime_max: 2.1,
+                start_scale: 0.64,
+                end_scale: 0.2,
+                z_depth: -1.,
+            });
+        }
     }
 }
 
 #[derive(Resource, Default)]
-struct CozyFarmState {
-    celebration_aura: f32,
-    mill_speed: f32,
-    mill_angle: f32,
+struct FarmState {
+    stage: Option<Stage>,
+    chaff: Vec2,
+    angle: f32,
+    speed: f32,
 }
 
-#[derive(Component)]
-struct FarmSkyBackdrop;
-
-#[derive(Component)]
-struct FarmSunDisc;
-
-#[derive(Component)]
-struct FarmSunCorona;
-
-#[derive(Component)]
-struct FarmMoonCrescent;
-
-#[derive(Component)]
-struct WheatFieldLayer(u8);
-
-#[derive(Component)]
-struct WindmillBladesRoot;
-
-#[derive(Component)]
-struct BarnLanternGlow;
-
-#[derive(Component)]
-struct WheatStalk {
-    base_angle: f32,
-    phase: f32,
+#[derive(SystemParam)]
+struct Paints<'w> {
+    color: ResMut<'w, Assets<ColorMaterial>>,
+    images: ResMut<'w, Assets<Image>>,
+    materials: ResMut<'w, Assets<FarmMaterial>>,
+    moon: ResMut<'w, Assets<DesertMoonMaterial>>,
 }
 
-#[derive(Component)]
-struct FarmCritter {
-    base_x: f32,
-    base_y: f32,
-    phase: f32,
-    is_nocturnal_moth: bool,
+#[derive(Clone, Copy, Component)]
+enum Layer {
+    Sky,
+    Sun,
+    Moon,
+    Hills,
+    Field,
+    Tower,
+    Rotor,
+    Barn,
+    Tree,
+    Fence,
+    Body,
+    Neck,
+    Head,
+    Jaw,
+    Ear,
+    Tail,
+    Lantern,
+    Sheaf(usize),
+    Flower(f32),
+    Bee(usize),
+    Moth(usize),
+    Straw,
+}
+#[derive(Clone, Copy)]
+enum Surface {
+    Sky,
+    Distance,
+    Grain,
+    Wood,
+    Tower,
+    Leaves,
+    Coat,
+}
+enum Paint {
+    Lit(Surface),
+    Moon,
+    Plain(Handle<ColorMaterial>),
+}
+struct Stage {
+    layers: Vec<(Layer, Handle<Mesh>, Paint)>,
+    materials: [Handle<FarmMaterial>; 7],
+    moon: Handle<DesertMoonMaterial>,
+    sun: Handle<ColorMaterial>,
+    lamps: Handle<ColorMaterial>,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn spawn_cozy_farm_scene(
+fn canvas(w: f32, h: f32) -> Mesh {
+    Mesh::from(Rectangle::new(w, h))
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1f32; 4]; 4])
+}
+
+impl Stage {
+    fn new(meshes: &mut Assets<Mesh>, mat: &mut Paints) -> Self {
+        use Layer::*;
+        let mut brush = || {
+            mat.color.add(ColorMaterial {
+                alpha_mode: bevy::sprite_render::AlphaMode2d::Blend,
+                ..default()
+            })
+        };
+
+        let (sun, lamps) = (brush(), brush());
+        let tile = mat.images.add(crate::weather::tile());
+        let foliage = mat.images.add(crate::botany::brushes());
+        let materials = std::array::from_fn(|_| {
+            mat.materials.add(FarmMaterial {
+                sky: DiurnalSkyMaterial::default().data,
+                surface: Vec4::ZERO,
+                light: Vec4::ZERO,
+                wind: Vec4::ZERO,
+                tile: tile.clone(),
+                foliage: foliage.clone(),
+            })
+        });
+        use Paint::Lit;
+        use Surface::{Coat, Distance, Grain, Leaves, Wood};
+        let (hills, hedges) = landscape::valley();
+        let (tree, leaves) = landscape::apple();
+        let (barn, light) = landscape::barn();
+        let mut layers = vec![
+            (
+                Layer::Sky,
+                meshes.add(canvas(SKY_W, SKY_H)),
+                Lit(Surface::Sky),
+            ),
+            (Sun, meshes.add(art::sun()), Paint::Plain(sun.clone())),
+            (
+                Moon,
+                meshes.add(Rectangle::from_size(Vec2::splat(4. * MOON_RADIUS))),
+                Paint::Moon,
+            ),
+            (Hills, meshes.add(hills), Lit(Distance)),
+            (Hills, meshes.add(hedges), Lit(Leaves)),
+            (Field, meshes.add(canvas(SKY_W, 264.)), Lit(Grain)),
+            (
+                Layer::Tower,
+                meshes.add(landscape::tower()),
+                Lit(Surface::Tower),
+            ),
+            (Rotor, meshes.add(landscape::sails()), Lit(Wood)),
+            (Barn, meshes.add(barn), Lit(Wood)),
+            (Lantern, meshes.add(light), Paint::Plain(lamps.clone())),
+            (Tree, meshes.add(tree), Lit(Wood)),
+            (Tree, meshes.add(leaves), Lit(Leaves)),
+            (Fence, meshes.add(landscape::fence()), Lit(Wood)),
+            (Tail, meshes.add(horse::tail()), Lit(Coat)),
+            (Neck, meshes.add(horse::neck()), Lit(Coat)),
+            (Body, meshes.add(horse::body()), Lit(Coat)),
+            (Jaw, meshes.add(horse::jaw()), Lit(Coat)),
+            (Ear, meshes.add(horse::ear()), Lit(Coat)),
+            (Head, meshes.add(horse::head()), Lit(Coat)),
+        ];
+        let stalks = [
+            meshes.add(landscape::wheat(7)),
+            meshes.add(landscape::wheat(29)),
+        ];
+        for i in 0..10 {
+            layers.push((Sheaf(i), stalks[i % 2].clone(), Lit(Wood)));
+        }
+        let flowers = meshes.add(landscape::flowers());
+        let bee = meshes.add(landscape::insect(false));
+        let moth = meshes.add(landscape::insect(true));
+        for (i, side) in [-1., 1.].into_iter().enumerate() {
+            layers.push((Flower(side), flowers.clone(), Lit(Wood)));
+            layers.push((Bee(i), bee.clone(), Lit(Wood)));
+            layers.push((Moth(i), moth.clone(), Paint::Plain(lamps.clone())));
+        }
+        let mut straw = Art::default();
+        straw.arc(
+            vec2(-11., 1.),
+            vec2(1., -2.),
+            vec2(11., 2.),
+            (1.5, 0.65),
+            0xffdb79,
+        );
+        layers.push((Straw, meshes.add(straw.mesh()), Lit(Wood)));
+        Self {
+            layers,
+            materials,
+            moon: mat.moon.add(DesertMoonMaterial::default()),
+            sun,
+            lamps,
+        }
+    }
+}
+
+fn spawn(
     mut commands: Commands,
-    mut spawn_events: MessageReader<SpawnSceneMessage>,
+    mut events: MessageReader<SpawnSceneMessage>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    mut sky_mats: ResMut<Assets<DiurnalSkyMaterial>>,
+    mut mat: Paints,
+    mut state: ResMut<FarmState>,
     mut theme: ResMut<ClockTheme>,
     mut extras: ResMut<ClockVisualExtras>,
-    mut state: ResMut<CozyFarmState>,
 ) {
-    let should_spawn = spawn_events
-        .read()
-        .any(|ev| ev.0.as_str() == COZY_FARM_SCENE_ID);
-    if !should_spawn {
+    if !events.read().any(|e| e.0.as_str() == COZY_FARM_SCENE_ID) {
         return;
     }
-
     *theme = cozy_farm_clock_theme();
     *extras = ClockVisualExtras {
         hand_style: ClockHandStyle::WoodFarm,
+        dial_style: ClockDialStyle::Harvest,
+        night_face_backlight: LinearRgba::rgb(0.32, 0.245, 0.14),
         ..default()
     };
-    *state = CozyFarmState {
-        celebration_aura: 0.0,
-        mill_speed: 0.95,
-        mill_angle: 0.0,
-    };
-    let layer = RenderLayers::layer(SCENE_2D_LAYER);
-
-    // 1. WGSL open farm sky.
-    let sky_mat = sky_mats.add(DiurnalSkyMaterial::default());
-    commands.spawn((
-        SceneRoot,
-        FarmSkyBackdrop,
-        Mesh2d(meshes.add(Rectangle::new(SKY_W, SKY_H))),
-        MeshMaterial2d(sky_mat),
-        Transform::from_xyz(0.0, 0.0, -10.0),
-        layer.clone(),
-    ));
-
-    // 2. Bright Sun, corona, and large luminous Moon!
-    commands.spawn((
-        SceneRoot,
-        FarmSunCorona,
-        Mesh2d(meshes.add(build_star_mesh(12, 68.0, 46.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-            1.0, 0.88, 0.36, 0.44,
-        )))),
-        Transform::from_xyz(0.0, 240.0, -8.5),
-        layer.clone(),
-    ));
-    commands.spawn((
-        SceneRoot,
-        FarmSunDisc,
-        Mesh2d(meshes.add(Circle::new(42.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(1.0, 0.96, 0.70)))),
-        Transform::from_xyz(0.0, 240.0, -8.0),
-        layer.clone(),
-    ));
-    let moon_svg = "M 14 -42 C -20 -42 -40 -20 -40 0 C -40 20 -20 42 14 42 \
-                    C -6 32 -18 16 -18 0 C -18 -16 -6 -32 14 -42 Z";
-    commands.spawn((
-        SceneRoot,
-        FarmMoonCrescent,
-        Mesh2d(meshes.add(build_svg_polygon_mesh(moon_svg, 12))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.98, 0.98, 0.86)))),
-        Transform::from_xyz(0.0, -240.0, -8.0),
-        layer.clone(),
-    ));
-
-    // 3. Rolling golden wheat field layers across the horizon.
-    let far_field =
-        build_horizon_ribbon_mesh(SKY_W, -440.0, 64, |u| -205.0 + 28.0 * (u * TAU * 1.3).sin());
-    commands.spawn((
-        SceneRoot,
-        WheatFieldLayer(0),
-        Mesh2d(meshes.add(far_field)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.86, 0.70, 0.28)))),
-        Transform::from_xyz(0.0, 0.0, -6.2),
-        layer.clone(),
-    ));
-
-    let near_field = build_horizon_ribbon_mesh(SKY_W, -440.0, 64, |u| {
-        -262.0 + 20.0 * (u * TAU * 2.0 + 0.7).sin()
-    });
-    commands.spawn((
-        SceneRoot,
-        WheatFieldLayer(1),
-        Mesh2d(meshes.add(near_field)),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.92, 0.76, 0.30)))),
-        Transform::from_xyz(0.0, 0.0, -4.6),
-        layer.clone(),
-    ));
-
-    // 4. Wooden Windmill on the left hill (x = -420) with rotating 4-sail blades!
-    let mx = -420.0;
-    let my = -248.0;
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(build_svg_polygon_mesh(
-            "M -48 0 L -32 168 L 32 168 L 48 0 Z",
-            2,
-        ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.66, 0.44, 0.26)))),
-        Transform::from_xyz(mx, my, -4.0),
-        layer.clone(),
-    ));
-    // Windmill pitched roof cap
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(build_svg_polygon_mesh("M -38 0 L 0 42 L 38 0 Z", 2))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.44, 0.24, 0.16)))),
-        Transform::from_xyz(mx, my + 166.0, -3.9),
-        layer.clone(),
-    ));
-    // Rotating 4-sail blades mounted at top of windmill!
-    commands
-        .spawn((
+    state.speed = 0.43;
+    let stage = state
+        .stage
+        .get_or_insert_with(|| Stage::new(&mut meshes, &mut mat));
+    for (n, (layer, mesh, surface)) in stage.layers.iter().enumerate() {
+        let mut e = commands.spawn((
             SceneRoot,
-            WindmillBladesRoot,
-            Transform::from_xyz(mx, my + 162.0, -3.5),
-            Visibility::Visible,
-            layer.clone(),
-        ))
-        .with_children(|hub| {
-            for i in 0..4 {
-                let angle = i as f32 * (PI * 0.5);
-                hub.spawn((
-                    Transform::from_rotation(Quat::from_rotation_z(angle)),
-                    Visibility::Visible,
-                    layer.clone(),
-                ))
-                .with_children(|arm| {
-                    // Wooden spar
-                    arm.spawn((
-                        Mesh2d(meshes.add(Rectangle::new(6.0, 118.0))),
-                        MeshMaterial2d(
-                            color_mats
-                                .add(ColorMaterial::from_color(Color::srgb(0.40, 0.24, 0.14))),
-                        ),
-                        Transform::from_xyz(0.0, 59.0, 0.0),
-                        layer.clone(),
-                    ));
-                    // Canvas lattice sail
-                    arm.spawn((
-                        Mesh2d(meshes.add(Rectangle::new(26.0, 86.0))),
-                        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-                            0.98, 0.94, 0.82, 0.90,
-                        )))),
-                        Transform::from_xyz(14.0, 68.0, -0.05),
-                        layer.clone(),
-                    ));
-                });
-            }
-            hub.spawn((
-                Mesh2d(meshes.add(Circle::new(11.0))),
-                MeshMaterial2d(
-                    color_mats.add(ColorMaterial::from_color(Color::srgb(0.34, 0.20, 0.12))),
-                ),
-                Transform::from_xyz(0.0, 0.0, 0.1),
-                layer.clone(),
-            ));
-        });
-
-    // 5. Classic red wooden barn on right meadow (x = 425) with evening porch lantern!
-    let bx = 425.0;
-    let by = -252.0;
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(Rectangle::new(116.0, 78.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.78, 0.22, 0.18)))),
-        Transform::from_xyz(bx, by + 39.0, -4.0),
-        layer.clone(),
-    ));
-    // Gambrel barn roof
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(build_svg_polygon_mesh(
-            "M -68 0 L -46 38 L 0 54 L 46 38 L 68 0 Z",
-            2,
-        ))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.38, 0.24, 0.18)))),
-        Transform::from_xyz(bx, by + 76.0, -3.9),
-        layer.clone(),
-    ));
-    // White barn door trim
-    commands.spawn((
-        SceneRoot,
-        Mesh2d(meshes.add(Rectangle::new(38.0, 46.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.94, 0.88)))),
-        Transform::from_xyz(bx, by + 23.0, -3.8),
-        layer.clone(),
-    ));
-    // Barn evening lantern glow!
-    commands.spawn((
-        SceneRoot,
-        BarnLanternGlow,
-        Mesh2d(meshes.add(Circle::new(38.0))),
-        MeshMaterial2d(color_mats.add(ColorMaterial::from_color(Color::srgba(
-            1.0, 0.84, 0.34, 0.0,
-        )))),
-        Transform::from_xyz(bx - 42.0, by + 56.0, -3.5),
-        layer.clone(),
-    ));
-
-    // 6. Wave-swaying golden wheat stalks along the lower foreground.
-    let stalk_mesh = meshes.add(build_svg_polygon_mesh(
-        "M -3 0 L -2 48 Q -8 62 0 74 Q 8 62 2 48 L 3 0 Z",
-        4,
-    ));
-    for i in 0..18 {
-        let wx = -540.0 + i as f32 * 64.0;
-        commands.spawn((
-            SceneRoot,
-            WheatStalk {
-                base_angle: ((i % 3) as f32 - 1.0) * 0.08,
-                phase: i as f32 * 0.45,
-            },
-            Mesh2d(stalk_mesh.clone()),
-            MeshMaterial2d(
-                color_mats.add(ColorMaterial::from_color(Color::srgb(0.96, 0.80, 0.24))),
-            ),
-            Transform::from_xyz(wx, -305.0, -3.1),
-            layer.clone(),
+            *layer,
+            Mesh2d(mesh.clone()),
+            Transform::from_xyz(0., 0., -12. + n as f32 * 0.22),
+            RenderLayers::layer(SCENE_2D_LAYER),
         ));
-    }
-
-    // 7. Daytime bees hovering over wheat & nighttime moths fluttering around the barn lantern!
-    for &(cx, cy, ph, is_moth, col) in &[
-        (
-            -280.0_f32,
-            -195.0_f32,
-            0.0_f32,
-            false,
-            Color::srgb(1.0, 0.86, 0.16),
-        ),
-        (260.0, -185.0, 2.2, false, Color::srgb(1.0, 0.86, 0.16)),
-        (
-            bx - 42.0,
-            by + 62.0,
-            0.6,
-            true,
-            Color::srgb(0.96, 0.94, 0.82),
-        ),
-        (
-            bx - 30.0,
-            by + 50.0,
-            3.1,
-            true,
-            Color::srgb(0.96, 0.94, 0.82),
-        ),
-    ] {
-        commands.spawn((
-            SceneRoot,
-            FarmCritter {
-                base_x: cx,
-                base_y: cy,
-                phase: ph,
-                is_nocturnal_moth: is_moth,
-            },
-            Mesh2d(meshes.add(Ellipse::new(6.0, 4.0))),
-            MeshMaterial2d(color_mats.add(ColorMaterial::from_color(col))),
-            Transform::from_xyz(cx, cy, -2.6),
-            layer.clone(),
-        ));
+        if let Layer::Sun = layer {
+            e.insert(CelestialDisc(art::SUN_RADIUS));
+        }
+        match surface {
+            Paint::Moon => e.insert((
+                MeshMaterial2d(stage.moon.clone()),
+                CelestialDisc(MOON_RADIUS),
+            )),
+            Paint::Lit(i) => e.insert(MeshMaterial2d(stage.materials[*i as usize].clone())),
+            Paint::Plain(c) => e.insert(MeshMaterial2d(c.clone())),
+        };
     }
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn animate_farm_sky_and_celestials(
-    active_scene: Res<ActiveScene>,
-    clock: Res<GameClockState>,
-    time: Res<Time>,
-    state: Res<CozyFarmState>,
-    mut sky_mats: ResMut<Assets<DiurnalSkyMaterial>>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    sky_q: Query<&MeshMaterial2d<DiurnalSkyMaterial>, With<FarmSkyBackdrop>>,
-    mut sun_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<FarmSunDisc>,
-            Without<FarmSunCorona>,
-            Without<FarmMoonCrescent>,
-        ),
-    >,
-    mut corona_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<FarmSunCorona>,
-            Without<FarmSunDisc>,
-            Without<FarmMoonCrescent>,
-        ),
-    >,
-    mut moon_q: Query<
-        (&mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            With<FarmMoonCrescent>,
-            Without<FarmSunDisc>,
-            Without<FarmSunCorona>,
-        ),
-    >,
-) {
-    if active_scene.current.as_str() != COZY_FARM_SCENE_ID {
-        return;
-    }
+struct Framing {
+    scale: f32,
+    mill: Vec2,
+    barn: Vec2,
+    mare: Vec2,
+    orbit: SkyOrbit,
+}
 
+impl Framing {
+    fn new(half: f32, radius: f32) -> Self {
+        let s = ((half - radius + 40.) / 313.).clamp(0.31, 1.12);
+        // Reserve the full sweep of the blades even in a narrow corner.
+        // Project the hub displacement onto the line to the corner.
+        let corner = vec2(half, 242.);
+        let travel = corner.normalize().dot(vec2(139., 80. + HUB));
+        let s = s
+            .min((corner.length() - radius - 5.) / (travel + 119.))
+            .max(0.15);
+        let ground = -242. + 80. * s;
+        Self {
+            scale: s,
+            mill: vec2(-half + 139. * s, ground),
+            barn: vec2(half - 179. * s, ground - 7. * s),
+            mare: vec2(half - 157. * s, -306.),
+            orbit: SkyOrbit::new(half, radius, 175.),
+        }
+    }
+}
+
+const HUB: f32 = 163.;
+fn ease(u: f32) -> f32 {
+    let x = u.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+fn gust(x: f32, t: f32, win: f32, calm: f32) -> f32 {
+    let front = (win - 0.37 - x * 0.0017) / 0.76;
+    let wave = (1. - front.abs()).max(0.) * ease(win * 3.) * ease((2.6 - win) * 3.);
+    (1. - calm)
+        * (0.46
+            + 0.19 * (t * 1.8 - x * 0.011).sin()
+            + 0.09 * (t * 3.5 - x * 0.021).sin()
+            + wave * 1.1)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn animate(
+    time: Res<Time>,
+    clock: Res<GameClockState>,
+    game: Res<GameLoopState>,
+    layout: Res<LayoutState>,
+    mut state: ResMut<FarmState>,
+    mut mat: Paints,
+    mut layers: Query<(&Layer, &mut Transform, &mut Visibility)>,
+) {
+    let t = time.elapsed_secs();
     let d = &clock.diurnal;
-    let elapsed = time.elapsed_secs();
-
-    if let Ok(mat_h) = sky_q.single()
-        && let Some(mut mat) = sky_mats.get_mut(&mat_h.0)
-    {
-        mat.data = COZY_FARM_SKY_PALETTE.evaluate_uniform(
-            d,
-            elapsed,
-            state.celebration_aura,
-            SKY_W,
-            SKY_H,
-            ARC_RX,
-            ARC_RY,
-            HORIZON_Y,
-        );
-    }
-
-    let sun_pos = Vec2::new(
-        d.sun.azimuth_x * ARC_RX,
-        HORIZON_Y + d.sun.elevation * ARC_RY,
-    );
-    let sun_vis = ((d.sun.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
-    if let Ok((mut tr, mat_h)) = sun_q.single_mut() {
-        tr.translation.x = sun_pos.x;
-        tr.translation.y = sun_pos.y;
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(1.0, 0.96, 0.70, sun_vis);
-        }
-    }
-    if let Ok((mut tr, mat_h)) = corona_q.single_mut() {
-        tr.translation.x = sun_pos.x;
-        tr.translation.y = sun_pos.y;
-        tr.rotation = Quat::from_rotation_z(elapsed * 0.22);
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(
-                1.0,
-                0.88,
-                0.36,
-                sun_vis * (0.40 + 0.28 * state.celebration_aura),
-            );
-        }
-    }
-
-    let moon_pos = Vec2::new(
-        d.moon.azimuth_x * ARC_RX,
-        HORIZON_Y + d.moon.elevation * ARC_RY,
-    );
-    let moon_vis = ((d.moon.elevation + 0.14) / 0.24).clamp(0.0, 1.0);
-    if let Ok((mut tr, mat_h)) = moon_q.single_mut() {
-        tr.translation.x = moon_pos.x;
-        tr.translation.y = moon_pos.y;
-        tr.rotation = Quat::from_rotation_z(-0.24);
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = Color::srgba(0.98, 0.98, 0.86, moon_vis);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn animate_farm_mill_wheat_and_critters(
-    active_scene: Res<ActiveScene>,
-    clock: Res<GameClockState>,
-    loop_state: Res<GameLoopState>,
-    time: Res<Time>,
-    mut state: ResMut<CozyFarmState>,
-    mut color_mats: ResMut<Assets<ColorMaterial>>,
-    field_q: Query<(&WheatFieldLayer, &MeshMaterial2d<ColorMaterial>)>,
-    mut mill_q: Query<
-        &mut Transform,
-        (
-            With<WindmillBladesRoot>,
-            Without<WheatStalk>,
-            Without<FarmCritter>,
-        ),
-    >,
-    lantern_q: Query<
-        &MeshMaterial2d<ColorMaterial>,
-        (With<BarnLanternGlow>, Without<WheatFieldLayer>),
-    >,
-    mut stalk_q: Query<
-        (&WheatStalk, &mut Transform),
-        (Without<WindmillBladesRoot>, Without<FarmCritter>),
-    >,
-    mut critter_q: Query<
-        (&FarmCritter, &mut Transform, &MeshMaterial2d<ColorMaterial>),
-        (
-            Without<WindmillBladesRoot>,
-            Without<WheatStalk>,
-            Without<WheatFieldLayer>,
-            Without<BarnLanternGlow>,
-        ),
-    >,
-) {
-    if active_scene.current.as_str() != COZY_FARM_SCENE_ID {
-        return;
-    }
-
-    let dt = time.delta_secs();
-    let elapsed = time.elapsed_secs();
-    let w = clock.diurnal.weights;
-    let daylight = clock.diurnal.daylight_factor;
-    let night_factor = (1.0 - daylight).clamp(0.0, 1.0);
-
-    // Windmill pauses gently on wrong answer and spins merrily on celebration!
-    let target_spd = match loop_state.phase {
-        GameLoopPhase::ShowingCorrection => 0.0,
-        GameLoopPhase::Celebrating => 2.2,
-        _ => 0.95,
-    };
-    state.mill_speed += (target_spd - state.mill_speed) * (dt * 4.0).min(1.0);
-    state.mill_angle -= state.mill_speed * dt;
-    if let Ok(mut tr) = mill_q.single_mut() {
-        tr.rotation = Quat::from_rotation_z(state.mill_angle);
-    }
-
-    for (f, mat_h) in &field_q {
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            mat.color = if f.0 == 0 {
-                blend_phase_color(
-                    w,
-                    [0.88, 0.68, 0.34],
-                    [0.86, 0.72, 0.28],
-                    [0.74, 0.44, 0.26],
-                    [0.20, 0.22, 0.26],
-                )
-            } else {
-                blend_phase_color(
-                    w,
-                    [0.94, 0.74, 0.36],
-                    [0.94, 0.78, 0.30],
-                    [0.82, 0.48, 0.28],
-                    [0.24, 0.26, 0.30],
-                )
-            };
-        }
-    }
-
-    let lamp_vis = ((night_factor - 0.14) / 0.46).clamp(0.0, 1.0);
-    if let Ok(mat_h) = lantern_q.single()
-        && let Some(mut mat) = color_mats.get_mut(&mat_h.0)
-    {
-        let flick = 0.90 + 0.10 * (elapsed * 8.0).sin();
-        mat.color = Color::srgba(1.0, 0.84, 0.32, lamp_vis * 0.56 * flick);
-    }
-
-    for (stalk, mut tr) in &mut stalk_q {
-        let wave = (elapsed * 2.2 + stalk.phase).sin() * 0.16;
-        tr.rotation = Quat::from_rotation_z(stalk.base_angle + wave);
-    }
-
-    for (critter, mut tr, mat_h) in &mut critter_q {
-        let vis = if critter.is_nocturnal_moth {
-            lamp_vis
-        } else {
-            ((daylight - 0.25) / 0.35).clamp(0.0, 1.0)
-        };
-        let r = if critter.is_nocturnal_moth {
-            22.0
-        } else {
-            42.0
-        };
-        tr.translation.x = critter.base_x + (elapsed * 2.4 + critter.phase).cos() * r;
-        tr.translation.y = critter.base_y + (elapsed * 3.8 + critter.phase).sin() * (r * 0.45);
-        if let Some(mut mat) = color_mats.get_mut(&mat_h.0) {
-            let c = mat.color.to_srgba();
-            mat.color = Color::srgba(c.red, c.green, c.blue, vis);
-        }
-    }
-}
-
-fn emit_farm_particles_and_feedback(
-    active_scene: Res<ActiveScene>,
-    loop_state: Res<GameLoopState>,
-    time: Res<Time>,
-    mut state: ResMut<CozyFarmState>,
-    mut answers: MessageReader<AnswerEvaluatedMessage>,
-    mut bursts: MessageWriter<ParticleBurstMessage>,
-) {
-    if active_scene.current.as_str() != COZY_FARM_SCENE_ID {
-        return;
-    }
-
-    let dt = time.delta_secs();
-    let target_aura = if loop_state.phase == GameLoopPhase::Celebrating {
-        1.0
+    let view = layout.frame.scene_viewport;
+    let half = WORLD_HEIGHT * 0.5 * view.width / view.height.max(1.);
+    let frame = Framing::new(half, layout.clock_world_scale * BASE_CLOCK_DIAMETER * 0.5);
+    let s = frame.scale;
+    let orbit = &frame.orbit;
+    let elapsed = game.phase_elapsed;
+    let win = if game.phase == GameLoopPhase::Celebrating {
+        elapsed
     } else {
-        0.0
+        0.
     };
-    state.celebration_aura += (target_aura - state.celebration_aura) * (dt * 4.0).min(1.0);
-
-    for ev in answers.read() {
-        if ev.evaluation.is_correct {
-            // Fountain of golden wheat sparks and stars!
-            bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(0.0, -40.0),
-                spread: Vec2::new(50.0, 30.0),
-                count: 44,
-                shape: ParticleShape::Star,
-                colors: vec![
-                    Color::srgb(1.0, 0.86, 0.22),
-                    Color::srgb(0.98, 0.68, 0.18),
-                    Color::srgb(0.42, 0.86, 0.40),
-                    Color::srgb(1.0, 0.98, 0.78),
-                ],
-                speed_min: 140.0,
-                speed_max: 340.0,
-                angle_min_rad: PI * 0.18,
-                angle_max_rad: PI * 0.82,
-                gravity: Vec2::new(0.0, -200.0),
-                lifetime_min: 1.1,
-                lifetime_max: 2.1,
-                start_scale: 1.25,
-                end_scale: 0.22,
-                z_depth: 2.5,
-            });
+    let miss = if game.phase == GameLoopPhase::ShowingCorrection {
+        elapsed
+    } else {
+        0.
+    };
+    let calm = ease(miss * 1.5) * ease(3.6 - miss);
+    let glow = (win.min(2.6) * PI / 2.6).sin().max(0.);
+    let target = gust(0., t, win, calm);
+    let dt = time.delta_secs();
+    state.speed += (target - state.speed) * (1. - (-2.2 * dt).exp());
+    state.angle = (state.angle - state.speed * dt).rem_euclid(2. * PI);
+    let rotation = state.angle;
+    state.chaff = frame.mill + vec2(-22., -31.) * s;
+    let Some(stage) = &state.stage else { return };
+    let day = d.daylight_factor;
+    let sun_alpha = SkyOrbit::opacity(d.sun);
+    let moon_alpha = SkyOrbit::opacity(d.moon);
+    let lamps = ease(1. - day) * (0.96 + 0.04 * (t * 5.).sin());
+    for (h, a) in [(&stage.sun, sun_alpha), (&stage.lamps, lamps)] {
+        let color = Color::srgba(1., 1., 1., a);
+        if mat.color.get(h).is_some_and(|m| m.color != color)
+            && let Some(mut m) = mat.color.get_mut(h)
+        {
+            m.color = color;
+        }
+    }
+    let sky = COZY_FARM_SKY_PALETTE.evaluate_uniform(
+        d,
+        t,
+        glow,
+        SKY_W,
+        SKY_H,
+        orbit.radii.x,
+        orbit.radii.y,
+        orbit.horizon - SKY_CENTER_Y,
+    );
+    for (i, h) in stage.materials.iter().enumerate() {
+        if let Some(mut m) = mat.materials.get_mut(h) {
+            m.sky = sky;
+            m.light = vec4(d.sun.azimuth_x, d.weights.morning, d.weights.evening, lamps);
+            m.surface = vec4(i as f32, s, half, frame.mill.y);
+            m.wind = vec4(rotation, win, calm, HUB);
+        }
+    }
+    if moon_alpha > 0.
+        && let Some(mut m) = mat.moon.get_mut(&stage.moon)
+    {
+        m.data.params = vec4(moon_alpha, t, day, glow);
+    }
+    let pose = horse::pose(t, glow);
+    use Layer::*;
+    for (&layer, mut tr, mut visibility) in &mut layers {
+        let mut scale = Vec2::splat(s);
+        let mut angle = 0.;
+        let mut show = true;
+        let pos = match layer {
+            Sky => {
+                scale = Vec2::ONE;
+                vec2(0., SKY_CENTER_Y)
+            }
+            Sun | Moon => {
+                let (body, alpha) = if matches!(layer, Sun) {
+                    (d.sun, sun_alpha)
+                } else {
+                    (d.moon, moon_alpha)
+                };
+                let p = orbit.position(body);
+                scale = Vec2::splat(orbit.scale(p));
+                show = alpha > 0.;
+                p
+            }
+            Hills => {
+                scale = Vec2::ONE;
+                Vec2::ZERO
+            }
+            Field => {
+                scale = Vec2::ONE;
+                vec2(0., -232.)
+            }
+            Tower => frame.mill,
+            Rotor => {
+                angle = rotation;
+                frame.mill + Vec2::Y * HUB * s
+            }
+            Barn | Lantern => frame.barn,
+            Tree => frame.barn + vec2(137., -20.) * s,
+            Fence => vec2(half - 157. * s, -295. + 26. * s),
+            Body => frame.mare,
+            Tail => {
+                angle = pose.tail;
+                frame.mare + horse::DOCK * s
+            }
+            Neck => {
+                angle = pose.neck;
+                frame.mare + horse::SHOULDER * s
+            }
+            Jaw => {
+                angle = pose.head + 0.032 * pose.chew;
+                frame.mare + pose.poll * s
+            }
+            Head => {
+                angle = pose.head;
+                frame.mare + pose.poll * s
+            }
+            Ear => {
+                angle = pose.head + pose.flick;
+                frame.mare + pose.poll * s
+            }
+            Sheaf(i) => {
+                let side = if i < 5 { -1. } else { 1. };
+                let offset = (i % 5) as f32;
+                let distance = if side < 0. {
+                    [23., 94., 159., 421., 503.][i] * s
+                } else {
+                    (34. + offset * 82.) * s
+                };
+                let base = half - distance;
+                let x = side * base;
+                show = base > 25. && (side < 0. || offset > 2. || offset == 0.);
+                scale = Vec2::splat((0.34 + s * 0.66) * (1. - offset * 0.073));
+                angle = -gust(x + half, t, (win - 0.32).max(0.), calm) * 0.14
+                    + 0.055 * (i as f32 * 47.).sin();
+                vec2(x, -370.)
+            }
+            Flower(side) => {
+                scale = Vec2::splat(0.55 + 0.45 * s);
+                scale.x *= -side;
+                angle = -gust(half * (1. + side), t, win, calm) * 0.06;
+                vec2(half * side, -362.)
+            }
+            Bee(i) => {
+                let side = 2. * i as f32 - 1.;
+                show = day > 0.35;
+                scale *= ease((day - 0.35) * 3.);
+                let u = t * 1.34 + side;
+                angle = 0.41 * (u * 3.).sin();
+                vec2(
+                    side * (half - (94. + 36. * u.sin()) * (0.55 + 0.45 * s)),
+                    -310. + 9. * (u * 2.).cos() + 2. * (u * 11.).sin(),
+                )
+            }
+            Moth(i) => {
+                show = lamps > 0.01;
+                let u = t * 2. + 3. * i as f32;
+                angle = u.sin();
+                scale.y *= 0.24 + 0.76 * (t * 13.).cos().abs();
+                frame.barn + (landscape::LAMP + vec2(u.cos() * 22., (u * 1.67).sin() * 14.)) * s
+            }
+            Straw => {
+                show = miss > 0. && miss < 2.4;
+                let q = ease(miss / 1.65);
+                angle = (1. - q) * miss * 4.;
+                scale *= ease((2.4 - miss) * 2.);
+                frame.mill
+                    + vec2(
+                        19. + 37. * q + 8. * (miss * 5.).sin() * (1. - q),
+                        28. - 96. * q,
+                    ) * s
+            }
+        };
+        visibility.set_if_neq(if show {
+            Visibility::Inherited
         } else {
-            bursts.write(ParticleBurstMessage {
-                origin: Vec2::new(0.0, 100.0),
-                spread: Vec2::new(140.0, 20.0),
-                count: 12,
-                shape: ParticleShape::Diamond,
-                colors: vec![Color::srgba(0.90, 0.78, 0.42, 0.72)],
-                speed_min: 30.0,
-                speed_max: 65.0,
-                angle_min_rad: -PI * 0.62,
-                angle_max_rad: -PI * 0.38,
-                gravity: Vec2::new(10.0, -75.0),
-                lifetime_min: 1.0,
-                lifetime_max: 1.6,
-                start_scale: 0.65,
-                end_scale: 0.22,
-                z_depth: 2.1,
+            Visibility::Hidden
+        });
+        if show {
+            let z = tr.translation.z;
+            tr.set_if_neq(Transform {
+                translation: pos.extend(z),
+                rotation: Quat::from_rotation_z(angle),
+                scale: scale.extend(1.),
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn farm_is_portable_wgsl() {
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let source = include_str!("cozy_farm/farm.wgsl");
+        assert!(!source.contains("#import") && !source.contains("pow("));
+        let module = naga::front::wgsl::parse_str(source).unwrap();
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap();
+    }
+
+    #[test]
+    fn lights_clear_the_clock_as_the_panel_opens() {
+        crate::orbit::check_clearance(|half, r| Framing::new(half, r).orbit);
+    }
+
+    #[test]
+    fn sails_and_mare_fit_beside_the_clock() {
+        for half in [240.0_f32, 288., 345., 360., 480., 576., 860.] {
+            for factor in [0.5, 1., 1.2] {
+                let radius = half.min(360.) * 0.82 * factor;
+                let frame = Framing::new(half, radius);
+                let s = frame.scale;
+                let axle = frame.mill + Vec2::Y * HUB * s;
+                assert!(axle.length() > radius + 119. * s);
+                assert!(axle.x.abs() + 119. * s < half);
+                // Check the poll and the lower lip through a full grazing cycle.
+                for i in 0..140 {
+                    let pose = horse::pose(i as f32 * 0.1, 0.);
+                    let lip = pose.poll + Vec2::from_angle(pose.head).rotate(vec2(-18., -39.));
+                    assert!(lip.y > -4.);
+                    for p in [pose.poll, lip] {
+                        let point = frame.mare + p * s;
+                        assert!(point.length() > radius + 14. * s);
+                        assert!(point.x.abs() + 14. * s < half);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn success_gust_crosses_the_field_and_correction_calms_it() {
+        for x in [0., 300., 700., 1000.] {
+            let peak = 0.37 + x * 0.0017;
+            assert!(gust(x, 1., peak, 0.) > gust(x, 1., 0., 0.) + 1.);
+            assert_eq!(gust(x, 1., peak, 1.), 0.);
+            assert_eq!(gust(x, 1., 2.6, 0.), gust(x, 1., 0., 0.));
         }
     }
 }
