@@ -7,7 +7,7 @@ Apply these rules across the repository. The latest explicit user request takes 
 | Area | Expected behavior |
 | --- | --- |
 | Hints | Use translucent bubbles tinted by the world and time of day. Avoid grey discs. Before reveal show `?` with a faint inner shimmer and no moving rim lights. On tap, add sparks, enlarge the bubble slightly and keep the exact value glowing for the round. Only revealed bubbles may have orbiting lights. |
-| Settings | **General** groups Language, Profiles and Progress. **Interface** groups World, Hints, Clock Size and Answer Panel Width. Keep both tabs reachable. Scroll each tab independently with the wheel, drag or touch. |
+| Settings | **General** groups Language, Profiles and Progress. **Interface** groups World, Hints, Roller Buttons, Clock Size and Answer Panel Width. On the web, **Graphics** contains Resolution. Keep all tabs reachable. Scroll each tab independently with the wheel, drag or touch. |
 | Golden Desert | Dunes dominate. Limit water to a small oasis by the settlement. Match Alpine Mountains in detail. Favor natural proportions, wind-shaped sand, weathered rock, directional shadows and atmospheric depth. Avoid cartoon exaggeration. |
 | Moon | Whenever visible, the moon must read as a crescent in **every world**, even at small sizes. |
 | 12-hour mode | Clear both period choices **every question**. Keep Answer light grey until the child chooses. An early tap only prompts for a choice, with no submission or penalty. In 24-hour mode omit the selector and allow immediate submission. |

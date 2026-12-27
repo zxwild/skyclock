@@ -113,7 +113,9 @@ Content width is capped at 540 units. Two or three wheels share the row equally 
 
 ### Settings
 
-The [settings dialog](../crates/clock-ui/src/modals.rs) opens on **General** for language, profiles and progress. **Interface** contains world selection, hints, clock size and answer panel width. The header and tabs stay in place while the list scrolls. Each tab retains its scroll position across setting changes and visits to subpages until the dialog closes.
+The [settings dialog](../crates/clock-ui/src/modals.rs) opens on **General** for language, profiles and progress. **Interface** contains world selection, hints, roller buttons, clock size and answer panel width. The web app adds **Graphics** for resolution. The header and tabs stay in place while the list scrolls. Each tab retains its scroll position across setting changes and visits to subpages until the dialog closes.
+
+On the web, [the platform layer](../crates/clock-app/src/platform/mod.rs) computes the effective pixel ratio as `min(browser DPR, 1.75) × preset / 100`. Existing saves default to Maximum (100%). All three cameras share the smaller drawing surface. The [HTML shell](../web/index.html) scales the canvas host back to the original display area with the inverse transform, keeping layout and pointer coordinates in the same logical space. The selection is shared across profiles in browser storage. Native windows retain their original resolution.
 
 ### Optional hand hints
 

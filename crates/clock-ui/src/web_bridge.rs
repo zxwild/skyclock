@@ -92,8 +92,13 @@ pub fn is_touch_device() -> bool {
         .unwrap_or(false)
 }
 
+/// Resize the drawing surface without changing the displayed bounds.
+pub fn set_canvas_scale(scale: f64) {
+    let _ = call_bridge("setCanvasScale", &[JsValue::from_f64(scale)]);
+}
+
 /// Returns browser CSS `env(safe-area-inset-*)` values `(left, top, bottom)` in CSS pixels
-/// plus the `#canvas-host` CSS scale factor (`dpr / 1.75` when DPR capping is active, else `1.0`).
+/// plus any additional host zoom. DPR compensation leaves this at 1.
 pub fn safe_area_insets() -> (f32, f32, f32, f32) {
     let Some(res) = call_bridge("getSafeAreaInsets", &[]) else {
         return (0.0, 0.0, 0.0, 1.0);

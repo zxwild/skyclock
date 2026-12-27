@@ -481,6 +481,7 @@ fn settings_tabs_group_cards_and_restore_the_page_on_back() {
         .open_modal(ActiveModal::Settings);
     app.update();
 
+    assert!(find(app.world_mut(), "SettingsGraphicsTab").is_none());
     let cards = |world: &mut World| {
         let area = find(world, "ModalScrollArea").unwrap();
         world
@@ -1005,4 +1006,60 @@ fn profile_modal_stage_buttons_adjust_player_level_and_sync_runtime() {
             .current_stage,
         1
     );
+}
+
+#[test]
+fn web_graphics_tab_selects_one_resolution_and_shares_it_between_profiles() {
+    use clock_core::RenderResolution::*;
+    use clock_ui::modals::{SettingsTab, WebResolution};
+    use clock_ui::style::palette;
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.init_resource::<WebResolution>();
+    app.update();
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    app.update();
+    click(app.world_mut(), "SettingsGraphicsTab");
+    app.update();
+    assert!(find(app.world_mut(), "HintsSwitch").is_none());
+    let choices = [
+        ("settings-resolution-high", High),
+        ("settings-resolution-medium", Medium),
+        ("settings-resolution-low", Low),
+        ("settings-resolution-minimum", Minimum),
+        ("settings-resolution-maximum", Maximum),
+    ];
+    for (key, value) in choices {
+        click(app.world_mut(), key);
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.resource::<WebResolution>().0, value);
+        assert_eq!(
+            world.resource::<UiScreenState>().settings_tab,
+            Some(SettingsTab::Graphics)
+        );
+        for (name, option) in choices {
+            let id = find(world, name).unwrap();
+            assert_eq!(
+                world.get::<BackgroundColor>(id).unwrap().0 == palette::PRIMARY_BTN,
+                option == value
+            );
+        }
+        let saved = ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+            "en",
+        )
+        .unwrap();
+        assert_eq!(saved.render_resolution(), value);
+    }
+    click(app.world_mut(), "settings-resolution-medium");
+    app.update();
+    let mut pm = app.world_mut().resource_mut::<ProfileManagerResource>();
+    pm.0.create_profile("Sam", "fox").unwrap();
+    assert_eq!(pm.0.render_resolution(), Medium);
+    click(app.world_mut(), "SettingsGeneralTab");
+    app.update();
+    assert!(find(app.world_mut(), "ResolutionCard").is_none());
 }

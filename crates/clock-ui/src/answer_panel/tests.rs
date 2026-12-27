@@ -441,6 +441,7 @@ fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
     }
 
     let mut app = layout_app();
+    app.init_resource::<crate::modals::WebResolution>();
     let world = app.world_mut();
     let (window, mut win) = world
         .query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>()
@@ -481,7 +482,11 @@ fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
         .write_message(UiProfileAction::SetAnswerPanelWidth(40));
     app.update();
     assert_eq!(bounds(app.world_mut()), (viewport, visible));
-    for tab in [SettingsTab::General, SettingsTab::Interface] {
+    for tab in [
+        SettingsTab::General,
+        SettingsTab::Graphics,
+        SettingsTab::Interface,
+    ] {
         let mut screen = app.world_mut().resource_mut::<UiScreenState>();
         screen.settings_tab = Some(tab);
         screen.dirty = true;

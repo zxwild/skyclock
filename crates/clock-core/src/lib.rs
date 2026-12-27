@@ -34,8 +34,8 @@ pub use error::{CoreError, CoreResult};
 pub use i18n::{AvailableLocale, LocalizationManager};
 pub use layout::{FrameLayout, ViewportRect};
 pub use profile::{
-    DEFAULT_AVATARS, Profile, ProfileManager, ProfileStats, ProfileUpdate, SAVE_SCHEMA_VERSION,
-    SaveData, SavedWindowSize, StageStats,
+    DEFAULT_AVATARS, Profile, ProfileManager, ProfileStats, ProfileUpdate, RenderResolution,
+    SAVE_SCHEMA_VERSION, SaveData, SavedWindowSize, StageStats,
 };
 pub use scene::{AudioCue, GameLoopPhase, SceneDescriptor, SceneId, SceneMetadata, SceneRegistry};
 #[cfg(target_arch = "wasm32")]

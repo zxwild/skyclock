@@ -4,6 +4,7 @@ use clock_core::{
     BoxedProfileStorage, DEFAULT_LANGUAGE, InMemoryStorage, LocalStorageProfileStorage,
     ProfileManager,
 };
+use clock_ui::modals::WebResolution;
 use js_sys::{Function, Math, Reflect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -47,37 +48,28 @@ fn register_deferred_web_start() -> bool {
     register_fn.call1(&bridge, &starter).is_ok()
 }
 
-fn notify_js_sync_canvas_dpr_cap() {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let Ok(bridge) = Reflect::get(&window, &JsValue::from_str("__skyclockWeb")) else {
-        return;
-    };
-    if bridge.is_undefined() || bridge.is_null() {
-        return;
-    }
-    if let Ok(val) = Reflect::get(&bridge, &JsValue::from_str("syncCanvasDprCap"))
-        && let Ok(func) = val.dyn_into::<Function>()
-    {
-        let _ = func.call0(&bridge);
-    }
+fn apply_web_resolution(window: &mut WindowResolution, dpr: f64, preset: &WebResolution) {
+    let (target, css_scale) = super::web_render_scale(dpr, preset.0);
+    window.set_scale_factor_override(target);
+    clock_ui::web_bridge::set_canvas_scale(css_scale);
 }
 
-fn sync_web_dpr_cap(
+fn sync_web_resolution(
     mut scale_events: MessageReader<WindowBackendScaleFactorChanged>,
+    preset: Res<WebResolution>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
 ) {
-    let Some(last) = scale_events.read().last() else {
+    let changed = scale_events.read().last();
+    if changed.is_none() && !preset.is_changed() {
         return;
-    };
-    let target = super::web_scale_factor_override(last.scale_factor);
-    if let Ok(mut window) = windows.single_mut()
-        && window.resolution.scale_factor_override() != target
-    {
-        window.resolution.set_scale_factor_override(target);
     }
-    notify_js_sync_canvas_dpr_cap();
+    if let Ok(mut window) = windows.single_mut() {
+        let dpr = changed.map_or_else(
+            || f64::from(window.resolution.base_scale_factor()),
+            |e| e.scale_factor,
+        );
+        apply_web_resolution(&mut window.resolution, dpr, &preset);
+    }
 }
 
 fn launch_web_app() {
@@ -89,7 +81,12 @@ fn launch_web_app() {
     apply_saved_preferences(&mut config, &mut localization, profile_manager.as_ref());
 
     clock_ui::web_bridge::set_html_language(localization.active_locale());
-    notify_js_sync_canvas_dpr_cap();
+    let preset = WebResolution(
+        profile_manager
+            .as_ref()
+            .map(ProfileManager::render_resolution)
+            .unwrap_or_default(),
+    );
 
     let window_title = localization.tr("app-title");
     if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
@@ -100,7 +97,7 @@ fn launch_web_app() {
         .map(|w| w.device_pixel_ratio())
         .unwrap_or(1.0);
     let mut resolution = WindowResolution::default();
-    resolution.set_scale_factor_override(super::web_scale_factor_override(browser_dpr));
+    apply_web_resolution(&mut resolution, browser_dpr, &preset);
 
     let primary_window = Window {
         title: window_title,
@@ -124,7 +121,11 @@ fn launch_web_app() {
         disable_asset_meta_check: true,
     });
 
-    app.add_systems(Update, sync_web_dpr_cap);
+    // Finish layout at the old density before the browser resizes the canvas.
+    app.insert_resource(preset).add_systems(
+        PostUpdate,
+        sync_web_resolution.after(bevy::ui::UiSystems::Layout),
+    );
     app.run();
 }
 

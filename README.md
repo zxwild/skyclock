@@ -18,6 +18,8 @@ Turn on **Settings → Interface → Hints** to see a translucent bubble with a 
 
 Under **Settings → Interface**, choose a world or adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Both size settings apply to all profiles. Scroll with the mouse wheel, drag the list or drag the scrollbar to reach more controls. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
 
+In a browser, open **Settings → Graphics → Resolution** to choose Maximum (100%), High (90%), Medium (80%), Low (70%) or Minimum (60%). Try Medium on a high-resolution tablet if animations stutter. The change applies immediately to the whole game and is saved for all profiles in that browser.
+
 SkyClock starts in English by default. Open **Settings → General** to manage profiles, check progress or switch to Russian, Spanish, German, French, Simplified Chinese or Japanese. The game remembers your choice.
 
 ## 13 worlds

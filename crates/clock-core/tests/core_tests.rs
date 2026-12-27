@@ -1284,6 +1284,25 @@ fn panel_percent_snaps_external_values_but_rejects_invalid_config() {
 }
 
 #[test]
+fn old_saves_and_unknown_resolution_presets_keep_the_original_density() {
+    use clock_core::{RenderResolution, SaveData};
+
+    let mut json = serde_json::to_value(SaveData::new("en")).unwrap();
+    json.as_object_mut()
+        .unwrap()
+        .remove("render_resolution")
+        .unwrap();
+    for saved in [None, Some("future-preset")] {
+        if let Some(value) = saved {
+            json["render_resolution"] = serde_json::json!(value);
+        }
+        let data: SaveData = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(data.render_resolution, RenderResolution::Maximum);
+        assert_eq!(data.schema_version, 1);
+    }
+}
+
+#[test]
 fn panel_width_is_global_persistent_and_compatible_with_v1() {
     let mut old = serde_json::to_value(clock_core::SaveData::new("en")).unwrap();
     old.as_object_mut()

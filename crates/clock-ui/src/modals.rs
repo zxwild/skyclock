@@ -6,7 +6,7 @@ use bevy::window::PrimaryWindow;
 use clock_core::{
     ANSWER_PANEL_WIDTH_STEP_PERCENT, AudioCue, DEFAULT_AVATARS, MAX_ANSWER_CLOCK_SCALE_PERCENT,
     MAX_ANSWER_PANEL_WIDTH_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_PANEL_WIDTH_PERCENT,
-    ProfileUpdate, SceneId, snap_answer_panel_width_percent,
+    ProfileUpdate, RenderResolution, SceneId, snap_answer_panel_width_percent,
 };
 use clock_engine::resources::{
     ActiveDifficulty, AudioCueMessage, GameConfigResource, LocalizationResource,
@@ -37,7 +37,12 @@ pub enum SettingsTab {
     #[default]
     General,
     Interface,
+    Graphics,
 }
+
+/// Only installed when the platform can resize its drawing surface independently of the UI.
+#[derive(Resource, Default)]
+pub struct WebResolution(pub RenderResolution);
 
 /// Editable form state for creating or editing a child profile.
 #[derive(Debug, Clone)]
@@ -123,6 +128,7 @@ pub enum UiProfileAction {
     SelectScene(SceneId),
     SetAnswerClockScale(u16),
     SetAnswerPanelWidth(u16),
+    SetResolution(RenderResolution),
     SetHintsEnabled(bool),
     SetRollerSteppersEnabled(bool),
 }
@@ -339,6 +345,7 @@ fn handle_editor_keyboard_input(
 #[allow(clippy::too_many_arguments)]
 fn process_ui_profile_actions(
     mut actions: MessageReader<UiProfileAction>,
+    mut resolution: Option<ResMut<WebResolution>>,
     mut screen: ResMut<UiScreenState>,
     mut profiles: Option<ResMut<ProfileManagerResource>>,
     mut difficulty: ResMut<ActiveDifficulty>,
@@ -498,6 +505,22 @@ fn process_ui_profile_actions(
                 screen.close();
             }
 
+            UiProfileAction::SetResolution(value) => {
+                let Some(ref mut resolution) = resolution else {
+                    continue;
+                };
+                if resolution.0 == *value {
+                    continue;
+                }
+                resolution.0 = *value;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_render_resolution(*value)
+                {
+                    warn!("Failed to save rendering resolution: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
             UiProfileAction::SetHintsEnabled(enabled) => {
                 config.0.hints_enabled = *enabled;
                 if let Some(ref mut pm) = profiles
@@ -580,7 +603,8 @@ fn rebuild_modal_ui_if_dirty(
     mut backdrop_q: Query<&mut Node, (With<ModalBackdropRoot>, Without<ModalCardBody>)>,
     mut body_q: Query<(Entity, Option<&Children>, &mut Node), With<ModalCardBody>>,
     settings_scroll: Query<(&SettingsTab, &ScrollPosition)>,
-    mut offsets: Local<[f32; 2]>,
+    resolution: Option<Res<WebResolution>>,
+    mut offsets: Local<[f32; 3]>,
 ) {
     if !screen.dirty {
         return;
@@ -610,7 +634,7 @@ fn rebuild_modal_ui_if_dirty(
         return;
     }
     backdrop_node.display = Display::Flex;
-    // Keep the tabs stationary when the two pages have different content heights.
+    // Keep the tabs stationary when the pages have different content heights.
     (body_node.height, body_node.max_height) = if screen.active_modal == ActiveModal::Settings {
         (px(660), percent(88))
     } else {
@@ -628,13 +652,18 @@ fn rebuild_modal_ui_if_dirty(
                     &i18n.0.tr("button-back"),
                     ActiveModal::None,
                 );
-                spawn_settings_tabs(card, &i18n, tab);
+                spawn_settings_tabs(card, &i18n, tab, resolution.is_some());
                 let area = spawn_modal_scroll_body(card, |scroll| match tab {
                     SettingsTab::General => {
                         spawn_general_settings(scroll, profiles.as_deref(), &i18n, &config, &icons)
                     }
                     SettingsTab::Interface => {
                         spawn_interface_settings(scroll, &registry, &active_scene, &i18n, &config)
+                    }
+                    SettingsTab::Graphics => {
+                        if let Some(value) = &resolution {
+                            spawn_graphics_settings(scroll, &i18n, value.0);
+                        }
                     }
                 });
                 card.commands()
@@ -1223,6 +1252,7 @@ fn spawn_settings_tabs(
     card: &mut ChildSpawnerCommands,
     i18n: &LocalizationResource,
     selected: SettingsTab,
+    graphics_available: bool,
 ) {
     card.spawn(Node {
         width: percent(100),
@@ -1243,7 +1273,15 @@ fn spawn_settings_tabs(
                 "SettingsInterfaceTab",
                 "settings-tab-interface",
             ),
+            (
+                SettingsTab::Graphics,
+                "SettingsGraphicsTab",
+                "settings-tab-graphics",
+            ),
         ] {
+            if tab == SettingsTab::Graphics && !graphics_available {
+                continue;
+            }
             let active = tab == selected;
             tabs.spawn((
                 Name::new(name),
@@ -1293,6 +1331,130 @@ fn spawn_settings_tabs(
             });
         }
     });
+}
+
+fn spawn_graphics_settings(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    selected: RenderResolution,
+) {
+    use RenderResolution::*;
+    scroll
+        .spawn((
+            Name::new("ResolutionCard"),
+            Node {
+                width: percent(100),
+                flex_shrink: 0.,
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::all(px(16)),
+                row_gap: px(10),
+                border: UiRect::all(px(3)),
+                border_radius: BorderRadius::all(px(16)),
+                ..default()
+            },
+            BackgroundColor(palette::CARD_BG),
+            BorderColor::all(palette::CARD_BORDER),
+        ))
+        .with_children(|card| {
+            card.spawn((
+                Text::new(i18n.0.tr("settings-resolution-title")),
+                ui_font_bold(22.),
+                TextColor(palette::INK_DARK),
+            ));
+            card.spawn((
+                Text::new(i18n.0.tr("settings-resolution-desc")),
+                ui_font(16.),
+                TextColor(palette::INK_MUTED),
+            ));
+            for (value, key) in [
+                (Maximum, "settings-resolution-maximum"),
+                (High, "settings-resolution-high"),
+                (Medium, "settings-resolution-medium"),
+                (Low, "settings-resolution-low"),
+                (Minimum, "settings-resolution-minimum"),
+            ] {
+                let active = value == selected;
+                let accent = if active {
+                    palette::PRIMARY_BTN
+                } else {
+                    palette::CARD_BORDER
+                };
+                card.spawn((
+                    Name::new(key),
+                    Node {
+                        width: percent(100),
+                        min_height: px(54),
+                        flex_shrink: 0.,
+                        align_items: AlignItems::Center,
+                        column_gap: px(12),
+                        padding: UiRect::axes(px(16), px(8)),
+                        border: UiRect::all(px(2)),
+                        border_radius: BorderRadius::all(px(14)),
+                        ..default()
+                    },
+                    BackgroundColor(if active {
+                        palette::PRIMARY_BTN
+                    } else {
+                        palette::DRUM_BG
+                    }),
+                    BorderColor::all(accent),
+                ))
+                .observe(
+                    move |_: On<PointerClick>, mut actions: MessageWriter<UiProfileAction>| {
+                        actions.write(UiProfileAction::SetResolution(value));
+                    },
+                )
+                .with_children(|row| {
+                    let ink = if active {
+                        Color::WHITE
+                    } else {
+                        palette::INK_DARK
+                    };
+                    row.spawn((
+                        Node {
+                            width: px(22),
+                            height: px(22),
+                            flex_shrink: 0.,
+                            border_radius: BorderRadius::MAX,
+                            border: UiRect::all(px(3)),
+                            ..default()
+                        },
+                        BorderColor::all(if active {
+                            Color::WHITE
+                        } else {
+                            palette::CARD_BORDER
+                        }),
+                        BackgroundColor(if active {
+                            palette::DAY_ACTIVE_BG
+                        } else {
+                            palette::DRUM_BG
+                        }),
+                        Pickable::IGNORE,
+                    ));
+                    row.spawn((
+                        Node {
+                            flex_grow: 1.,
+                            min_width: px(0),
+                            ..default()
+                        },
+                        Text::new(i18n.0.tr(key)),
+                        ui_font_bold(19.),
+                        TextColor(ink),
+                        Pickable::IGNORE,
+                    ));
+                    row.spawn((
+                        Node {
+                            flex_shrink: 0.,
+                            ..default()
+                        },
+                        Text::new(format!("{}%", value.percent())),
+                        ui_font_bold(19.),
+                        TextColor(ink),
+                        Pickable::IGNORE,
+                    ));
+                });
+            }
+        });
 }
 
 struct SettingsMenuItem {

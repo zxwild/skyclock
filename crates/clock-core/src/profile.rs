@@ -128,6 +128,31 @@ pub struct SavedWindowSize {
     pub height: u32,
 }
 
+/// Linear render scale relative to the device's capped web resolution.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderResolution {
+    High,
+    Medium,
+    Low,
+    Minimum,
+    #[default]
+    #[serde(other)]
+    Maximum,
+}
+
+impl RenderResolution {
+    pub const fn percent(self) -> u8 {
+        match self {
+            Self::Maximum => 100,
+            Self::High => 90,
+            Self::Medium => 80,
+            Self::Low => 70,
+            Self::Minimum => 60,
+        }
+    }
+}
+
 /// Versioned root persistence payload written to disk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveData {
@@ -147,6 +172,9 @@ pub struct SaveData {
     /// Global answer panel width shared by all profiles.
     #[serde(default = "default_answer_panel_width_percent")]
     pub answer_panel_width_percent: u16,
+    /// Device preference shared by all children on this browser.
+    #[serde(default)]
+    pub render_resolution: RenderResolution,
     /// Last saved logical window dimensions (width x height), restored automatically on next launch.
     #[serde(default)]
     pub window_size: Option<SavedWindowSize>,
@@ -163,6 +191,7 @@ impl SaveData {
             roller_steppers_enabled: None,
             answer_clock_scale_percent: DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
             answer_panel_width_percent: DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
+            render_resolution: RenderResolution::default(),
             window_size: None,
             profiles: Vec::new(),
         }
@@ -393,6 +422,15 @@ impl<S: ProfileStorage> ProfileManager<S> {
 
     pub fn set_roller_steppers_enabled(&mut self, enabled: bool) -> CoreResult<()> {
         self.data.roller_steppers_enabled = Some(enabled);
+        self.save()
+    }
+
+    pub fn render_resolution(&self) -> RenderResolution {
+        self.data.render_resolution
+    }
+
+    pub fn set_render_resolution(&mut self, value: RenderResolution) -> CoreResult<()> {
+        self.data.render_resolution = value;
         self.save()
     }
 

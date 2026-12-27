@@ -82,7 +82,7 @@ pub(crate) fn compute_hud_insets(
     let target_top_css = (safe_top + safe_pad_y).max(min_vert_css);
     let target_bottom_css = (safe_bottom + safe_pad_y).max(min_vert_css);
 
-    // Divide by `ui * css_scale` because `#canvas-host` is scaled up by `css_scale` when DPR > 1.75.
+    // Only extra host zoom affects logical insets. The DPR override already accounts for render scale.
     let css_to_ui = ui * css_scale;
     let max_left_ui = ((window_width / ui) * 0.08).max(HUD_INSET.x);
     let max_vert_ui = ((window_height / ui) * 0.12).max(HUD_INSET.y);
@@ -783,17 +783,15 @@ mod tests {
         assert_eq!(desk_top, HUD_INSET);
         assert_eq!(desk_bot, HUD_INSET);
 
-        // Compact phone (Pixel 5 landscape 851x393 CSS px at DPR 2.75 -> css_scale = 2.75 / 1.75):
-        // Bevy logical canvas is 541.5x250.1, scaled back up by css_scale.
+        // Pixel 5 landscape (851x393 CSS px) retains the same logical size at every preset.
         // Resulting physical CSS offsets stay ~32 CSS px left (~3.8% width) and ~27 CSS px top/bottom (~6.9% height).
-        let css_scale = 2.75_f32 / 1.75;
-        let win_w = 851.0 / css_scale;
-        let win_h = 393.0 / css_scale;
+        let win_w = 851.0;
+        let win_h = 393.0;
         let ui = compute_responsive_ui_scale(win_w, win_h);
-        let (mob_top, mob_bot) = compute_hud_insets(win_w, win_h, true, 0.0, 0.0, 0.0, css_scale);
-        let left_css = mob_top.x * ui * css_scale;
-        let top_css = mob_top.y * ui * css_scale;
-        let bot_css = mob_bot.y * ui * css_scale;
+        let (mob_top, mob_bot) = compute_hud_insets(win_w, win_h, true, 0.0, 0.0, 0.0, 1.0);
+        let left_css = mob_top.x * ui;
+        let top_css = mob_top.y * ui;
+        let bot_css = mob_bot.y * ui;
         assert!(
             (31.5..=33.0).contains(&left_css),
             "Pixel 5 left inset should be ~32 CSS px (~3.8% width), got {left_css}"
@@ -805,12 +803,13 @@ mod tests {
         assert_eq!(mob_top.x, mob_bot.x);
 
         // Landscape camera cutout (safe-area-inset-left = 28 CSS px) clears the cutout without colliding with clock.
-        let (cut_top, cut_bot) = compute_hud_insets(win_w, win_h, true, 28.0, 0.0, 24.0, css_scale);
-        let cut_left_css = cut_top.x * ui * css_scale;
+        let (cut_top, cut_bot) = compute_hud_insets(win_w, win_h, true, 28.0, 0.0, 24.0, 1.0);
+        let cut_left_css = cut_top.x * ui;
         assert!(cut_left_css > left_css && cut_left_css <= 40.0);
         assert!(cut_bot.y > mob_bot.y);
 
         // Larger touch tablet (1280x800 CSS px, DPR 2.0): modest 24 CSS px left / 16 CSS px vertical clearance.
+        // Also cover an embedded host applying additional CSS zoom.
         let tab_scale = 2.0_f32 / 1.75;
         let tab_w = 1280.0 / tab_scale;
         let tab_h = 800.0 / tab_scale;

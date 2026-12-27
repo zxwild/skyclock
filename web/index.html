@@ -252,57 +252,24 @@
         rotateOverlay.classList.toggle("hidden", !tooNarrow);
       }
 
-      // Cap effective WebGPU swapchain DPR at 1.75 on high-DPI mobile/Retina displays.
-      // Downscaling `#canvas-host` layout size by (dpr / 1.75) and scaling back up with CSS
-      // `transform: scale(...)` causes winit's ResizeObserver (devicePixelContentBoxSize /
-      // contentRect * dpr) to allocate physical pixels at 1.75x while PointerEvent.offsetX/Y
-      // stays in untransformed local CSS space (cancelling `dpr` cleanly with Bevy's
-      // `scale_factor_override = Some(1.75)`).
-      const MAX_WEB_DPR = 1.75;
+      // Rust computes one scale for the window and the canvas.
+      // Relative dimensions keep working across rotation, resize and fullscreen.
       const canvasHost = document.getElementById("canvas-host");
-      let dprMediaQuery = null;
-
-      function syncCanvasDprCap() {
-        const rawDpr = Number(window.devicePixelRatio);
-        const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
-        const cssScale = dpr > MAX_WEB_DPR ? dpr / MAX_WEB_DPR : 1;
-
-        if (cssScale > 1.0001) {
-          const pct = `${(100 / cssScale).toFixed(6)}%`;
-          canvasHost.style.width = pct;
-          canvasHost.style.height = pct;
-          canvasHost.style.transformOrigin = "0 0";
-          canvasHost.style.transform = `scale(${cssScale.toFixed(6)})`;
-        } else {
-          canvasHost.style.width = "100%";
-          canvasHost.style.height = "100%";
-          canvasHost.style.transformOrigin = "";
-          canvasHost.style.transform = "";
-        }
-
-        if (dprMediaQuery && dprMediaQuery._skyclockListener) {
-          dprMediaQuery.removeEventListener("change", dprMediaQuery._skyclockListener);
-        }
-        if (typeof window.matchMedia === "function") {
-          try {
-            const mql = window.matchMedia(`(resolution: ${dpr}dppx)`);
-            mql._skyclockListener = syncCanvasDprCap;
-            mql.addEventListener("change", syncCanvasDprCap);
-            dprMediaQuery = mql;
-          } catch (_) {
-            dprMediaQuery = null;
-          }
-        }
+      let cssScale = 1;
+      function setCanvasScale(scale) {
+        if (cssScale === scale) return;
+        cssScale = scale;
+        const size = `${100 / scale}%`;
+        canvasHost.style.width = size;
+        canvasHost.style.height = size;
+        canvasHost.style.transformOrigin = "0 0";
+        canvasHost.style.transform = scale === 1 ? "" : `scale(${scale})`;
       }
 
-      function handleViewportChange() {
-        updateOrientationOverlay();
-        syncCanvasDprCap();
-      }
-      window.addEventListener("resize", handleViewportChange);
-      window.addEventListener("orientationchange", handleViewportChange);
-      document.addEventListener("fullscreenchange", syncCanvasDprCap);
-      handleViewportChange();
+      window.addEventListener("resize", updateOrientationOverlay);
+      window.addEventListener("orientationchange", updateOrientationOverlay);
+      document.addEventListener("fullscreenchange", updateOrientationOverlay);
+      updateOrientationOverlay();
 
       // WebGPU capability gate (strict WebGPU target)
       let webgpuReady = false;
@@ -477,21 +444,19 @@
 
       nameClose.addEventListener("click", closeNameInput);
 
+      // Bevy logical pixels already match the viewport after the DPR override.
+      // Safe-area values stay in viewport CSS pixels at every resolution.
       function getSafeAreaInsets() {
         const cs = window.getComputedStyle(document.documentElement);
         const readPx = (prop) => {
           const v = parseFloat(cs.getPropertyValue(prop));
           return Number.isFinite(v) && v > 0 ? v : 0;
         };
-        const rawDpr = Number(window.devicePixelRatio);
-        const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
-        const cssScale = dpr > MAX_WEB_DPR ? dpr / MAX_WEB_DPR : 1;
         return {
           left: readPx("--safe-inset-left"),
           top: readPx("--safe-inset-top"),
           bottom: readPx("--safe-inset-bottom"),
           right: readPx("--safe-inset-right"),
-          cssScale,
         };
       }
 
@@ -524,7 +489,7 @@
         },
         isFullscreenSupported,
         toggleFullscreen,
-        syncCanvasDprCap,
+        setCanvasScale,
         isTouchDevice,
         getSafeAreaInsets,
       };
