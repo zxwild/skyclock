@@ -12,13 +12,7 @@ use clock_engine::resources::{
 };
 use clock_engine::scene_plugin::{ActiveScene, AppClockSceneExt, SceneRoot};
 use clock_scenes::desert_shaders::DesertMoonMaterial;
-use clock_scenes::north_pole::{
-    NORTH_POLE_SCENE_ID, NorthPoleScenePlugin, build_iceberg_mesh, build_igloo_dome_mesh,
-    build_polar_glow_mesh, build_polar_shelf_mesh, north_pole_clock_theme,
-};
-use clock_scenes::north_pole_shaders::{
-    NorthPoleAuroraMaterial, NorthPoleIceMaterial, NorthPoleSnowMaterial, NorthPoleWaterMaterial,
-};
+use clock_scenes::north_pole::{NORTH_POLE_SCENE_ID, NorthPoleScenePlugin, north_pole_clock_theme};
 use clock_scenes::particles::{SceneParticle, SceneParticlesPlugin};
 use clock_scenes::sky_shader::DiurnalSkyMaterial;
 
@@ -36,96 +30,7 @@ fn fast_config() -> GameConfig {
 }
 
 #[test]
-fn north_pole_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
-    for (name, mesh) in [
-        ("iceberg", build_iceberg_mesh(270.0, 255.0, 10, 8, 1.2)),
-        ("igloo_dome", build_igloo_dome_mesh(156.0, 92.0, 18, 12)),
-        (
-            "polar_shelf",
-            build_polar_shelf_mesh(2400.0, -440.0, 48, |u| {
-                -252.0 + 18.0 * (u * std::f32::consts::TAU).sin()
-            }),
-        ),
-        ("polar_glow", build_polar_glow_mesh(96.0, 32)),
-    ] {
-        let vcount = mesh.count_vertices();
-        assert!(
-            vcount >= 12,
-            "{name} must have valid vertices, got {vcount}"
-        );
-        let indices = mesh.indices().expect("mesh must be indexed");
-        assert!(indices.len() >= 18 && indices.len().is_multiple_of(3));
-        for idx in indices.iter() {
-            assert!(idx < vcount, "{name} index out of bounds");
-        }
-    }
-
-    let shaders = [
-        (
-            "north_pole_aurora.wgsl",
-            include_str!("../src/north_pole_aurora.wgsl"),
-        ),
-        (
-            "north_pole_ice.wgsl",
-            include_str!("../src/north_pole_ice.wgsl"),
-        ),
-        (
-            "north_pole_water.wgsl",
-            include_str!("../src/north_pole_water.wgsl"),
-        ),
-        (
-            "north_pole_snow.wgsl",
-            include_str!("../src/north_pole_snow.wgsl"),
-        ),
-    ];
-
-    for (name, src) in shaders {
-        assert!(src.contains("@fragment"), "{name} missing @fragment");
-        assert!(
-            src.contains("@group(2) @binding(0)"),
-            "{name} missing uniform binding"
-        );
-        assert!(
-            src.contains("@location(2) uv: vec2<f32>"),
-            "{name} must declare explicit Bevy 0.20 VertexOutput uv"
-        );
-        assert!(
-            !src.contains("#import"),
-            "{name} must not use fragile #import bevy_sprite directives"
-        );
-
-        let code_only: String = src
-            .lines()
-            .map(|l| l.split("//").next().unwrap_or(""))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(
-            !code_only.contains("pow("),
-            "{name} must stay Metal-safe (no pow() calls)"
-        );
-
-        // Strictly ascending numeric smoothstep(lo, hi, x) ranges for macOS Metal safety.
-        let mut cursor = code_only.as_str();
-        while let Some(pos) = cursor.find("smoothstep(") {
-            let after = &cursor[pos + "smoothstep(".len()..];
-            if let Some(end) = after.find(')') {
-                let args: Vec<&str> = after[..end].split(',').map(str::trim).collect();
-                if args.len() >= 2
-                    && let (Ok(lo), Ok(hi)) = (args[0].parse::<f32>(), args[1].parse::<f32>())
-                {
-                    assert!(
-                        lo < hi,
-                        "{name} has inverted or degenerate smoothstep({lo}, {hi}, ...)"
-                    );
-                }
-            }
-            cursor = after;
-        }
-    }
-}
-
-#[test]
-fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_stars() {
+fn north_pole_idles_without_particles_and_bounds_the_victory_burst() {
     let cfg = fast_config();
     let i18n = LocalizationManager::from_entries(
         &[(
@@ -186,26 +91,6 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
 
     assert!(
         !app.world()
-            .resource::<Assets<NorthPoleAuroraMaterial>>()
-            .is_empty()
-    );
-    assert!(
-        app.world().resource::<Assets<NorthPoleIceMaterial>>().len() >= 6,
-        "Expected 4 icebergs + igloo dome & tunnel materials"
-    );
-    assert!(
-        !app.world()
-            .resource::<Assets<NorthPoleWaterMaterial>>()
-            .is_empty()
-    );
-    assert!(
-        app.world()
-            .resource::<Assets<NorthPoleSnowMaterial>>()
-            .len()
-            >= 2
-    );
-    assert!(
-        !app.world()
             .resource::<Assets<DesertMoonMaterial>>()
             .is_empty()
     );
@@ -218,7 +103,7 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
     };
     assert!(root_names.contains(&"NorthPoleSceneRoot".to_string()));
 
-    // Advance to AwaitingAnswer and submit the right answer -> launches Aurora star fireworks!
+    // Snow and spindrift reuse scene geometry even while waiting for input.
     for _ in 0..18 {
         app.update();
     }
@@ -226,6 +111,13 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
         app.world().resource::<GameLoopState>().phase,
         GameLoopPhase::AwaitingAnswer
     );
+    let particle_count = |app: &mut App| {
+        app.world_mut()
+            .query::<&SceneParticle>()
+            .iter(app.world())
+            .count()
+    };
+    assert_eq!(particle_count(&mut app), 0);
     let target = app.world().resource::<GameClockState>().target;
     let t12 = target.to_12h(&cfg.day_periods);
     app.world_mut()
@@ -241,13 +133,9 @@ fn north_pole_scene_spawns_frost_crystal_clock_aurora_shaders_and_celebration_st
         app.world().resource::<GameLoopState>().phase,
         GameLoopPhase::Celebrating
     );
-    let particle_count = app
-        .world_mut()
-        .query::<&SceneParticle>()
-        .iter(app.world())
-        .count();
-    assert!(
-        particle_count >= 40,
-        "Expected North Pole celebration Aurora starbursts (>= 40 particles), got {particle_count}"
-    );
+    assert_eq!(particle_count(&mut app), 20);
+    for _ in 0..32 {
+        app.update();
+    }
+    assert_eq!(particle_count(&mut app), 0);
 }

@@ -1,7 +1,8 @@
 use crate::{
     beach::BEACH_SCENE_ID, cozy_farm::COZY_FARM_SCENE_ID, desert::DESERT_SCENE_ID,
     japanese_garden::JAPANESE_GARDEN_SCENE_ID, maya_jungle::MAYA_JUNGLE_SCENE_ID,
-    mountains::MOUNTAINS_SCENE_ID, railway::RAILWAY_SCENE_ID, spaceport::SPACEPORT_SCENE_ID,
+    mountains::MOUNTAINS_SCENE_ID, north_pole::NORTH_POLE_SCENE_ID, railway::RAILWAY_SCENE_ID,
+    spaceport::SPACEPORT_SCENE_ID,
 };
 use bevy::{anti_alias::fxaa::Fxaa, prelude::*};
 use clock_engine::{
@@ -58,6 +59,7 @@ fn update_sampling(
             | MAYA_JUNGLE_SCENE_ID
             | MOUNTAINS_SCENE_ID
             | DESERT_SCENE_ID
+            | NORTH_POLE_SCENE_ID
             | RAILWAY_SCENE_ID
             | SPACEPORT_SCENE_ID
             | COZY_FARM_SCENE_ID

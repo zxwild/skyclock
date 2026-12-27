@@ -139,7 +139,13 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden, North Pole and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+
+### North Pole
+
+In [North Pole](../crates/clock-scenes/src/north_pole.rs), the pack ice, expedition camp and animals use cached, indexed layers. A small shared texture supplies the aurora, water and snow with their fine detail. The curtain follows a curved strip and is hidden by day. Its reflection uses the same travelling wave. A reusable mesh carries spindrift, and only a correct answer emits a short spray of ice crystals.
+
+The [polar shader](../crates/clock-scenes/src/north_pole.wgsl) clips the swimming narwhal at the waterline. The camp and the bears move into the lower corners when the answer panel opens. The Sun and crescent Moon use the same orbit as Golden Desert. Two meshes form the frosted rim and its twelve snowflakes. The cub looks up on a win and lowers its muzzle towards the tracks on a correction.
 
 ### Railway Viaduct
 

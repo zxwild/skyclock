@@ -14,6 +14,7 @@ use crate::resources::{
 use crate::viewport::{BASE_CLOCK_DIAMETER, CLOCK_3D_LAYER};
 
 const CLOCK_RADIUS: f32 = BASE_CLOCK_DIAMETER * 0.5; // 280.0
+const POLAR_RIM_RADIUS: f32 = 287.;
 const TURNED_RIM_RADIUS: f32 = 287.;
 const ALPINE_RIM_RADIUS: f32 = 288.;
 const DESERT_RIM_RADIUS: f32 = CLOCK_RADIUS * 1.032;
@@ -916,15 +917,18 @@ fn spawn_procedural_clock(
     ));
 
     // Materials & meshes for FrostCrystal (arctic sapphire, frosted silver & aurora crystal clock).
+    let (polar_glass, polar_frost) = build_polar_bezel();
+    let polar_glass = meshes.add(polar_glass);
+    let polar_frost = meshes.add(polar_frost);
     let frost_sapphire_step_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.14, 0.34, 0.58),
+        base_color: Color::srgb(0.065, 0.23, 0.39),
         metallic: 0.38,
         perceptual_roughness: 0.24,
         reflectance: 0.62,
         ..default()
     });
     let frost_silver_bevel_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.84, 0.93, 0.99),
+        base_color: Color::srgb(0.85, 0.94, 0.98),
         metallic: 0.58,
         perceptual_roughness: 0.18,
         reflectance: 0.68,
@@ -1243,25 +1247,20 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
-                // FrostCrystal multi-stepped arctic sapphire bezel with frosted silver inner chamfer.
-                dial.spawn((
-                    Name::new("FrostOuterSapphireStep"),
-                    DialStyleOrnament(ClockDialStyle::FrostCrystal),
-                    Mesh3d(outer_stone_step_mesh),
-                    MeshMaterial3d(frost_sapphire_step_mat.clone()),
-                    Transform::from_xyz(0.0, 0.0, -5.0),
-                    Visibility::Hidden,
-                    layer.clone(),
-                ));
-                dial.spawn((
-                    Name::new("FrostInnerSilverBevel"),
-                    DialStyleOrnament(ClockDialStyle::FrostCrystal),
-                    Mesh3d(inner_gold_bevel_mesh),
-                    MeshMaterial3d(frost_silver_bevel_mat.clone()),
-                    Transform::from_xyz(0.0, 0.0, 3.2),
-                    Visibility::Hidden,
-                    layer.clone(),
-                ));
+                for (name, mesh, material) in [
+                    ("PolarGlass", polar_glass, frost_sapphire_step_mat.clone()),
+                    ("PolarFrost", polar_frost, frost_silver_bevel_mat.clone()),
+                ] {
+                    dial.spawn((
+                        Name::new(name),
+                        DialStyleOrnament(ClockDialStyle::FrostCrystal),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material),
+                        Transform::IDENTITY,
+                        Visibility::Hidden,
+                        layer.clone(),
+                    ));
+                }
 
                 // 12 bezel ornaments placed strictly midway between minute numerals.
                 for idx in 0..12_u8 {
@@ -1345,25 +1344,6 @@ fn spawn_procedural_clock(
                         MeshMaterial3d(sky_brass_bevel_mat.clone()),
                         Transform::from_xyz(ux * r, uy * r, 12.9)
                             .with_scale(Vec3::new(1.06, 1.06, 0.64)),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-
-                    // FrostCrystal: faceted snowflake-chevron silver mount + icy aurora crystal cabochon.
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::FrostCrystal),
-                        Mesh3d(chevron_relief_mesh.clone()),
-                        MeshMaterial3d(frost_silver_bevel_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 11.4).with_rotation(rot),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::FrostCrystal),
-                        Mesh3d(oak_amber_drop_mesh.clone()),
-                        MeshMaterial3d(frost_aurora_mint_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 13.0)
-                            .with_scale(Vec3::new(1.05, 1.05, 0.62)),
                         Visibility::Hidden,
                         layer.clone(),
                     ));
@@ -2675,6 +2655,7 @@ fn animate_clock_3d_spin_and_feedback(
 
     // Include the raised outer rim in the requested diameter, even at 120% scale.
     let rim = match extras.dial_style {
+        ClockDialStyle::FrostCrystal => POLAR_RIM_RADIUS,
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
         ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
@@ -3720,6 +3701,56 @@ fn build_railway_bezel() -> (Mesh, Mesh) {
         .expect("screw slot");
     }
     (iron, brass)
+}
+
+/// Blue glass, a fine silver lip and six-branched ice crystals between the numbers.
+/// Merge the inlays by material so their complexity does not add draw calls.
+fn build_polar_bezel() -> (Mesh, Mesh) {
+    let mut glass = build_bezel_ring_mesh(273., POLAR_RIM_RADIUS, 18., 128);
+    let mut frost = build_bezel_ring_mesh(282., 285., 2., 128).translated_by(Vec3::Z * 9.);
+    for (radius, depth, z) in [(241., 16., 3.4), (273., 2., 9.8)] {
+        glass
+            .merge(
+                &build_bezel_ring_mesh(radius, radius + 3., depth, 128).translated_by(Vec3::Z * z),
+            )
+            .expect("glass inlay");
+    }
+    let branch = Mesh::from(Cuboid::new(1.55, 8.4, 1.));
+    let tine = Mesh::from(Cuboid::new(1., 3.5, 1.));
+    for i in 0..12 {
+        let p = vec3(0., 259., 13.8);
+        let center = Quat::from_rotation_z((i as f32 + 0.5) * TAU / 12.) * p;
+        for j in 0..6 {
+            let rot = Quat::from_rotation_z(j as f32 * TAU / 6.);
+            glass
+                .merge(
+                    &branch
+                        .clone()
+                        .rotated_by(rot)
+                        .translated_by(center + rot * vec3(0., 4.2, 0.)),
+                )
+                .expect("crystal branch");
+            for side in [-1., 1.] {
+                glass
+                    .merge(
+                        &tine
+                            .clone()
+                            .rotated_by(rot * Quat::from_rotation_z(-side * 0.82))
+                            .translated_by(center + rot * vec3(side * 1.1, 5.2, 0.)),
+                    )
+                    .expect("crystal tip");
+            }
+        }
+        frost
+            .merge(
+                &Sphere::new(2.7)
+                    .mesh()
+                    .uv(10, 6)
+                    .translated_by(center + Vec3::Z * 0.6),
+            )
+            .expect("frosted bead");
+    }
+    (glass, frost)
 }
 
 fn washi() -> Image {
