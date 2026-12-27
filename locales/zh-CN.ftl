@@ -33,6 +33,7 @@ feedback-level-up = 升级啦！进入第 { $stage } 阶段！
 feedback-level-down = 我们再练习一下第 { $stage } 阶段吧。
 
 profile-title = 玩家档案
+profile-lock-hint = 点击锁图标可固定当前等级。答题结果仍会计入统计。
 profile-create = 新建玩家
 profile-edit = 编辑档案
 profile-name-label = 名字

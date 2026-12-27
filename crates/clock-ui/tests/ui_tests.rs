@@ -985,6 +985,23 @@ fn profile_modal_stage_buttons_adjust_player_level_and_sync_runtime() {
     app.update();
     assert_eq!(app.world().resource::<ActiveDifficulty>().stage_index, 2);
 
+    let lock = format!("ProfileStageLock_{active_id}");
+    click(app.world_mut(), &lock);
+    app.update();
+    for button in [&inc_name, &dec_name] {
+        click(app.world_mut(), button);
+        app.update();
+        assert_eq!(app.world().resource::<ActiveDifficulty>().stage_index, 2);
+    }
+    let saved = ProfileManager::load_or_init(
+        JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+        "en",
+    )
+    .unwrap();
+    assert!(saved.active_profile().unwrap().stage_locked);
+    click(app.world_mut(), &lock);
+    app.update();
+
     // Clicking "−" once brings them back to stage 1 (displayed as 2/20).
     click(app.world_mut(), &dec_name);
     app.update();

@@ -93,6 +93,9 @@ pub struct Profile {
     pub preferred_language: Option<String>,
     pub preferred_scene: Option<String>,
     pub difficulty: DifficultyProgress,
+    /// Pause both adaptive and manual stage changes without interrupting statistics.
+    #[serde(default)]
+    pub stage_locked: bool,
     pub stats: ProfileStats,
     pub created_at: DateTime<Utc>,
     pub last_played_at: DateTime<Utc>,
@@ -114,6 +117,7 @@ impl Profile {
             preferred_language: None,
             preferred_scene: None,
             difficulty: DifficultyProgress::default(),
+            stage_locked: false,
             stats: ProfileStats::default(),
             created_at: now,
             last_played_at: now,
@@ -351,6 +355,20 @@ impl<S: ProfileStorage> ProfileManager<S> {
         self.save()
     }
 
+    pub fn set_stage_locked(&mut self, id: Uuid, locked: bool) -> CoreResult<()> {
+        let profile = self
+            .data
+            .profiles
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or(CoreError::ProfileNotFound(id))?;
+        if profile.stage_locked != locked {
+            profile.stage_locked = locked;
+            self.save()?;
+        }
+        Ok(())
+    }
+
     /// Manually adjusts a profile's difficulty stage by `delta` (`-1` or `+1`), clamped to
     /// `0..total_stages`, resetting per-stage counters and auto-saving when the stage changes.
     /// Returns `(resulting_stage, changed)`.
@@ -366,6 +384,9 @@ impl<S: ProfileStorage> ProfileManager<S> {
             .iter()
             .position(|p| p.id == id)
             .ok_or(CoreError::ProfileNotFound(id))?;
+        if self.data.profiles[pos].stage_locked {
+            return Ok((self.data.profiles[pos].difficulty.current_stage, false));
+        }
         let max_idx = total_stages.saturating_sub(1);
         let current = self.data.profiles[pos].difficulty.current_stage as i64;
         let target = (current + i64::from(delta)).clamp(0, max_idx as i64) as usize;
@@ -493,9 +514,15 @@ impl<S: ProfileStorage> ProfileManager<S> {
         let stage_before = profile.difficulty.current_stage;
 
         profile.stats.record(stage_before, is_correct);
-        let transition = profile
-            .difficulty
-            .record_outcome(is_correct, adaptive_config);
+        let transition = if profile.stage_locked {
+            DifficultyTransition::Unchanged {
+                stage: stage_before,
+            }
+        } else {
+            profile
+                .difficulty
+                .record_outcome(is_correct, adaptive_config)
+        };
 
         if profile.difficulty.current_stage > profile.stats.highest_stage_reached {
             profile.stats.highest_stage_reached = profile.difficulty.current_stage;

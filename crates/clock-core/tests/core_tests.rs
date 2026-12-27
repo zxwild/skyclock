@@ -1496,3 +1496,63 @@ fn profile_stage_can_be_adjusted_with_clamping_and_persists() {
     assert_eq!(profile.difficulty.current_stage, 19);
     assert_eq!(profile.stats.highest_stage_reached, 19);
 }
+
+#[test]
+fn profile_stage_lock_pauses_adaptation_but_preserves_scores_and_other_profiles() {
+    let temp = TempDir::new().unwrap();
+    let load = || {
+        ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(temp.path())),
+            "en",
+        )
+        .unwrap()
+    };
+    let cfg = GameConfig::default().adaptive;
+    let mut pm = load();
+    let a = pm.create_profile("Sam", "fox").unwrap().id;
+    let b = pm.create_profile("Mia", "lion").unwrap().id;
+    pm.select_profile(a).unwrap();
+    pm.adjust_profile_stage(a, 3, cfg.stages.len()).unwrap();
+    let mut legacy = serde_json::to_value(pm.active_profile().unwrap()).unwrap();
+    legacy.as_object_mut().unwrap().remove("stage_locked");
+    assert!(
+        !serde_json::from_value::<clock_core::Profile>(legacy)
+            .unwrap()
+            .stage_locked
+    );
+    pm.set_stage_locked(a, true).unwrap();
+    let mut pm = load();
+    assert!(pm.active_profile().unwrap().stage_locked);
+    for delta in [-1, 1] {
+        assert_eq!(
+            pm.adjust_profile_stage(a, delta, cfg.stages.len()).unwrap(),
+            (3, false)
+        );
+        for _ in 0..20 {
+            assert_eq!(
+                pm.record_attempt(delta > 0, &cfg).unwrap(),
+                DifficultyTransition::Unchanged { stage: 3 }
+            );
+        }
+    }
+    let profile = pm.active_profile().unwrap();
+    assert_eq!(
+        (profile.stats.total_correct, profile.stats.total_wrong),
+        (20, 20)
+    );
+    assert!(profile.difficulty.recent_results.is_empty());
+    pm.select_profile(b).unwrap();
+    assert!(!pm.active_profile().unwrap().stage_locked);
+    assert_eq!(
+        pm.adjust_profile_stage(b, 1, cfg.stages.len()).unwrap(),
+        (1, true)
+    );
+    pm.select_profile(a).unwrap();
+    pm.set_stage_locked(a, false).unwrap();
+    let mut pm = load();
+    assert!(!pm.active_profile().unwrap().stage_locked);
+    for _ in 0..cfg.thresholds.promote_streak {
+        pm.record_attempt(true, &cfg).unwrap();
+    }
+    assert_eq!(pm.active_profile().unwrap().difficulty.current_stage, 4);
+}

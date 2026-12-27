@@ -773,3 +773,70 @@ fn general_settings_rows_do_not_stretch_and_scrollbar_tracks_overflow() {
         "scrollbar thumb should move down when scrolling ({thumb_top_before} -> {thumb_top_after})"
     );
 }
+
+#[test]
+fn stage_lock_precedes_edit_and_only_affects_the_tapped_profile() {
+    use clock_engine::resources::ProfileManagerResource;
+    let mut app = layout_app();
+    let mut pm =
+        clock_core::ProfileManager::load_or_init(clock_core::InMemoryStorage::new(), "de").unwrap();
+    let id = pm.create_profile(&"W".repeat(40), "owl").unwrap().id;
+    for n in 0..10 {
+        pm.create_profile(&format!("Player {n}"), "lion").unwrap();
+    }
+    let active = pm.create_profile("Sam", "fox").unwrap().id;
+    app.insert_resource(ProfileManagerResource::new(pm));
+    app.update();
+    for locale in ["de", "fr", "ru", "en", "es", "zh-CN", "ja"] {
+        let world = app.world_mut();
+        world
+            .resource_mut::<LocalizationResource>()
+            .0
+            .set_locale(locale)
+            .unwrap();
+        world
+            .resource_mut::<UiScreenState>()
+            .open_modal(ActiveModal::Profiles);
+        app.update();
+        let world = app.world_mut();
+        let area = |world: &mut World| {
+            world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, name)| name.as_str() == "ModalScrollArea")
+                .unwrap()
+                .0
+        };
+        let list = area(world);
+        world.get_mut::<ScrollPosition>(list).unwrap().y = 36.;
+        app.update();
+        let world = app.world_mut();
+        let mut rect = |prefix: &str| {
+            let key = format!("{prefix}_{id}");
+            let (e, _, n, t) = world
+                .query::<(Entity, &Name, &ComputedNode, &UiGlobalTransform)>()
+                .iter(world)
+                .find(|(_, name, ..)| name.as_str() == key)
+                .unwrap();
+            (e, Rect::from_center_size(t.translation, n.size()))
+        };
+        let (button, lock) = rect("ProfileStageLock");
+        let (_, edit) = rect("ProfileEdit");
+        assert!(
+            lock.width() >= 32.
+                && lock.max.x < edit.min.x
+                && (lock.center().y - edit.center().y).abs() < 1.1
+                && edit.max.x < 800.,
+            "{locale} {lock:?} {edit:?}"
+        );
+        let old = world.resource::<ProfileManagerResource>().0.profiles()[0].stage_locked;
+        click(world, button);
+        app.update();
+        let list = area(app.world_mut());
+        assert_eq!(app.world().get::<ScrollPosition>(list).unwrap().y, 36.);
+        let pm = &app.world().resource::<ProfileManagerResource>().0;
+        assert_eq!(pm.active_profile_id(), Some(active));
+        assert!(!pm.active_profile().unwrap().stage_locked);
+        assert_ne!(pm.profiles()[0].stage_locked, old);
+    }
+}

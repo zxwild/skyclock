@@ -12,7 +12,7 @@ Play the web version (WebGPU) directly in your browser: https://zxwild.github.io
 2. Scroll or drag each wheel, or use **+** and **−**. In 12-hour mode, choose **Night & Morning** for AM or **Day & Evening** for PM on every turn.
 3. Press **Answer**. If the button is gray, tapping it highlights the missing choice without counting an attempt. If you miss, the game shows the correct time.
 
-Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally.
+Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally. Tap the padlock beside **Edit** to freeze that player’s level. Scores still count. Tap again to resume automatic and manual level changes.
 
 Turn on **Settings → Interface → Hints** to see a translucent bubble with a **?** beside each hand whose number is missing from the dial. Tap a bubble to reveal that value. The number stays lit until the end of the round. Hints are off by default and the choice is shared across profiles.
 

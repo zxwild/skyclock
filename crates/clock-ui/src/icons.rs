@@ -13,6 +13,8 @@ pub struct UiIcons {
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
     pub gear: Handle<Image>,
+    pub locked: Handle<Image>,
+    pub unlocked: Handle<Image>,
     pub fullscreen_enter: Handle<Image>,
     pub fullscreen_exit: Handle<Image>,
     pub avatars: BTreeMap<String, Handle<Image>>,
@@ -44,10 +46,31 @@ pub fn create_ui_icons(images: &mut Assets<Image>) -> UiIcons {
         sun,
         moon,
         gear,
+        locked: images.add(stage_lock(true)),
+        unlocked: images.add(stage_lock(false)),
         fullscreen_enter,
         fullscreen_exit,
         avatars,
     }
+}
+
+/// The open shackle has a gap on the right, so the state is readable without color.
+fn stage_lock(locked: bool) -> Image {
+    render_sdf_icon(64, |x, y| {
+        let top = if locked { 0.3 } else { 0.50 };
+        let bottom = if locked || x < 0. { 0. } else { 0.32 };
+        let shackle = 0.09 - (x.hypot(y - y.clamp(bottom, top)) - 0.34).abs();
+        let dx = (x.abs() - 0.49).max(0.);
+        let dy = ((y + 0.34).abs() - 0.32).max(0.);
+        let body = 0.13 - dx.hypot(dy);
+        let key = (0.14 - x.hypot(y + 0.27)).max(0.07 - dist_segment(x, y, 0., -0.3, 0., -0.52));
+        let alpha = smooth_edge(shackle.max(body).min(-key), 0.05);
+        if locked {
+            [1., 1., 1., alpha]
+        } else {
+            [0.29, 0.35, 0.45, alpha]
+        }
+    })
 }
 
 /// Renders a crisp golden Sun with glowing aura and 8 radiating rounded sunbeams.

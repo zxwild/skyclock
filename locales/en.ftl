@@ -33,6 +33,7 @@ feedback-level-up = Level up! Stage { $stage }!
 feedback-level-down = Let's practice Stage { $stage } together.
 
 profile-title = Player Profiles
+profile-lock-hint = Tap the padlock to keep a player at the current level. Scores still count.
 profile-create = New Player
 profile-edit = Edit Player
 profile-name-label = Name

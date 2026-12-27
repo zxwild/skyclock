@@ -33,6 +33,7 @@ feedback-level-up = Niveau supérieur ! Étape { $stage } !
 feedback-level-down = Entraînons-nous à l'étape { $stage }.
 
 profile-title = Profils des joueurs
+profile-lock-hint = Touchez le cadenas pour garder le niveau actuel. Les résultats restent enregistrés.
 profile-create = Nouveau joueur
 profile-edit = Modifier le profil
 profile-name-label = Prénom

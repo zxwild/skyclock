@@ -37,7 +37,7 @@ On desktop, `clock-app` checks for a user-supplied `game_config.toml`, then [con
 
 English (`en`) is the initial language and the translation fallback. On a new installation, `default_language` (or the browser language on Web) initializes the global preference. A saved profile can override that preference. The app resolves the language before setting the window title. See [Localization](LOCALIZATION.md) for the lookup order and how to add translations.
 
-`ProfileManager` restores the active player's progress. The clock scale, panel width and last window size (desktop) are shared across profiles. The app chooses the starting world from `ALL_SCENE_IDS` and registers each scene with the engine.
+`ProfileManager` restores the active player's progress. Each profile has a `stage_locked` flag, off by default. While locked, both manual changes and adaptive transitions pause. Attempts still count towards statistics. Unlocking resumes the previous adaptive history. The clock scale, panel width and last window size (desktop) are shared across profiles. The app chooses the starting world from `ALL_SCENE_IDS` and registers each scene with the engine.
 
 ## WebAssembly (WebGPU) shell
 

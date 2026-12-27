@@ -122,6 +122,7 @@ impl UiScreenState {
 pub enum UiProfileAction {
     SelectProfile(Uuid),
     DeleteProfile(Uuid),
+    SetStageLocked { id: Uuid, locked: bool },
     AdjustProfileStage { id: Uuid, delta: i32 },
     SaveEditorForm,
     SetLanguage(String),
@@ -389,6 +390,16 @@ fn process_ui_profile_actions(
                 }
             }
 
+            UiProfileAction::SetStageLocked { id, locked } => {
+                if let Some(ref mut pm) = profiles {
+                    if let Err(err) = pm.0.set_stage_locked(*id, *locked) {
+                        warn!("Failed to save stage lock: {err}");
+                    }
+                    audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                    screen.dirty = true;
+                }
+            }
+
             UiProfileAction::AdjustProfileStage { id, delta } => {
                 let total_stages = config.0.adaptive.stages.len();
                 if let Some(ref mut pm) = profiles
@@ -603,6 +614,7 @@ fn rebuild_modal_ui_if_dirty(
     mut backdrop_q: Query<&mut Node, (With<ModalBackdropRoot>, Without<ModalCardBody>)>,
     mut body_q: Query<(Entity, Option<&Children>, &mut Node), With<ModalCardBody>>,
     settings_scroll: Query<(&SettingsTab, &ScrollPosition)>,
+    profile_scroll: Query<&ScrollPosition, With<ProfileList>>,
     resolution: Option<Res<WebResolution>>,
     mut offsets: Local<[f32; 3]>,
 ) {
@@ -683,6 +695,7 @@ fn rebuild_modal_ui_if_dirty(
             &i18n,
             &config,
             &icons,
+            profile_scroll.single().cloned().unwrap_or_default(),
         ),
         ActiveModal::ProfileEditor => {
             build_profile_editor_modal(&mut commands, body_entity, &screen.editor, &i18n, &icons)
@@ -1689,6 +1702,90 @@ fn spawn_interface_settings(
     );
 }
 
+// Keep the lock immediately to the left of Edit when narrow rows wrap.
+fn spawn_profile_controls(
+    parent: &mut ChildSpawnerCommands,
+    profile: &clock_core::Profile,
+    icons: &UiIcons,
+    edit_lbl: &str,
+) {
+    parent
+        .spawn(Node {
+            align_items: AlignItems::Center,
+            column_gap: px(10),
+            flex_shrink: 0.,
+            ..default()
+        })
+        .with_children(|row| {
+            let id = profile.id;
+            let locked = profile.stage_locked;
+            let icon = if locked {
+                &icons.locked
+            } else {
+                &icons.unlocked
+            };
+            row.spawn((
+                Name::new(format!("ProfileStageLock_{id}")),
+                Node {
+                    width: px(44),
+                    height: px(44),
+                    flex_shrink: 0.,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border_radius: BorderRadius::all(px(12)),
+                    ..default()
+                },
+                BackgroundColor(if locked {
+                    palette::PRIMARY_BTN
+                } else {
+                    palette::STEP_BTN_BG
+                }),
+            ))
+            .observe(
+                move |_: On<PointerClick>, mut actions: MessageWriter<UiProfileAction>| {
+                    actions.write(UiProfileAction::SetStageLocked {
+                        id,
+                        locked: !locked,
+                    });
+                },
+            )
+            .with_child((
+                ImageNode::new(icon.clone()),
+                Node {
+                    width: px(28),
+                    height: px(28),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
+
+            row.spawn((
+                Name::new(format!("ProfileEdit_{id}")),
+                ProfileEditBtn(id),
+                Node {
+                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                    border_radius: BorderRadius::all(Val::Px(12.0)),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                BackgroundColor(palette::PRIMARY_BTN),
+            ))
+            .observe(on_click_edit_profile)
+            .with_children(|btn| {
+                btn.spawn((
+                    Text::new(edit_lbl),
+                    ui_font(15.0),
+                    TextColor(Color::WHITE),
+                    Pickable::IGNORE,
+                ));
+            });
+        });
+}
+
+#[derive(Component)]
+struct ProfileList;
+
+#[allow(clippy::too_many_arguments)]
 fn build_profiles_modal(
     commands: &mut Commands,
     body: Entity,
@@ -1697,6 +1794,7 @@ fn build_profiles_modal(
     i18n: &LocalizationResource,
     config: &GameConfigResource,
     icons: &UiIcons,
+    position: ScrollPosition,
 ) {
     let title = i18n.0.tr("profile-title");
     let back = i18n.0.tr("button-back");
@@ -1708,14 +1806,20 @@ fn build_profiles_modal(
     commands.entity(body).with_children(|card| {
         spawn_modal_header(card, &title, &back, back_target);
 
-        spawn_modal_scroll_body(card, |scroll| {
+        let area = spawn_modal_scroll_body(card, |scroll| {
+            scroll.spawn((
+                Text::new(i18n.0.tr("profile-lock-hint")),
+                ui_font(16.0),
+                TextColor(palette::INK_MUTED),
+                Pickable::IGNORE,
+            ));
             if let Some(pm) = profiles {
                 let active_id = pm.0.active_profile_id();
                 for p in pm.0.profiles() {
                     let is_active = Some(p.id) == active_id;
                     let stage_idx = p.difficulty.current_stage;
-                    let can_dec = stage_idx > 0;
-                    let can_inc = stage_idx + 1 < total_stages;
+                    let can_dec = !p.stage_locked && stage_idx > 0;
+                    let can_inc = !p.stage_locked && stage_idx + 1 < total_stages;
                     let stage_label = format!("{}/{}", stage_idx + 1, total_stages);
                     let correct_str = i18n.0.format_correct_answers(p.stats.total_correct);
 
@@ -1729,6 +1833,8 @@ fn build_profiles_modal(
                                 border_radius: BorderRadius::all(Val::Px(16.0)),
                                 flex_direction: FlexDirection::Row,
                                 justify_content: JustifyContent::SpaceBetween,
+                                flex_wrap: FlexWrap::Wrap,
+                                row_gap: px(8),
                                 align_items: AlignItems::Center,
                                 column_gap: Val::Px(10.0),
                                 ..default()
@@ -1749,8 +1855,8 @@ fn build_profiles_modal(
                                 ProfileSelectBtn(p.id),
                                 Node {
                                     flex_grow: 1.0,
-                                    flex_basis: Val::Px(0.0),
-                                    min_width: Val::Px(0.0),
+                                    flex_basis: px(172),
+                                    min_width: px(172),
                                     flex_direction: FlexDirection::Row,
                                     align_items: AlignItems::Center,
                                     column_gap: Val::Px(10.0),
@@ -1782,6 +1888,9 @@ fn build_profiles_modal(
                                 .with_children(|txt| {
                                     txt.spawn((
                                         Text::new(p.name.clone()),
+                                        TextLayout::linebreak(
+                                            bevy::text::LineBreak::WordOrCharacter,
+                                        ),
                                         ui_font(20.0),
                                         TextColor(palette::INK_DARK),
                                         Pickable::IGNORE,
@@ -1876,26 +1985,7 @@ fn build_profiles_modal(
                                 step_btn(lvl, format!("ProfileStageInc_{}", p.id), "+", 1, can_inc);
                             });
 
-                            row.spawn((
-                                ProfileEditBtn(p.id),
-                                Node {
-                                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                                    border_radius: BorderRadius::all(Val::Px(12.0)),
-                                    flex_shrink: 0.0,
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PRIMARY_BTN),
-                            ))
-                            .observe(on_click_edit_profile)
-                            .with_children(|btn| {
-                                btn.spawn((
-                                    Text::new(edit_lbl.clone()),
-                                    ui_font(15.0),
-                                    TextColor(Color::WHITE),
-                                    Pickable::IGNORE,
-                                ));
-                            });
-
+                            spawn_profile_controls(row, p, icons, &edit_lbl);
                             row.spawn((
                                 ProfileDeleteBtn(p.id),
                                 Node {
@@ -1944,6 +2034,7 @@ fn build_profiles_modal(
                     ));
                 });
         });
+        card.commands().entity(area).insert((ProfileList, position));
     });
 }
 

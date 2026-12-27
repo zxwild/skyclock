@@ -33,6 +33,7 @@ feedback-level-up = レベルアップ！ステージ { $stage }！
 feedback-level-down = ステージ { $stage } をいっしょにれんしゅうしよう。
 
 profile-title = プレイヤー
+profile-lock-hint = 鍵を押すとレベルが固定されます。成績は引き続き記録されます。
 profile-create = あたらしいプレイヤー
 profile-edit = プロフィールへんしゅう
 profile-name-label = なまえ

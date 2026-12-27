@@ -33,6 +33,7 @@ feedback-level-up = Новый уровень! Этап { $stage }!
 feedback-level-down = Потренируемся на этапе { $stage }.
 
 profile-title = Профили игроков
+profile-lock-hint = Нажмите на замок, чтобы закрепить уровень игрока. Статистика продолжит обновляться.
 profile-create = Новый игрок
 profile-edit = Изменить профиль
 profile-name-label = Имя
