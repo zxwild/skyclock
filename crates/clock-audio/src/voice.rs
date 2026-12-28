@@ -70,9 +70,9 @@ pub enum Timbre {
     Koto,
     /// End-blown bamboo flute with a bending attack and delayed vibrato.
     Shakuhachi,
-    /// Cheerful resonant banjo pluck for Cozy Farm melodies.
+    /// Lightly muted banjo for the Cozy Farm responses.
     Banjo,
-    /// Fingerpicked nylon strings with a short, bright nail attack.
+    /// Fingerpicked acoustic guitar with softly rounded nylon strings.
     NylonGuitar,
     /// Single bowed string, with a soft change of bow and delayed vibrato.
     Fiddle,
@@ -250,10 +250,10 @@ impl Timbre {
                 release_sec: 0.34,
             },
             Self::NylonGuitar => AdsrSpec {
-                attack_sec: 0.004,
-                decay_sec: 0.48,
-                sustain_level: 0.17,
-                release_sec: 0.19,
+                attack_sec: 0.009,
+                decay_sec: 0.68,
+                sustain_level: 0.23,
+                release_sec: 0.26,
             },
             Self::Fiddle => AdsrSpec {
                 attack_sec: 0.048,
@@ -262,8 +262,8 @@ impl Timbre {
                 release_sec: 0.125,
             },
             Self::Banjo => AdsrSpec {
-                attack_sec: 0.002,
-                decay_sec: 0.22,
+                attack_sec: 0.006,
+                decay_sec: 0.29,
                 sustain_level: 0.04,
                 release_sec: 0.16,
             },
@@ -700,20 +700,25 @@ impl Voice {
                     + pick * (0.13 * seventh + 0.136 * eighth + 0.1 * (2. * eighth * c - seventh))
             }
             Timbre::NylonGuitar => {
-                // The high partials fade faster than the string and soundboard.
-                let nail = (-32. * self.age_sec).exp();
-                let ring = (-4.3 * self.age_sec).exp();
-                self.phase = (self.phase + TAU * freq * dt * (1. + 0.006 * nail)).rem_euclid(TAU);
+                // Flesh of the fingertip, with a slightly stretched second partial.
+                // The upper strings lose their bright attack before the body stops ringing.
+                let touch = (-24. * self.age_sec).exp();
+                let ring = (-3.8 * self.age_sec).exp();
+                let step = TAU * freq * dt * (1. + 0.003 * touch);
+                self.phase = (self.phase + step).rem_euclid(TAU);
+                self.phase2 = (self.phase2 + 2.002 * step).rem_euclid(TAU);
                 let (s, c) = self.phase.sin_cos();
                 let second = 2. * s * c;
                 let third = 2. * second * c - s;
                 let fourth = 2. * third * c - second;
                 let fifth = 2. * fourth * c - third;
                 let sixth = 2. * fifth * c - fourth;
-                0.62 * s
-                    + (0.19 + 0.12 * ring) * second
-                    + ring * (0.17 * third - 0.1 * fifth)
-                    + nail * (0.14 * fourth + 0.095 * sixth + 0.075 * (2. * sixth * c - fifth))
+                let seventh = 2. * sixth * c - fifth;
+                let contact = touch * (0.55 + self.velocity);
+                (0.56 + 0.09 * ring) * s
+                    + (0.135 + 0.15 * ring) * self.phase2.sin()
+                    + (0.036 + 0.113 * ring) * third
+                    + contact * (0.106 * fourth - 0.073 * fifth - 0.063 * sixth + 0.044 * seventh)
             }
             Timbre::Fiddle => {
                 // A single string settling into pitch. The bridge emphasizes the
@@ -743,15 +748,21 @@ impl Voice {
                 lp * pressure
             }
             Timbre::Banjo => {
-                // Lively twangy banjo: snappy resonant drum-skin brightness + brisk decay.
-                self.phase = (self.phase + freq * dt * TAU).rem_euclid(TAU);
-                let twang = (-self.age_sec * 12.0).exp();
-                let pluck =
-                    0.65 * warm_additive_saw(self.phase) + 0.35 * soft_triangle(2.0 * self.phase);
-                let (lp, bp, _) =
-                    self.filter
-                        .process(pluck, 950.0 + 3400.0 * twang, 0.36, sample_rate);
-                (lp * 0.72 + bp * 0.48) * 1.02
+                // Short bridge resonance with a cloth mute under the head.
+                let snap = (-16. * self.age_sec).exp();
+                let step = TAU * freq * dt * (1. + 0.005 * snap);
+                self.phase = (self.phase + step).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                let third = 2. * second * c - s;
+                let fourth = 2. * third * c - second;
+                let fifth = 2. * fourth * c - third;
+                let sixth = 2. * fifth * c - fourth;
+                let seventh = 2. * sixth * c - fifth;
+                0.48 * s
+                    + (0.3 + 0.09 * snap) * second
+                    + (0.135 + 0.125 * snap) * third
+                    + snap * (0.136 * fourth + 0.095 * fifth + 0.085 * sixth + 0.06 * seventh)
             }
             Timbre::SynthLead => {
                 // Lush melodic analog synth lead with soft detuned chorus & smooth filter bloom.

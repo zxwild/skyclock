@@ -1280,27 +1280,84 @@ fn pond_score_follows_the_koi_jump_and_has_a_quiet_correction() {
 }
 
 #[test]
-fn farm_air_changes_soloist_and_keeps_its_cadence() {
+fn farm_guitar_refrain_returns_and_the_banjo_leaves_room_for_it() {
     let profile = clock_audio::music::cozy_farm_scene_profile();
     let notes = &profile.rich_loop.as_ref().unwrap().notes;
-    let solo = |role, timbre| {
+    let melody: Vec<_> = notes
+        .iter()
+        .filter(|n| n.role == LoopVoiceRole::Melody)
+        .map(|n| n.note)
+        .collect();
+    assert_eq!(profile.lead_timbre, Timbre::NylonGuitar);
+    assert!(melody.iter().all(|n| n.timbre == Timbre::NylonGuitar));
+    assert!(
+        melody
+            .windows(2)
+            .all(|w| w[0].start_sec + w[0].duration_sec <= w[1].start_sec)
+    );
+    let refrain = |at: f32| {
+        melody
+            .iter()
+            .filter(|n| (at..at + 1.5).contains(&n.start_sec))
+            .map(|n| (n.midi, n.duration_sec))
+            .collect::<Vec<_>>()
+    };
+    let opening = refrain(0.);
+    assert_eq!(opening.len(), 4);
+    assert_eq!(opening, refrain(6.));
+    assert_eq!(opening, refrain(18.));
+    assert_eq!(melody.last().unwrap().midi, profile.root_midi as f32);
+
+    let answers = |role, timbre| {
         notes
             .iter()
             .filter(|n| n.role == role && n.note.timbre == timbre)
             .map(|n| (n.note.start_sec, n.note.midi))
             .collect::<Vec<_>>()
     };
-    let day = solo(LoopVoiceRole::DayAmbience, Timbre::Fiddle);
-    assert!(day.len() > 32);
-    assert_eq!(day, solo(LoopVoiceRole::NightAmbience, Timbre::NylonGuitar));
-    assert!(
-        profile
-            .victory_march
-            .iter()
-            .any(|n| n.timbre == Timbre::Fiddle)
+    let day = answers(LoopVoiceRole::DayAmbience, Timbre::Banjo);
+    assert!(!day.is_empty());
+    assert_eq!(
+        day,
+        answers(LoopVoiceRole::NightAmbience, Timbre::NylonGuitar)
     );
+    let quietest_lead = melody
+        .iter()
+        .map(|n| n.velocity)
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        notes
+            .iter()
+            .filter(|n| n.note.timbre == Timbre::Banjo)
+            .all(|n| n.role == LoopVoiceRole::DayAmbience && n.note.velocity < quietest_lead)
+    );
+    let win: Vec<_> = profile
+        .victory_march
+        .iter()
+        .filter(|n| n.timbre == Timbre::NylonGuitar)
+        .take(3)
+        .map(|n| n.midi)
+        .collect();
+    assert_eq!(win, [opening[0].0, opening[1].0, opening[2].0]);
     assert!(profile.sad_melody.windows(2).all(|w| w[0].midi > w[1].midi));
     check_full_arrangement("cozy_farm");
+}
+
+#[test]
+fn farm_daylight_keeps_a_soft_attack_at_normal_volume() {
+    const SR: usize = 48_000;
+    let mut engine = AudioSynthEngine::new(SR as f32, AudioConfig::default());
+    engine.apply_command(AudioCommand::SetSceneProfile("cozy_farm".into()));
+    engine.apply_command(AudioCommand::SetDaylightFactor(1.));
+    let mut phrase = vec![0.; 6 * SR];
+    engine.render_interleaved_f32(&mut phrase, 1);
+    // A second difference emphasizes sharp transients and upper harmonics.
+    // Normalize by signal level so turning the music down cannot pass the check.
+    let edges: Vec<_> = phrase.windows(3).map(|w| w[0] - 2. * w[1] + w[2]).collect();
+    let level = rms(&phrase);
+    assert!(level > 0.01);
+    let ratio = rms(&edges) / level;
+    assert!(ratio < 0.012, "bright attack ratio {ratio}");
 }
 
 fn check_full_arrangement(id: &str) {

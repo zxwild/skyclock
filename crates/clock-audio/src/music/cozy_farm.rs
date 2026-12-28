@@ -1,73 +1,52 @@
-//! The Way Home. A two-beat air in A major, measured in eighth notes.
-//! A half note takes 0.75 seconds. The two pickup notes live in bar sixteen.
+//! Clover Lane. A fingerpicked song in G major, two dotted beats per bar.
+//! The thumb keeps time under a single treble line in all four light states.
 use super::{LoopVoiceRole::*, RichLoopNote, RichMusicLoop, ScheduledNote};
 use crate::voice::Timbre::*;
 
 pub(super) const BPM: f32 = 80.;
-const STEP: f32 = 60. / (4. * BPM);
+const EIGHTH: f32 = 60. / (3. * BPM);
 
-// Bass, three guitar strings, then (onset, melody pitch, duration).
-type Bar = ([u8; 4], &'static [(u8, u8, u8)]);
+// Two alternating thumb notes, two inner strings, then (pitch, eighths).
+// Unused eighths at the end of a line are rests for the answering instrument.
+type Bar = ([u8; 4], &'static [(u8, u8)]);
+const G: [u8; 4] = [43, 50, 55, 59];
+const EM: [u8; 4] = [40, 47, 55, 59];
+const C: [u8; 4] = [48, 43, 52, 55];
+const D: [u8; 4] = [50, 45, 54, 57];
+const REFRAIN: &[(u8, u8)] = &[(67, 2), (71, 1), (69, 2), (67, 1)];
 const SCORE: [Bar; 16] = [
-    // A. Leap up a fourth, linger, then leave the question open.
-    (
-        [45, 52, 57, 61],
-        &[(0, 69, 4), (4, 68, 1), (5, 66, 2), (7, 64, 1)],
-    ),
-    ([42, 54, 57, 61], &[(0, 66, 3), (3, 69, 1), (4, 73, 3)]),
-    (
-        [38, 50, 57, 66],
-        &[(0, 71, 2), (2, 69, 1), (3, 66, 2), (5, 69, 2)],
-    ),
-    ([40, 52, 56, 59], &[(0, 68, 4), (6, 64, 1), (7, 64, 1)]),
-    // A'. Same beginning, resolving to the open A string.
-    (
-        [45, 52, 57, 61],
-        &[(0, 69, 4), (4, 68, 1), (5, 66, 2), (7, 64, 1)],
-    ),
-    ([38, 50, 54, 57], &[(0, 66, 3), (3, 69, 1), (4, 74, 3)]),
-    (
-        [40, 52, 56, 59],
-        &[(0, 73, 2), (2, 71, 2), (4, 68, 2), (6, 71, 2)],
-    ),
-    ([45, 52, 57, 61], &[(0, 69, 5), (7, 68, 1)]),
-    // B. F-sharp minor. One high E, with space around the bow change.
-    (
-        [42, 54, 57, 61],
-        &[(0, 66, 2), (2, 69, 1), (3, 71, 1), (4, 73, 4)],
-    ),
-    ([37, 52, 56, 61], &[(0, 76, 5), (5, 73, 2)]),
-    (
-        [38, 50, 54, 57],
-        &[(0, 74, 3), (3, 73, 1), (4, 71, 2), (6, 69, 2)],
-    ),
-    ([40, 52, 56, 59], &[(0, 68, 4), (6, 64, 1), (7, 64, 1)]),
-    // C. A guitar reprise, handed back to the fiddle at the cadence.
-    (
-        [45, 52, 57, 61],
-        &[(0, 69, 4), (4, 68, 1), (5, 66, 2), (7, 64, 1)],
-    ),
-    (
-        [38, 50, 54, 57],
-        &[(0, 66, 3), (3, 69, 1), (4, 71, 2), (6, 74, 2)],
-    ),
-    (
-        [40, 52, 56, 59],
-        &[(0, 73, 2), (2, 71, 1), (3, 68, 2), (5, 64, 1), (6, 68, 2)],
-    ),
-    ([45, 52, 57, 61], &[(0, 69, 5), (6, 64, 1), (7, 64, 1)]),
+    // A. A little rise and two descending steps, answered on the dominant.
+    (G, REFRAIN),
+    (EM, &[(64, 3), (62, 2), (64, 1)]),
+    (C, &[(67, 2), (64, 1), (62, 2), (64, 1)]),
+    (D, &[(66, 4)]),
+    // A'. Stretch the second line and settle on the open D over G/B.
+    (G, REFRAIN),
+    (EM, &[(64, 3), (67, 2), (69, 1)]),
+    (C, &[(72, 2), (69, 1), (67, 2), (64, 1)]),
+    ([47, 50, 55, 59], &[(62, 4)]),
+    // B. Lift the melody in thirds to its only high D, then walk back down.
+    ([45, 52, 55, 60], &[(64, 2), (67, 1), (69, 3)]),
+    (EM, &[(71, 2), (69, 1), (67, 2), (71, 1)]),
+    (C, &[(74, 3), (72, 2), (69, 1)]),
+    (D, &[(66, 2), (64, 1), (62, 2)]),
+    // C. Repeat the opening over a new bass movement and come home to G.
+    (G, REFRAIN),
+    (C, &[(64, 3), (67, 2), (64, 1)]),
+    (D, &[(62, 2), (64, 1), (66, 3)]),
+    (G, &[(67, 4)]),
 ];
 
 pub(super) fn arrangement() -> RichMusicLoop {
-    let mut notes = Vec::with_capacity(320);
-    for (bar, ([bass, lo, mid, hi], line)) in SCORE.iter().copied().enumerate() {
+    let mut notes = Vec::with_capacity(300);
+    for (bar, ([root, thumb, low, high], line)) in SCORE.iter().copied().enumerate() {
         let mut play = |role, at: f32, len: f32, key: u8, gain, voice, pan, room| {
             notes.push(RichLoopNote {
                 role,
                 note: ScheduledNote::new(
-                    (bar as f32 * 8. + at) * STEP,
-                    len * STEP,
-                    key as f32,
+                    (bar as f32 * 6. + at) * EIGHTH,
+                    len * EIGHTH,
+                    key.into(),
                     gain,
                     voice,
                     pan,
@@ -75,114 +54,155 @@ pub(super) fn arrangement() -> RichMusicLoop {
                 ),
             });
         };
-        for &(beat, pitch, length) in line {
-            let at = beat as f32;
-            let len = length as f32;
-            let accent = if length == 1 { 0.81 } else { 1. };
-            // Shared cadences keep the tune intact while daylight crossfades the soloists.
-            if bar == 12 || (bar == 13 && beat < 4) {
-                play(
-                    Melody,
-                    at,
-                    len,
-                    pitch,
-                    0.30 * accent,
-                    NylonGuitar,
-                    -0.09,
-                    0.28,
-                );
-            } else if length >= 4 && bar % 4 == 3 {
-                play(Melody, at, len, pitch, 0.25, Fiddle, 0.05, 0.32);
-            } else {
-                play(
-                    DayAmbience,
-                    at,
-                    len - 0.13,
-                    pitch,
-                    0.27 * accent,
-                    Fiddle,
-                    0.05,
-                    0.3,
-                );
-                play(
-                    NightAmbience,
-                    at,
-                    len,
-                    pitch,
-                    0.30 * accent,
-                    NylonGuitar,
-                    -0.09,
-                    0.38,
-                );
-            }
+        let mut beat = 0;
+        for &(pitch, length) in line {
+            let accent = match length {
+                1 => 0.255,
+                2 => 0.32,
+                _ => 0.35,
+            };
+            // Lean into the second dotted beat and give the pickups a little space.
+            let delay = match beat {
+                3 => 0.04,
+                5 => 0.06,
+                _ => 0.,
+            };
+            play(
+                Melody,
+                beat as f32 + delay,
+                length as f32 - 0.12 - delay,
+                pitch,
+                if beat == 0 { accent } else { accent * 0.92 },
+                NylonGuitar,
+                -0.04,
+                0.24,
+            );
+            beat += length;
         }
-        let soft = if bar == 9 { 0.52 } else { 1. };
-        play(Bass, 0., 5.8, bass, 0.17, SoftBass, 0., 0.14);
-        play(Pad, 0., 7.82, lo, 0.12, WarmPad, -0.29, 0.29);
-        play(Pad, 0.19, 7.81, mid, 0.099, WarmPad, 0.29, 0.3);
-        let last = if bar % 2 == 0 { mid } else { hi };
+
+        // Offset the fingers from the thumb by a few milliseconds. Let the
+        // melody ring alone above a quieter roll at the top of the bridge.
+        let backing = if bar == 10 || bar % 4 == 3 { 0.7 } else { 1. };
+        play(Bass, 0., 2.65, root, 0.145, SoftBass, 0., 0.12);
+        play(
+            Bass,
+            3.02,
+            2.45,
+            thumb,
+            0.126 * backing,
+            NylonGuitar,
+            -0.12,
+            0.16,
+        );
+        play(Pad, 0.08, 5.6, low, 0.072, WarmPad, 0.24, 0.24);
+        play(Pad, 0.16, 5.55, high, 0.06, WarmPad, -0.24, 0.22);
+        let turn = if bar % 2 == 0 { high } else { low };
         for (at, key, level) in [
-            (0.05, lo, 0.158),
-            (1.13, mid, 0.092),
-            (2.06, hi, 0.14),
-            (4.04, mid, 0.129),
-            (5.21, lo, 0.078),
-            (6.09, last, 0.093),
+            (0.07, low, 0.095),
+            (1.04, high, 0.119),
+            (2.07, low, 0.078),
+            (4.03, turn, 0.102),
         ] {
             play(
                 Ostinato,
                 at,
-                1.72,
+                1.35,
                 key,
-                level * soft * 1.15,
+                level * backing,
                 NylonGuitar,
-                -0.34,
-                0.19,
+                -0.31,
+                0.17,
             );
         }
+
+        // Damp the last thumb stroke before the next chord. From Em the
+        // seventh (D) steps down to C without leaving a low B ringing.
+        let pickup = if root == EM[0] { 50 } else { thumb };
+        play(
+            Ostinato,
+            5.04,
+            0.61,
+            pickup,
+            0.068 * backing,
+            NylonGuitar,
+            -0.31,
+            0.17,
+        );
+
+        // A muted banjo replies on the right. At night the same notes pass
+        // to a second guitar, leaving the sung rhythm unchanged at twilight.
+        let mut reply = |at, pitch, level| {
+            play(DayAmbience, at, 0.94, pitch, level, Banjo, 0.34, 0.19);
+            play(
+                NightAmbience,
+                at,
+                1.22,
+                pitch,
+                level * 0.68,
+                NylonGuitar,
+                0.34,
+                0.26,
+            );
+        };
         if bar % 4 == 3 {
-            play(DayAmbience, 4.35, 0.8, mid, 0.157, Banjo, 0.38, 0.24);
-            play(DayAmbience, 5.17, 0.76, hi, 0.135, Banjo, 0.38, 0.27);
-        } else if bar % 2 == 0 {
-            play(Percussion, 0., 0.8, 42, 0.086, FrameDrum, 0.05, 0.1);
+            reply(4.06, low, 0.143);
+            reply(5.02, if bar == 15 { 62 } else { high }, 0.163);
+        } else if bar % 2 == 1 {
+            reply(1.08, low, 0.098);
+            reply(2.02, high, 0.115);
+        } else {
+            reply(1.52, high, 0.09);
         }
-        if bar % 2 == 1 {
-            play(Sparkle, 2.4, 1.83, mid + 12, 0.063, HarpPluck, 0.39, 0.39);
+
+        if bar % 2 == 0 {
+            play(Percussion, 0., 0.72, root, 0.047, FrameDrum, 0., 0.08);
+        } else {
+            play(Sparkle, 3.15, 1.5, high, 0.052, HarpPluck, 0.23, 0.28);
         }
-        play(Morning, 0., 4.12, line[0].1, 0.13, DesertFlute, 0.19, 0.34);
+        play(
+            Morning,
+            0.12,
+            2.5,
+            line[0].0,
+            0.074,
+            DesertFlute,
+            0.19,
+            0.29,
+        );
         play(
             Evening,
-            0.3,
-            7.6,
-            bass + 12,
-            0.195,
+            0.21,
+            5.35,
+            root + 12,
+            0.086,
             ChamberStrings,
-            -0.21,
-            0.31,
+            -0.2,
+            0.28,
         );
     }
-    RichMusicLoop::new(SCORE.len() as f32 * 8. * STEP, notes)
+    RichMusicLoop::new(SCORE.len() as f32 * 6. * EIGHTH, notes)
 }
 
 pub(super) fn victory() -> Vec<ScheduledNote> {
+    // The first three notes of the refrain, with an upward turn.
     vec![
-        ScheduledNote::new(0., 0.54, 45., 0.24, SoftBass, 0., 0.18),
-        ScheduledNote::new(0., 0.29, 57., 0.26, Banjo, -0.18, 0.2),
-        ScheduledNote::new(0.15, 0.28, 61., 0.24, Banjo, -0.12, 0.2),
-        ScheduledNote::new(0.28, 0.32, 64., 0.29, Banjo, -0.05, 0.21),
-        ScheduledNote::new(0.46, 0.38, 69., 0.31, Fiddle, 0.08, 0.26),
-        ScheduledNote::new(0.83, 0.16, 71., 0.25, Fiddle, 0.08, 0.29),
-        ScheduledNote::new(1., 0.73, 73., 0.28, Fiddle, 0.08, 0.31),
-        ScheduledNote::new(1.01, 0.84, 69., 0.28, NylonGuitar, -0.25, 0.26),
-        ScheduledNote::new(1.04, 0.8, 57., 0.26, NylonGuitar, 0.23, 0.25),
+        ScheduledNote::new(0., 0.67, 43., 0.16, SoftBass, 0., 0.14),
+        ScheduledNote::new(0., 0.3, 67., 0.27, NylonGuitar, -0.06, 0.22),
+        ScheduledNote::new(0.17, 0.23, 59., 0.125, Banjo, 0.24, 0.16),
+        ScheduledNote::new(0.34, 0.16, 71., 0.24, NylonGuitar, -0.06, 0.2),
+        ScheduledNote::new(0.51, 0.27, 69., 0.21, NylonGuitar, -0.06, 0.21),
+        ScheduledNote::new(0.82, 0.17, 71., 0.22, NylonGuitar, -0.06, 0.21),
+        ScheduledNote::new(0.97, 0.84, 55., 0.16, NylonGuitar, -0.23, 0.22),
+        ScheduledNote::new(1., 0.8, 59., 0.13, NylonGuitar, 0.21, 0.22),
+        ScheduledNote::new(1.03, 0.8, 74., 0.245, NylonGuitar, 0., 0.26),
     ]
 }
 
 pub(super) fn try_again() -> Vec<ScheduledNote> {
     vec![
-        ScheduledNote::new(0., 0.45, 71., 0.29, NylonGuitar, 0.14, 0.28),
-        ScheduledNote::new(0.39, 0.48, 68., 0.26, NylonGuitar, 0., 0.28),
-        ScheduledNote::new(0.84, 0.85, 64., 0.28, NylonGuitar, -0.11, 0.35),
-        ScheduledNote::new(0.88, 0.82, 57., 0.18, NylonGuitar, 0.16, 0.33),
+        ScheduledNote::new(0., 0.33, 69., 0.215, NylonGuitar, 0.06, 0.23),
+        ScheduledNote::new(0.36, 0.34, 67., 0.2, NylonGuitar, 0., 0.24),
+        ScheduledNote::new(0.76, 0.85, 64., 0.2, NylonGuitar, -0.06, 0.28),
+        ScheduledNote::new(0.8, 0.78, 55., 0.113, NylonGuitar, 0.22, 0.24),
     ]
 }

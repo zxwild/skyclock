@@ -1410,17 +1410,17 @@ pub fn fairy_forest_scene_profile() -> SceneMusicProfile {
     }
 }
 
-/// The Way Home. An A major air for solo fiddle, guitar and answering banjo.
+/// Clover Lane. A fingerpicked guitar tune with a muted banjo response in G major.
 pub fn cozy_farm_scene_profile() -> SceneMusicProfile {
     SceneMusicProfile {
         id: "cozy_farm".to_string(),
         bpm: cozy_farm::BPM,
-        root_midi: 69, // A4
+        root_midi: 67, // G4
         scale: vec![0, 2, 4, 5, 7, 9, 11],
-        lead_timbre: Timbre::Fiddle,
+        lead_timbre: Timbre::NylonGuitar,
         harmony_timbre: Timbre::WarmPad,
         bass_timbre: Timbre::SoftBass,
-        // A | D | E | A
+        // G | C | D | G
         lead_steps: vec![
             Some((0, 0.7)),
             Some((2, 0.7)),
