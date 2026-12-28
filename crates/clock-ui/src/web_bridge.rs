@@ -92,11 +92,33 @@ pub fn is_touch_device() -> bool {
         .unwrap_or(false)
 }
 
-/// Returns browser CSS `env(safe-area-inset-*)` values `(left, top, bottom)` in CSS pixels
-/// plus the `#canvas-host` CSS scale factor (`dpr / 1.75` when DPR capping is active, else `1.0`).
-pub fn safe_area_insets() -> (f32, f32, f32, f32) {
+/// Browser CSS `env(safe-area-inset-*)` values in CSS pixels plus `#canvas-host` CSS scale.
+#[derive(Debug, Clone, Copy)]
+pub struct SafeAreaInsets {
+    pub left: f32,
+    pub top: f32,
+    pub bottom: f32,
+    pub right: f32,
+    pub css_scale: f32,
+}
+
+impl Default for SafeAreaInsets {
+    fn default() -> Self {
+        Self {
+            left: 0.0,
+            top: 0.0,
+            bottom: 0.0,
+            right: 0.0,
+            css_scale: 1.0,
+        }
+    }
+}
+
+/// Returns browser CSS `env(safe-area-inset-*)` values in CSS pixels plus the `#canvas-host`
+/// CSS scale factor (`dpr / 1.75` when DPR capping is active, else `1.0`).
+pub fn safe_area_insets() -> SafeAreaInsets {
     let Some(res) = call_bridge("getSafeAreaInsets", &[]) else {
-        return (0.0, 0.0, 0.0, 1.0);
+        return SafeAreaInsets::default();
     };
     let read = |key: &str, fallback: f32| {
         Reflect::get(&res, &JsValue::from_str(key))
@@ -106,10 +128,11 @@ pub fn safe_area_insets() -> (f32, f32, f32, f32) {
             .map(|v| v as f32)
             .unwrap_or(fallback)
     };
-    (
-        read("left", 0.0),
-        read("top", 0.0),
-        read("bottom", 0.0),
-        read("cssScale", 1.0).max(1.0),
-    )
+    SafeAreaInsets {
+        left: read("left", 0.0),
+        top: read("top", 0.0),
+        bottom: read("bottom", 0.0),
+        right: read("right", 0.0),
+        css_scale: read("cssScale", 1.0).max(1.0),
+    }
 }

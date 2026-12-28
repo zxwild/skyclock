@@ -12,7 +12,7 @@ use clock_engine::viewport::{LayoutState, WORLD_HEIGHT, compute_responsive_ui_sc
 
 use crate::icons::UiIcons;
 use crate::modals::{ActiveModal, UiScreenState};
-use crate::style::{palette, ui_font};
+use crate::style::{palette, ui_font, ui_font_bold};
 
 #[derive(Component)]
 pub(crate) struct HudBar;
@@ -95,12 +95,15 @@ pub(crate) fn compute_hud_insets(
 
 fn live_hud_insets(layout: &LayoutState) -> (Vec2, Vec2) {
     #[cfg(target_arch = "wasm32")]
-    let (is_mobile, (safe_left, safe_top, safe_bottom, css_scale)) = (
+    let (is_mobile, safe) = (
         crate::web_bridge::is_touch_device(),
         crate::web_bridge::safe_area_insets(),
     );
     #[cfg(not(target_arch = "wasm32"))]
-    let (is_mobile, (safe_left, safe_top, safe_bottom, css_scale)) = (false, (0.0, 0.0, 0.0, 1.0));
+    let (is_mobile, safe_left, safe_top, safe_bottom, css_scale) = (false, 0.0, 0.0, 0.0, 1.0);
+    #[cfg(target_arch = "wasm32")]
+    let (safe_left, safe_top, safe_bottom, css_scale) =
+        (safe.left, safe.top, safe.bottom, safe.css_scale);
 
     compute_hud_insets(
         layout.frame.window_width,
@@ -111,6 +114,88 @@ fn live_hud_insets(layout: &LayoutState) -> (Vec2, Vec2) {
         safe_bottom,
         css_scale,
     )
+}
+
+fn live_fps_top_right_inset(layout: &LayoutState) -> Vec2 {
+    #[cfg(target_arch = "wasm32")]
+    let (is_mobile, safe_right, safe_top, css_scale) = {
+        let safe = crate::web_bridge::safe_area_insets();
+        (
+            crate::web_bridge::is_touch_device(),
+            safe.right,
+            safe.top,
+            safe.css_scale,
+        )
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let (is_mobile, safe_right, safe_top, css_scale) = (false, 0.0, 0.0, 1.0);
+
+    let (edge_inset, _) = compute_hud_insets(
+        layout.frame.window_width,
+        layout.frame.window_height,
+        is_mobile,
+        safe_right,
+        safe_top,
+        0.0,
+        css_scale,
+    );
+    let ui = compute_responsive_ui_scale(layout.frame.window_width, layout.frame.window_height)
+        .max(0.25);
+    let visible_panel_w_ui =
+        (layout.frame.window_width - layout.frame.scene_viewport.width).max(0.0) / ui;
+    // Stay in the top-right corner of the active scene viewport: at the outer screen edge
+    // during 100% mode, gliding smoothly beside the answer panel divider so the Settings
+    // gear button is never obscured.
+    let right_ui = (visible_panel_w_ui + HUD_INSET.x).max(edge_inset.x);
+    Vec2::new(right_ui, edge_inset.y)
+}
+
+/// Fixed 100 ms window FPS averager that updates the displayed value strictly once per window.
+#[derive(Resource, Debug, Default)]
+pub(crate) struct FpsCounterSampler {
+    elapsed_secs: f32,
+    frame_count: u32,
+    displayed_fps: Option<u32>,
+}
+
+impl FpsCounterSampler {
+    /// Averaging and refresh interval in seconds (100 ms).
+    pub(crate) const WINDOW_SECS: f32 = 0.1;
+    /// Tolerance for f32 accumulation rounding (e.g. `0.040 + 0.040 + 0.020 == 0.099999994`).
+    const WINDOW_EPSILON_SECS: f32 = 1e-5;
+
+    /// Resets accumulated frames and clears the last displayed sample (called when toggled off).
+    pub(crate) fn reset(&mut self) {
+        self.elapsed_secs = 0.0;
+        self.frame_count = 0;
+        self.displayed_fps = None;
+    }
+
+    /// Records one rendered frame delta (`dt_secs`) and returns `Some(avg_fps)` once the
+    /// accumulated window reaches `100 ms`.
+    pub(crate) fn record_frame(&mut self, dt_secs: f32) -> Option<u32> {
+        if !dt_secs.is_finite() || dt_secs <= 0.0 {
+            return None;
+        }
+        self.elapsed_secs += dt_secs;
+        self.frame_count += 1;
+        if self.elapsed_secs + Self::WINDOW_EPSILON_SECS >= Self::WINDOW_SECS {
+            let avg = (self.frame_count as f32 / self.elapsed_secs)
+                .round()
+                .clamp(0.0, 9999.0) as u32;
+            self.elapsed_secs = 0.0;
+            self.frame_count = 0;
+            self.displayed_fps = Some(avg);
+            Some(avg)
+        } else {
+            None
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn displayed_fps(&self) -> Option<u32> {
+        self.displayed_fps
+    }
 }
 
 #[derive(Component)]
@@ -130,6 +215,12 @@ struct HudFullscreenButton;
 
 #[derive(Component)]
 struct HudFullscreenIcon;
+
+#[derive(Component)]
+struct HudFpsBadge;
+
+#[derive(Component)]
+struct HudFpsText;
 
 /// Tracks desktop window maximized state across fullscreen transitions so exiting fullscreen
 /// restores maximization when the window was maximized beforehand (even across async OS
@@ -266,13 +357,17 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         #[cfg(not(target_arch = "wasm32"))]
         app.init_resource::<DesktopFullscreenState>();
+        app.init_resource::<FpsCounterSampler>();
 
-        app.add_systems(PostStartup, (spawn_top_hud, spawn_fullscreen_hud))
-            .add_systems(Update, (sync_top_hud, sync_fullscreen_hud))
-            .add_systems(
-                PostUpdate,
-                clear_sky_discs.before(bevy::ui::UiSystems::Prepare),
-            );
+        app.add_systems(
+            PostStartup,
+            (spawn_top_hud, spawn_fullscreen_hud, spawn_fps_hud),
+        )
+        .add_systems(Update, (sync_top_hud, sync_fullscreen_hud, sync_fps_hud))
+        .add_systems(
+            PostUpdate,
+            clear_sky_discs.before(bevy::ui::UiSystems::Prepare),
+        );
     }
 }
 
@@ -404,6 +499,94 @@ fn spawn_fullscreen_hud(mut commands: Commands, icons: Res<UiIcons>) {
                 Pickable::IGNORE,
             ));
         });
+}
+
+fn spawn_fps_hud(mut commands: Commands, config: Res<GameConfigResource>) {
+    let display = if config.0.fps_counter_enabled {
+        Display::Flex
+    } else {
+        Display::None
+    };
+
+    commands
+        .spawn((
+            Name::new("HudFpsBadge"),
+            HudFpsBadge,
+            Node {
+                position_type: PositionType::Absolute,
+                top: px(HUD_INSET.y),
+                right: px(HUD_INSET.x),
+                min_width: px(74.0),
+                padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
+                border: UiRect::all(Val::Px(1.5)),
+                border_radius: BorderRadius::all(Val::Px(10.0)),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                display,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.08, 0.11, 0.18, 0.64)),
+            BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.24)),
+            GlobalZIndex(600),
+            Pickable::IGNORE,
+        ))
+        .with_children(|badge| {
+            badge.spawn((
+                Name::new("HudFpsText"),
+                HudFpsText,
+                Text::new("-- FPS"),
+                ui_font_bold(15.0),
+                TextColor(Color::srgba(0.96, 0.98, 1.0, 0.96)),
+                Pickable::IGNORE,
+            ));
+        });
+}
+
+fn sync_fps_hud(
+    config: Res<GameConfigResource>,
+    layout: Res<LayoutState>,
+    real_time: Res<Time<Real>>,
+    mut sampler: ResMut<FpsCounterSampler>,
+    mut badge_q: Query<&mut Node, With<HudFpsBadge>>,
+    mut text_q: Query<&mut Text, With<HudFpsText>>,
+) {
+    let Ok(mut badge_node) = badge_q.single_mut() else {
+        return;
+    };
+
+    if !config.0.fps_counter_enabled {
+        if badge_node.display != Display::None {
+            badge_node.display = Display::None;
+            sampler.reset();
+            if let Ok(mut txt) = text_q.single_mut() {
+                txt.0 = "-- FPS".to_string();
+            }
+        }
+        return;
+    }
+
+    if badge_node.display != Display::Flex {
+        badge_node.display = Display::Flex;
+    }
+
+    let inset = live_fps_top_right_inset(&layout);
+    let right = px(inset.x);
+    let top = px(inset.y);
+    if badge_node.right != right {
+        badge_node.right = right;
+    }
+    if badge_node.top != top {
+        badge_node.top = top;
+    }
+
+    if let Some(avg_fps) = sampler.record_frame(real_time.delta_secs())
+        && let Ok(mut txt) = text_q.single_mut()
+    {
+        let next = format!("{avg_fps} FPS");
+        if txt.0 != next {
+            txt.0 = next;
+        }
+    }
 }
 
 /// Keep the avatar and stage clickable when a stopped clock puts a disc behind the name,
@@ -818,5 +1001,38 @@ mod tests {
         let (tab_top, tab_bot) = compute_hud_insets(tab_w, tab_h, true, 0.0, 0.0, 0.0, tab_scale);
         assert!((tab_top.x * tab_ui * tab_scale - 24.0).abs() < 0.5);
         assert_eq!(tab_top.x, tab_bot.x);
+    }
+
+    #[test]
+    fn fps_counter_sampler_averages_over_100ms_windows() {
+        use super::FpsCounterSampler;
+
+        let mut sampler = FpsCounterSampler::default();
+        assert_eq!(sampler.displayed_fps(), None);
+        // Ignore zero / negative / non-finite deltas.
+        assert_eq!(sampler.record_frame(0.0), None);
+        assert_eq!(sampler.record_frame(-0.016), None);
+        assert_eq!(sampler.record_frame(f32::NAN), None);
+
+        // 5 frames at 60 FPS (83.3 ms < 100 ms) do not trigger an update yet.
+        for _ in 0..5 {
+            assert_eq!(sampler.record_frame(1.0 / 60.0), None);
+        }
+        // 6th frame reaches 100.0 ms -> emits averaged 60 FPS.
+        assert_eq!(sampler.record_frame(1.0 / 60.0), Some(60));
+        assert_eq!(sampler.displayed_fps(), Some(60));
+
+        // Variable frame times summing to 100 ms: 40 ms + 40 ms + 20 ms = 3 frames / 0.1s = 30 FPS.
+        assert_eq!(sampler.record_frame(0.040), None);
+        assert_eq!(sampler.record_frame(0.040), None);
+        assert_eq!(sampler.record_frame(0.020), Some(30));
+        assert_eq!(sampler.displayed_fps(), Some(30));
+
+        // Reset clears displayed state and accumulated partial window.
+        assert_eq!(sampler.record_frame(0.060), None);
+        sampler.reset();
+        assert_eq!(sampler.displayed_fps(), None);
+        assert_eq!(sampler.record_frame(0.050), None);
+        assert_eq!(sampler.record_frame(0.050), Some(20));
     }
 }

@@ -37,6 +37,7 @@ pub enum SettingsTab {
     #[default]
     General,
     Interface,
+    Graphics,
 }
 
 /// Editable form state for creating or editing a child profile.
@@ -125,6 +126,7 @@ pub enum UiProfileAction {
     SetAnswerPanelWidth(u16),
     SetHintsEnabled(bool),
     SetRollerSteppersEnabled(bool),
+    SetFpsCounterEnabled(bool),
 }
 
 #[derive(Component)]
@@ -518,6 +520,16 @@ fn process_ui_profile_actions(
                 audio.write(AudioCueMessage(AudioCue::ButtonClick));
                 screen.dirty = true;
             }
+            UiProfileAction::SetFpsCounterEnabled(enabled) => {
+                config.0.fps_counter_enabled = *enabled;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_fps_counter_enabled(*enabled)
+                {
+                    warn!("Failed to save FPS counter setting: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
             UiProfileAction::SetAnswerPanelWidth(percent) => {
                 let width = snap_answer_panel_width_percent(*percent);
                 config.0.layout.answer_panel_width_percent = width;
@@ -580,7 +592,7 @@ fn rebuild_modal_ui_if_dirty(
     mut backdrop_q: Query<&mut Node, (With<ModalBackdropRoot>, Without<ModalCardBody>)>,
     mut body_q: Query<(Entity, Option<&Children>, &mut Node), With<ModalCardBody>>,
     settings_scroll: Query<(&SettingsTab, &ScrollPosition)>,
-    mut offsets: Local<[f32; 2]>,
+    mut offsets: Local<[f32; 3]>,
 ) {
     if !screen.dirty {
         return;
@@ -610,7 +622,7 @@ fn rebuild_modal_ui_if_dirty(
         return;
     }
     backdrop_node.display = Display::Flex;
-    // Keep the tabs stationary when the two pages have different content heights.
+    // Keep the tabs stationary when the settings pages have different content heights.
     (body_node.height, body_node.max_height) = if screen.active_modal == ActiveModal::Settings {
         (px(660), percent(88))
     } else {
@@ -636,6 +648,7 @@ fn rebuild_modal_ui_if_dirty(
                     SettingsTab::Interface => {
                         spawn_interface_settings(scroll, &registry, &active_scene, &i18n, &config)
                     }
+                    SettingsTab::Graphics => spawn_graphics_settings(scroll, &i18n, &config),
                 });
                 card.commands()
                     .entity(area)
@@ -1243,6 +1256,11 @@ fn spawn_settings_tabs(
                 "SettingsInterfaceTab",
                 "settings-tab-interface",
             ),
+            (
+                SettingsTab::Graphics,
+                "SettingsGraphicsTab",
+                "settings-tab-graphics",
+            ),
         ] {
             let active = tab == selected;
             tabs.spawn((
@@ -1251,6 +1269,7 @@ fn spawn_settings_tabs(
                     flex_basis: px(0),
                     flex_grow: 1.,
                     min_height: px(48),
+                    padding: UiRect::axes(px(8), px(4)),
                     border: UiRect::all(px(2)),
                     border_radius: BorderRadius::all(px(14)),
                     justify_content: JustifyContent::Center,
@@ -1282,7 +1301,7 @@ fn spawn_settings_tabs(
             .with_children(|button| {
                 button.spawn((
                     Text::new(i18n.0.tr(key)),
-                    ui_font_bold(19.),
+                    ui_font_bold(18.),
                     TextColor(if active {
                         Color::WHITE
                     } else {
@@ -1523,6 +1542,26 @@ fn spawn_interface_settings(
             step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
             choices: &[20, 25, 30, 35, 40, 45, 50],
             target: PercentTargetBtn::PanelWidth,
+        },
+    );
+}
+
+fn spawn_graphics_settings(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    config: &GameConfigResource,
+) {
+    spawn_toggle_card(
+        scroll,
+        i18n,
+        ToggleCardSpec {
+            name: "FpsCounterSwitch",
+            badge: "FPS",
+            badge_font: 15.,
+            title_key: "settings-fps-title",
+            desc_key: "settings-fps-desc",
+            enabled: config.0.fps_counter_enabled,
+            on_toggle: UiProfileAction::SetFpsCounterEnabled,
         },
     );
 }
