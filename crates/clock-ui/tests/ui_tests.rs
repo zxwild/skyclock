@@ -481,7 +481,7 @@ fn settings_tabs_group_cards_and_restore_the_page_on_back() {
         .open_modal(ActiveModal::Settings);
     app.update();
 
-    assert!(find(app.world_mut(), "SettingsGraphicsTab").is_none());
+    assert!(find(app.world_mut(), "SettingsGraphicsTab").is_some());
     let cards = |world: &mut World| {
         let area = find(world, "ModalScrollArea").unwrap();
         world
@@ -1041,6 +1041,9 @@ fn web_graphics_tab_selects_one_resolution_and_shares_it_between_profiles() {
     click(app.world_mut(), "SettingsGraphicsTab");
     app.update();
     assert!(find(app.world_mut(), "HintsSwitch").is_none());
+    assert!(find(app.world_mut(), "FpsCounterSwitch").is_some());
+    click(app.world_mut(), "FpsCounterSwitch");
+    app.update();
     let choices = [
         ("settings-resolution-high", High),
         ("settings-resolution-medium", Medium),
@@ -1070,6 +1073,7 @@ fn web_graphics_tab_selects_one_resolution_and_shares_it_between_profiles() {
         )
         .unwrap();
         assert_eq!(saved.render_resolution(), value);
+        assert_eq!(saved.fps_counter_enabled(), Some(true));
     }
     click(app.world_mut(), "settings-resolution-medium");
     app.update();
@@ -1079,4 +1083,78 @@ fn web_graphics_tab_selects_one_resolution_and_shares_it_between_profiles() {
     click(app.world_mut(), "SettingsGeneralTab");
     app.update();
     assert!(find(app.world_mut(), "ResolutionCard").is_none());
+}
+
+#[test]
+fn graphics_tab_toggles_top_right_fps_counter_and_persists() {
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+
+    {
+        let mut pm = app.world_mut().resource_mut::<ProfileManagerResource>();
+        if pm.0.active_profile_id().is_none() {
+            pm.0.create_profile("Mia", "fox").unwrap();
+        }
+    }
+    app.world_mut()
+        .resource_mut::<UiScreenState>()
+        .open_modal(ActiveModal::Settings);
+    app.update();
+
+    let badge_entity = find(app.world_mut(), "HudFpsBadge").expect("HudFpsBadge should exist");
+    let text_entity = find(app.world_mut(), "HudFpsText").expect("HudFpsText should exist");
+    assert_eq!(
+        app.world().get::<Node>(badge_entity).unwrap().display,
+        Display::None,
+        "FPS badge should be hidden by default"
+    );
+
+    assert!(find(app.world_mut(), "SettingsGraphicsTab").is_some());
+    click(app.world_mut(), "SettingsGraphicsTab");
+    app.update();
+    assert!(
+        find(app.world_mut(), "FpsCounterSwitch").is_some(),
+        "FpsCounterSwitch should live in the Graphics tab"
+    );
+
+    assert!(find(app.world_mut(), "ResolutionCard").is_none());
+    click(app.world_mut(), "FpsCounterSwitch");
+    // ManualDuration is 50 ms per update: 2 updates reach the 100 ms averaging window -> 20 FPS.
+    app.update();
+    app.update();
+    app.update();
+
+    let badge_node = app.world().get::<Node>(badge_entity).unwrap();
+    assert_eq!(badge_node.display, Display::Flex);
+    assert!(
+        matches!(badge_node.right, Val::Px(r) if r > 0.0)
+            && matches!(badge_node.top, Val::Px(t) if t > 0.0),
+        "FPS badge must be anchored at top-right: right={:?}, top={:?}",
+        badge_node.right,
+        badge_node.top
+    );
+    assert_eq!(
+        app.world().get::<Text>(text_entity).unwrap().0,
+        "20 FPS",
+        "100 ms average over 50 ms frames should report 20 FPS"
+    );
+
+    // Persisted on disk across reload.
+    let saved = ProfileManager::load_or_init(
+        JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+        "en",
+    )
+    .unwrap();
+    assert_eq!(saved.fps_counter_enabled(), Some(true));
+
+    // Toggling OFF hides the badge and resets text.
+    click(app.world_mut(), "FpsCounterSwitch");
+    app.update();
+    app.update();
+    assert_eq!(
+        app.world().get::<Node>(badge_entity).unwrap().display,
+        Display::None
+    );
+    assert_eq!(app.world().get::<Text>(text_entity).unwrap().0, "-- FPS");
 }

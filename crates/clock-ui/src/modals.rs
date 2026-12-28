@@ -132,6 +132,7 @@ pub enum UiProfileAction {
     SetResolution(RenderResolution),
     SetHintsEnabled(bool),
     SetRollerSteppersEnabled(bool),
+    SetFpsCounterEnabled(bool),
 }
 
 #[derive(Component)]
@@ -552,6 +553,16 @@ fn process_ui_profile_actions(
                 audio.write(AudioCueMessage(AudioCue::ButtonClick));
                 screen.dirty = true;
             }
+            UiProfileAction::SetFpsCounterEnabled(enabled) => {
+                config.0.fps_counter_enabled = *enabled;
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_fps_counter_enabled(*enabled)
+                {
+                    warn!("Failed to save FPS counter setting: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
             UiProfileAction::SetAnswerPanelWidth(percent) => {
                 let width = snap_answer_panel_width_percent(*percent);
                 config.0.layout.answer_panel_width_percent = width;
@@ -664,7 +675,7 @@ fn rebuild_modal_ui_if_dirty(
                     &i18n.0.tr("button-back"),
                     ActiveModal::None,
                 );
-                spawn_settings_tabs(card, &i18n, tab, resolution.is_some());
+                spawn_settings_tabs(card, &i18n, tab);
                 let area = spawn_modal_scroll_body(card, |scroll| match tab {
                     SettingsTab::General => {
                         spawn_general_settings(scroll, profiles.as_deref(), &i18n, &config, &icons)
@@ -674,8 +685,9 @@ fn rebuild_modal_ui_if_dirty(
                     }
                     SettingsTab::Graphics => {
                         if let Some(value) = &resolution {
-                            spawn_graphics_settings(scroll, &i18n, value.0);
+                            spawn_resolution_card(scroll, &i18n, value.0);
                         }
+                        spawn_fps_counter_card(scroll, &i18n, &config);
                     }
                 });
                 card.commands()
@@ -1265,7 +1277,6 @@ fn spawn_settings_tabs(
     card: &mut ChildSpawnerCommands,
     i18n: &LocalizationResource,
     selected: SettingsTab,
-    graphics_available: bool,
 ) {
     card.spawn(Node {
         width: percent(100),
@@ -1292,9 +1303,6 @@ fn spawn_settings_tabs(
                 "settings-tab-graphics",
             ),
         ] {
-            if tab == SettingsTab::Graphics && !graphics_available {
-                continue;
-            }
             let active = tab == selected;
             tabs.spawn((
                 Name::new(name),
@@ -1302,6 +1310,7 @@ fn spawn_settings_tabs(
                     flex_basis: px(0),
                     flex_grow: 1.,
                     min_height: px(48),
+                    padding: UiRect::axes(px(8), px(4)),
                     border: UiRect::all(px(2)),
                     border_radius: BorderRadius::all(px(14)),
                     justify_content: JustifyContent::Center,
@@ -1333,7 +1342,7 @@ fn spawn_settings_tabs(
             .with_children(|button| {
                 button.spawn((
                     Text::new(i18n.0.tr(key)),
-                    ui_font_bold(19.),
+                    ui_font_bold(18.),
                     TextColor(if active {
                         Color::WHITE
                     } else {
@@ -1346,7 +1355,7 @@ fn spawn_settings_tabs(
     });
 }
 
-fn spawn_graphics_settings(
+fn spawn_resolution_card(
     scroll: &mut ChildSpawnerCommands,
     i18n: &LocalizationResource,
     selected: RenderResolution,
@@ -1698,6 +1707,26 @@ fn spawn_interface_settings(
             step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
             choices: &[20, 25, 30, 35, 40, 45, 50],
             target: PercentTargetBtn::PanelWidth,
+        },
+    );
+}
+
+fn spawn_fps_counter_card(
+    scroll: &mut ChildSpawnerCommands,
+    i18n: &LocalizationResource,
+    config: &GameConfigResource,
+) {
+    spawn_toggle_card(
+        scroll,
+        i18n,
+        ToggleCardSpec {
+            name: "FpsCounterSwitch",
+            badge: "FPS",
+            badge_font: 15.,
+            title_key: "settings-fps-title",
+            desc_key: "settings-fps-desc",
+            enabled: config.0.fps_counter_enabled,
+            on_toggle: UiProfileAction::SetFpsCounterEnabled,
         },
     );
 }

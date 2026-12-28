@@ -522,6 +522,9 @@ pub struct GameConfig {
     /// Whether to show `−` and `+` stepper buttons on the answer panel rollers.
     #[serde(default = "default_true")]
     pub roller_steppers_enabled: bool,
+    /// Whether to show the live FPS counter overlay in the top-right corner.
+    #[serde(default)]
+    pub fps_counter_enabled: bool,
     pub day_periods: DayPeriodConfig,
     pub diurnal: DiurnalConfig,
     pub layout: LayoutConfig,
@@ -537,6 +540,7 @@ impl Default for GameConfig {
             default_scene: "desert".to_string(),
             hints_enabled: false,
             roller_steppers_enabled: true,
+            fps_counter_enabled: false,
             day_periods: DayPeriodConfig::default(),
             diurnal: DiurnalConfig::default(),
             layout: LayoutConfig::default(),

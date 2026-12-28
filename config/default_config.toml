@@ -9,6 +9,8 @@ default_scene = "desert"
 hints_enabled = false
 # Show − and + stepper buttons above/below answer rollers until changed in Settings.
 roller_steppers_enabled = true
+# Show averaged FPS counter in the top-right corner until toggled in Graphics settings.
+fps_counter_enabled = false
 
 [day_periods]
 # Centralized 12-hour Day / Night boundaries shared by all scenes and 12h answer checking.

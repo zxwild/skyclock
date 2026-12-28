@@ -1166,6 +1166,9 @@ fn all_bundled_locales_have_complete_key_parity() {
         "settings-title",
         "settings-tab-general",
         "settings-tab-interface",
+        "settings-tab-graphics",
+        "settings-fps-title",
+        "settings-fps-desc",
         "settings-hints-title",
         "settings-hints-desc",
         "settings-steppers-title",
@@ -1452,6 +1455,36 @@ fn roller_steppers_default_on_and_persist_in_saves() {
     mgr.set_roller_steppers_enabled(false).unwrap();
     let reloaded = ProfileManager::load_or_init(storage, "en").unwrap();
     assert_eq!(reloaded.roller_steppers_enabled(), Some(false));
+}
+
+#[test]
+fn fps_counter_defaults_off_and_persists_in_saves() {
+    let source = fs::read_to_string(workspace_root().join("config/default_config.toml")).unwrap();
+    assert!(!GameConfig::default().fps_counter_enabled);
+    assert!(
+        !GameConfig::from_toml_str(&source)
+            .unwrap()
+            .fps_counter_enabled
+    );
+    assert!(
+        !GameConfig::from_toml_str(&source.replace("fps_counter_enabled = false", ""))
+            .unwrap()
+            .fps_counter_enabled
+    );
+    let enabled_cfg = GameConfig::from_toml_str(
+        &source.replace("fps_counter_enabled = false", "fps_counter_enabled = true"),
+    )
+    .unwrap();
+    assert!(enabled_cfg.fps_counter_enabled);
+
+    let tmp = TempDir::new().unwrap();
+    let paths = StoragePaths::from_root(tmp.path());
+    let storage = JsonFileStorage::new(paths);
+    let mut mgr = ProfileManager::load_or_init(storage.clone(), "en").unwrap();
+    assert_eq!(mgr.fps_counter_enabled(), None);
+    mgr.set_fps_counter_enabled(true).unwrap();
+    let reloaded = ProfileManager::load_or_init(storage, "en").unwrap();
+    assert_eq!(reloaded.fps_counter_enabled(), Some(true));
 }
 
 #[test]

@@ -170,6 +170,9 @@ pub struct SaveData {
     /// None follows the installation default (`true`) until explicitly toggled in Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roller_steppers_enabled: Option<bool>,
+    /// None follows the installation default (`false`) until explicitly toggled in Graphics settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fps_counter_enabled: Option<bool>,
     /// Saved answer-mode clock scale percentage (`50..=120`, default `100`).
     #[serde(default = "default_answer_clock_scale_percent")]
     pub answer_clock_scale_percent: u16,
@@ -193,6 +196,7 @@ impl SaveData {
             global_language: default_language.into(),
             hints_enabled: None,
             roller_steppers_enabled: None,
+            fps_counter_enabled: None,
             answer_clock_scale_percent: DEFAULT_ANSWER_CLOCK_SCALE_PERCENT,
             answer_panel_width_percent: DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
             render_resolution: RenderResolution::default(),
@@ -452,6 +456,15 @@ impl<S: ProfileStorage> ProfileManager<S> {
 
     pub fn set_render_resolution(&mut self, value: RenderResolution) -> CoreResult<()> {
         self.data.render_resolution = value;
+        self.save()
+    }
+
+    pub fn fps_counter_enabled(&self) -> Option<bool> {
+        self.data.fps_counter_enabled
+    }
+
+    pub fn set_fps_counter_enabled(&mut self, enabled: bool) -> CoreResult<()> {
+        self.data.fps_counter_enabled = Some(enabled);
         self.save()
     }
 

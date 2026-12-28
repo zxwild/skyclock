@@ -110,6 +110,9 @@ pub fn apply_saved_preferences(
         if let Some(enabled) = mgr.roller_steppers_enabled() {
             config.roller_steppers_enabled = enabled;
         }
+        if let Some(enabled) = mgr.fps_counter_enabled() {
+            config.fps_counter_enabled = enabled;
+        }
     }
 }
 
