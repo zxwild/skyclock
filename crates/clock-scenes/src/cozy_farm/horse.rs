@@ -1,5 +1,6 @@
 //! A grazing bay mare. Positions are in hoof space, except for the poll and jaw.
 use super::{Art, ease, hash, line};
+use crate::art::coat;
 use bevy::prelude::*;
 
 pub(super) const SHOULDER: Vec2 = vec2(-39., 76.);
@@ -25,35 +26,6 @@ pub(super) fn pose(t: f32, win: f32) -> Pose {
         flick: 0.3 * (t * 9.).sin() * ease((t * 1.9).cos() * 3. - 1.95),
         chew: (1. - alert) * (0.5 + 0.5 * (t * 8.).sin()),
         tail: 0.06 + 0.069 * (t * 2.).sin() + 0.5 * ease((t * 1.5).sin() * 3. - 2.),
-    }
-}
-
-// Interpolate the two contours together. A separate strip above the muscle
-// line carries the highlight over the croup, withers and cheek.
-fn coat(a: &mut Art, points: &[(f32, f32, f32)], colors: [u32; 3]) {
-    let last = points.len() - 1;
-    let knot = |i: usize| {
-        let (x, y, z) = points[i.min(last)];
-        vec3(x, y, z)
-    };
-    let sample = |j: usize| {
-        let i = j / 5;
-        let t = (j % 5) as f32 * 0.2;
-        let (p, q, r, s) = (knot(i.saturating_sub(1)), knot(i), knot(i + 1), knot(i + 2));
-        q + (r - p + ((2. * p - 5. * q + 4. * r - s) + (3. * (q - r) + s - p) * t) * t) * (0.5 * t)
-    };
-    for k in 0..2 {
-        a.ribbon(
-            (0..=5 * last).map(|j| {
-                let v = sample(j);
-                let p = vec2(v.x, v.y);
-                let q = vec2(v.x, v.z);
-                let ridge = p.lerp(q, 0.29);
-                if k == 0 { (p, ridge) } else { (ridge, q) }
-            }),
-            colors[k],
-            colors[k + 1],
-        );
     }
 }
 

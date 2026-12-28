@@ -8,7 +8,7 @@ use std::f32::consts::PI;
 
 /// Quadratic B-splines interpolate the position and radius together. Each
 /// pair of spans shares its endpoint and tangent, including through forks.
-fn trunk_sections(path: &[(f32, f32, f32)]) -> Vec<(Vec2, Vec2)> {
+pub(crate) fn trunk_sections(path: &[(f32, f32, f32)]) -> Vec<(Vec2, Vec2)> {
     let knot = |i: usize| {
         let (x, y, width) = path[i];
         vec3(x, y, width)

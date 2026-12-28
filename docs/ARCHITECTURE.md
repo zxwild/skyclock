@@ -139,7 +139,13 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden, North Pole and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+
+### Fairy Forest
+
+[Fairy Forest](../crates/clock-scenes/src/fairy_forest.rs) caches the two distant groves, framing trees, spring, roe deer and near banks on first entry. The branches follow the same smooth splines as Japanese Garden. Bark coordinates follow each limb. A shared botanical atlas supplies the leaf clusters, oak twigs, grasses and fern fronds. The [forest shader](../crates/clock-scenes/src/forest.wgsl) uses a periodic noise tile for drifting mist, moving sunlight and ripples.
+
+The spring and the deer move inward as the viewport narrows. The deer raises her head on a correct answer while fireflies rise from the spring. On a correction the falling oak leaf and the two ripples share a landing point and a contact time. Both celestial bodies follow the shared orbit.
 
 ### North Pole
 

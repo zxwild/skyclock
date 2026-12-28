@@ -33,7 +33,7 @@ impl Art {
         .with_inserted_indices(Indices::U32(self.indices))
     }
 
-    fn vertex(&mut self, p: Vec2, uv: Vec2, c: [f32; 4]) -> u32 {
+    pub(super) fn vertex(&mut self, p: Vec2, uv: Vec2, c: [f32; 4]) -> u32 {
         let index = self.points.len() as u32;
         self.points.push([p.x, p.y, 0.]);
         self.uv.push(uv.to_array());
@@ -143,7 +143,7 @@ impl Art {
         }
     }
 
-    fn strip(&mut self, i: u32) {
+    pub(super) fn strip(&mut self, i: u32) {
         self.triangle(i - 3, i - 2, i);
         self.triangle(i - 3, i, i - 1);
     }
@@ -272,4 +272,33 @@ pub(super) fn sun() -> Mesh {
     });
     a.poly(&outline, 0xfffee8);
     a.mesh()
+}
+
+// Interpolate the two contours together. A separate strip above the muscle
+// line carries the highlight over the croup, withers and cheek.
+pub(super) fn coat(a: &mut Art, points: &[(f32, f32, f32)], colors: [u32; 3]) {
+    let last = points.len() - 1;
+    let knot = |i: usize| {
+        let (x, y, z) = points[i.min(last)];
+        vec3(x, y, z)
+    };
+    let sample = |j: usize| {
+        let i = j / 5;
+        let t = (j % 5) as f32 * 0.2;
+        let (p, q, r, s) = (knot(i.saturating_sub(1)), knot(i), knot(i + 1), knot(i + 2));
+        q + (r - p + ((2. * p - 5. * q + 4. * r - s) + (3. * (q - r) + s - p) * t) * t) * (0.5 * t)
+    };
+    for k in 0..2 {
+        a.ribbon(
+            (0..=5 * last).map(|j| {
+                let v = sample(j);
+                let p = vec2(v.x, v.y);
+                let q = vec2(v.x, v.z);
+                let ridge = p.lerp(q, 0.29);
+                if k == 0 { (p, ridge) } else { (ridge, q) }
+            }),
+            colors[k],
+            colors[k + 1],
+        );
+    }
 }

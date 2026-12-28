@@ -662,8 +662,8 @@ fn spawn_procedural_clock(
         reflectance: 0.16,
         ..default()
     });
-    let oak_moss_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.22, 0.60, 0.30),
+    let oak_carving_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.84, 0.57, 0.25),
         metallic: 0.02,
         perceptual_roughness: 0.76,
         reflectance: 0.14,
@@ -691,27 +691,8 @@ fn spawn_procedural_clock(
         ..default()
     });
 
-    let oak_growth_ring_1 = meshes.add(build_radial_gradient_ring_mesh(
-        FACE_RADIUS * 0.22,
-        FACE_RADIUS * 0.27,
-        [0.64, 0.46, 0.26, 0.10],
-        [0.64, 0.46, 0.26, 0.0],
-        72,
-    ));
-    let oak_growth_ring_2 = meshes.add(build_radial_gradient_ring_mesh(
-        FACE_RADIUS * 0.43,
-        FACE_RADIUS * 0.49,
-        [0.60, 0.43, 0.24, 0.09],
-        [0.60, 0.43, 0.24, 0.0],
-        72,
-    ));
-    let oak_growth_ring_3 = meshes.add(build_radial_gradient_ring_mesh(
-        FACE_RADIUS * 0.66,
-        FACE_RADIUS * 0.73,
-        [0.58, 0.40, 0.22, 0.08],
-        [0.58, 0.40, 0.22, 0.0],
-        72,
-    ));
+    let oak_grain = meshes.add(build_oak_grain());
+    let oak_carving = meshes.add(build_oak_carving());
     let oak_vignette_mesh = meshes.add(build_radial_gradient_ring_mesh(
         FACE_RADIUS * 0.46,
         FACE_RADIUS * 0.945,
@@ -1268,27 +1249,6 @@ fn spawn_procedural_clock(
                     let (ux, uy) = HandAngles::cw_to_unit_vec2(angle_cw);
                     let r = FACE_RADIUS * 1.052;
                     let rot = Quat::from_rotation_z(HandAngles::cw_to_z_rotation(angle_cw));
-                    // OakWoodland: lush moss cushion + gleaming golden amber drop on bark rim.
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::OakWoodland),
-                        Mesh3d(oak_moss_tuft_mesh.clone()),
-                        MeshMaterial3d(oak_moss_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 11.4)
-                            .with_rotation(rot)
-                            .with_scale(Vec3::new(1.35, 0.85, 0.45)),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-                    dial.spawn((
-                        DialStyleOrnament(ClockDialStyle::OakWoodland),
-                        Mesh3d(oak_amber_drop_mesh.clone()),
-                        MeshMaterial3d(oak_amber_mat.clone()),
-                        Transform::from_xyz(ux * r, uy * r, 13.0)
-                            .with_scale(Vec3::new(1.0, 1.0, 0.60)),
-                        Visibility::Hidden,
-                        layer.clone(),
-                    ));
-
                     // AquariumPearl: brass-ringed mother-of-pearl porthole rivets between minute numerals.
                     dial.spawn((
                         DialStyleOrnament(ClockDialStyle::AquariumPearl),
@@ -1388,11 +1348,19 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
-                // OakWoodland concentric annual growth rings + warm oak vignette + recessed rim shadow.
+                dial.spawn((
+                    Name::new("OakCarving"),
+                    DialStyleOrnament(ClockDialStyle::OakWoodland),
+                    Mesh3d(oak_carving),
+                    MeshMaterial3d(oak_carving_mat),
+                    Transform::default(),
+                    Visibility::Hidden,
+                    layer.clone(),
+                ));
+
+                // Fine growth rings, warm oak vignette and recessed rim shadow.
                 for (name, ring_mesh, z_off) in [
-                    ("OakGrowthRing1", oak_growth_ring_1, 0.16_f32),
-                    ("OakGrowthRing2", oak_growth_ring_2, 0.20),
-                    ("OakGrowthRing3", oak_growth_ring_3, 0.24),
+                    ("OakGrowthRings", oak_grain, 0.16_f32),
                     ("OakVignette", oak_vignette_mesh, 0.30),
                     ("OakInnerBezelShadow", recessed_shadow_mesh.clone(), 0.52),
                 ] {
@@ -2657,7 +2625,7 @@ fn animate_clock_3d_spin_and_feedback(
     let rim = match extras.dial_style {
         ClockDialStyle::FrostCrystal => POLAR_RIM_RADIUS,
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
-        ClockDialStyle::DesertCarved => DESERT_RIM_RADIUS,
+        ClockDialStyle::DesertCarved | ClockDialStyle::OakWoodland => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,
         ClockDialStyle::Sakura | ClockDialStyle::Harvest => TURNED_RIM_RADIUS,
@@ -3865,6 +3833,79 @@ fn sakura_inlays() -> (Mesh, Mesh, Mesh) {
             .expect("pollen");
     }
     (wood, brass, shell)
+}
+
+/// Follow the same undulations across successive annual rings. Keep the
+/// grain pale and inside the hour figures. The camera faces positive Z normals.
+fn build_oak_grain() -> Mesh {
+    const N: u32 = 112;
+    let mut points = Vec::new();
+    let mut colors = Vec::new();
+    let mut indices = Vec::new();
+    for i in 1..=14 {
+        let k = i as f32;
+        let base = points.len() as u32;
+        for j in 0..=N {
+            let angle = j as f32 * TAU / N as f32;
+            let dir = Vec2::from_angle(angle);
+            let r = 16.
+                + 10. * k
+                + 1.8 * (k * 1.43).sin()
+                + 3. * (3. * angle + 0.08 * k).sin()
+                + 1.4 * (7. * angle - 0.23 * k).cos()
+                + 0.54 * (13. * angle).sin();
+            let tone = 0.098 + 0.044 * (angle * 2. + k).cos();
+            for (offset, alpha) in [(0., tone), (1.9 + 0.6 * (k + angle).sin(), 0.)] {
+                points.push((dir * (r + offset)).extend(0.).to_array());
+                colors.push([0.33, 0.14, 0.039, alpha]);
+            }
+            if j < N {
+                let a = base + 2 * j;
+                indices.extend([a, a + 1, a + 3, a, a + 3, a + 2]);
+            }
+        }
+    }
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0., 0., 1.]; points.len()])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+    .with_inserted_indices(Indices::U32(indices))
+}
+
+/// A pair of carved oak leaves and a small acorn between each pair of labels.
+fn build_oak_carving() -> Mesh {
+    let mut rim = build_bezel_ring_mesh(277., 279., 1.8, 112).translated_by(Vec3::Z * 8.3);
+    let leaf = build_symmetric_hand_mesh(
+        &[
+            (0., 0.6),
+            (4., 2.7),
+            (5., 1.6),
+            (8., 3.3),
+            (9., 2.1),
+            (12., 2.8),
+            (16., 0.23),
+        ],
+        1.1,
+    );
+    for i in 0..12 {
+        let rot = Quat::from_rotation_z((i as f32 + 0.5) * TAU / 12.);
+        let center = rot * vec3(0., 261., 12.);
+        for side in [-1., 1.] {
+            let tilt = rot * Quat::from_rotation_z(side * 1.21);
+            rim.merge(&leaf.clone().rotated_by(tilt).translated_by(center))
+                .expect("oak leaf");
+        }
+        let acorn = Sphere::new(3.3)
+            .mesh()
+            .uv(10, 6)
+            .scaled_by(vec3(1., 1.49, 0.5));
+        rim.merge(&acorn.rotated_by(rot).translated_by(center + Vec3::Z))
+            .expect("acorn");
+    }
+    rim
 }
 
 /// Turned wood, a sawtooth skyline and twelve enamel flowers between the minute labels.

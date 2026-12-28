@@ -1,8 +1,8 @@
 use crate::{
     beach::BEACH_SCENE_ID, cozy_farm::COZY_FARM_SCENE_ID, desert::DESERT_SCENE_ID,
-    japanese_garden::JAPANESE_GARDEN_SCENE_ID, maya_jungle::MAYA_JUNGLE_SCENE_ID,
-    mountains::MOUNTAINS_SCENE_ID, north_pole::NORTH_POLE_SCENE_ID, railway::RAILWAY_SCENE_ID,
-    spaceport::SPACEPORT_SCENE_ID,
+    fairy_forest::FAIRY_FOREST_SCENE_ID, japanese_garden::JAPANESE_GARDEN_SCENE_ID,
+    maya_jungle::MAYA_JUNGLE_SCENE_ID, mountains::MOUNTAINS_SCENE_ID,
+    north_pole::NORTH_POLE_SCENE_ID, railway::RAILWAY_SCENE_ID, spaceport::SPACEPORT_SCENE_ID,
 };
 use bevy::{anti_alias::fxaa::Fxaa, prelude::*};
 use clock_engine::{
@@ -64,6 +64,7 @@ fn update_sampling(
             | SPACEPORT_SCENE_ID
             | COZY_FARM_SCENE_ID
             | JAPANESE_GARDEN_SCENE_ID
+            | FAIRY_FOREST_SCENE_ID
     );
     for (entity, mut msaa, dial, fxaa, saved) in &mut cameras {
         if filtered && saved.is_none() {

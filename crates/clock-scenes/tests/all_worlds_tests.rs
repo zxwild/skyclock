@@ -18,7 +18,7 @@ use clock_scenes::aquarium::{
     AQUARIUM_SCENE_ID, AQUARIUM_SKY_PALETTE, AquariumScenePlugin, aquarium_clock_theme,
 };
 use clock_scenes::beach::{BEACH_SCENE_ID, BEACH_SKY_PALETTE, BeachScenePlugin, beach_clock_theme};
-use clock_scenes::castle::CastleScenePlugin;
+use clock_scenes::castle::{CASTLE_SCENE_ID, CastleScenePlugin};
 use clock_scenes::cozy_farm::{
     COZY_FARM_SCENE_ID, COZY_FARM_SKY_PALETTE, CozyFarmScenePlugin, cozy_farm_clock_theme,
 };
@@ -420,6 +420,8 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         COZY_FARM_SCENE_ID,
         NORTH_POLE_SCENE_ID,
         MOUNTAINS_SCENE_ID,
+        FAIRY_FOREST_SCENE_ID,
+        CASTLE_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
         RAILWAY_SCENE_ID,
@@ -444,6 +446,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         let expected = match id {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
+            CASTLE_SCENE_ID => ClockDialStyle::CastleRoyal,
             MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
             NORTH_POLE_SCENE_ID => ClockDialStyle::FrostCrystal,
             COZY_FARM_SCENE_ID => ClockDialStyle::Harvest,
@@ -463,6 +466,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
                 | RAILWAY_SCENE_ID
                 | SPACEPORT_SCENE_ID
                 | JAPANESE_GARDEN_SCENE_ID
+                | FAIRY_FOREST_SCENE_ID
                 | NORTH_POLE_SCENE_ID
                 | COZY_FARM_SCENE_ID
         );
@@ -514,6 +518,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
 
 #[test]
 fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
+    check_rim(FAIRY_FOREST_SCENE_ID, &["OakOuterBarkStep", "OakCarving"]);
     check_rim(NORTH_POLE_SCENE_ID, &["PolarGlass", "PolarFrost"]);
     check_rim(COZY_FARM_SCENE_ID, &["HarvestOak", "HarvestBrass"]);
     check_rim(JAPANESE_GARDEN_SCENE_ID, &["SakuraLacquer", "SakuraBrass"]);
