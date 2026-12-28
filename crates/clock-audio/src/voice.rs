@@ -238,16 +238,16 @@ impl Timbre {
                 release_sec: 0.20,
             },
             Self::Shakuhachi => AdsrSpec {
-                attack_sec: 0.076,
-                decay_sec: 0.15,
-                sustain_level: 0.71,
-                release_sec: 0.24,
+                attack_sec: 0.058,
+                decay_sec: 0.19,
+                sustain_level: 0.79,
+                release_sec: 0.23,
             },
             Self::Koto => AdsrSpec {
-                attack_sec: 0.003,
-                decay_sec: 0.36,
-                sustain_level: 0.05,
-                release_sec: 0.30,
+                attack_sec: 0.002,
+                decay_sec: 0.58,
+                sustain_level: 0.23,
+                release_sec: 0.34,
             },
             Self::NylonGuitar => AdsrSpec {
                 attack_sec: 0.004,
@@ -658,28 +658,46 @@ impl Voice {
                 lp * 0.84
             }
             Timbre::Shakuhachi => {
-                // The attack rises into tune as the octave fades, leaving a hollow fifth.
-                let onset = (-self.age_sec * 13.0).exp();
-                let vibrato = (self.age_sec * 4.7 * TAU).sin()
-                    * ((self.age_sec - 0.14) * 3.1).clamp(0.0, 1.0);
-                let pitch = freq * (1.0 - 0.013 * onset + 0.0048 * vibrato);
+                // Rise into pitch, then let a slow yuri develop only on held notes.
+                let onset = (-self.age_sec * 19.).exp();
+                let swell = ((self.age_sec - 0.14) * 2.9).clamp(0., 1.);
+                let yuri = (TAU * self.age_sec * (4.1 + 0.45 * swell)).sin() * swell;
+                let pitch = freq * (1. - 0.022 * onset + 0.006 * yuri);
                 self.phase = (self.phase + pitch * dt * TAU).rem_euclid(TAU);
-                let tone = 0.76 * self.phase.sin()
-                    + (0.075 + 0.24 * onset) * (2.0 * self.phase).sin()
-                    + 0.105 * (3.0 * self.phase).sin();
-                tone * (1.0 + 0.045 * vibrato)
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                let third = 2. * second * c - s;
+                let edge = 0.115 + 0.32 * onset + 0.055 * yuri;
+                (0.71 * s
+                    + edge * second
+                    + 0.094 * third
+                    + (0.04 + onset * 0.12) * (2. * third * c - second))
+                    * (1. + 0.064 * yuri)
             }
             Timbre::Koto => {
-                // Crisp silk-string Japanese koto: bright plectrum pluck + subtle initial pitch bend.
-                let bend = 1.0 + 0.012 * (-self.age_sec * 24.0).exp();
-                self.phase = (self.phase + freq * bend * dt * TAU).rem_euclid(TAU);
-                let bright = (-self.age_sec * 8.0).exp();
-                let string =
-                    0.58 * warm_additive_saw(self.phase) + 0.42 * (2.0 * self.phase).sin() * bright;
-                let (lp, _, _) =
-                    self.filter
-                        .process(string, 620.0 + 4200.0 * bright, 0.20, sample_rate);
-                lp * 1.08
+                // A hard plectrum excites the upper partials first. The slightly
+                // stretched third partial and the open string ring on together.
+                let pick = (-self.age_sec * 38.).exp();
+                let ring = (-self.age_sec * 6.).exp();
+                // Press the string behind the bridge briefly on sustained notes.
+                let press = (1. - ((self.age_sec - 0.38) * 4.).abs()).max(0.)
+                    * ((self.duration_sec - 0.5) * 4.).clamp(0., 1.);
+                let step = TAU * freq * dt * (1. + 0.011 * pick + 0.012 * press);
+                self.phase = (self.phase + step).rem_euclid(TAU);
+                self.phase2 = (self.phase2 + 3.006 * step).rem_euclid(TAU);
+                let (s, c) = self.phase.sin_cos();
+                let second = 2. * s * c;
+                let third = 2. * second * c - s;
+                let fourth = 2. * third * c - second;
+                let fifth = 2. * fourth * c - third;
+                let sixth = 2. * fifth * c - fourth;
+                let seventh = 2. * sixth * c - fifth;
+                let eighth = 2. * seventh * c - sixth;
+                0.48 * s
+                    + (0.115 + 0.23 * ring) * second
+                    + (0.066 + 0.165 * ring) * self.phase2.sin()
+                    + ring * (0.15 * fourth + 0.102 * fifth + 0.07 * sixth)
+                    + pick * (0.13 * seventh + 0.136 * eighth + 0.1 * (2. * eighth * c - seventh))
             }
             Timbre::NylonGuitar => {
                 // The high partials fade faster than the string and soundboard.

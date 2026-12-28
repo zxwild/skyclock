@@ -1212,6 +1212,53 @@ fn transfer_orbit_has_distinct_launch_and_hold_signals() {
 }
 
 #[test]
+fn garden_theme_returns_on_both_instruments_and_resolves_to_the_tonic() {
+    let profile = clock_audio::music::japanese_garden_scene_profile();
+    let notes = &profile.rich_loop.as_ref().unwrap().notes;
+    let line: Vec<_> = notes
+        .iter()
+        .filter(|n| n.role == LoopVoiceRole::Melody)
+        .map(|n| n.note)
+        .collect();
+    assert_eq!(profile.scale, [0, 2, 5, 7, 9]);
+    for n in notes.iter().filter(|n| n.role != LoopVoiceRole::Percussion) {
+        let degree = (n.note.midi as i32 - profile.root_midi).rem_euclid(12);
+        assert!(profile.scale.contains(&degree), "{n:?}");
+    }
+
+    // A single singable line, including the held A across the bar line.
+    assert!(
+        line.windows(2)
+            .all(|pair| { pair[0].start_sec + pair[0].duration_sec <= pair[1].start_sec })
+    );
+    let call = |start: f32, voice| {
+        line.iter()
+            .filter(|n| (start..start + 3.).contains(&n.start_sec))
+            .map(|n| {
+                assert_eq!(n.timbre, voice);
+                (n.start_sec - start, n.midi, n.duration_sec)
+            })
+            .collect::<Vec<_>>()
+    };
+    let opening = call(0., Timbre::Shakuhachi);
+    assert_eq!(opening.len(), 7);
+    assert!(opening[2].0 + opening[2].2 > 1.5);
+    assert_eq!(opening, call(6., Timbre::Koto));
+    assert_eq!(opening, call(18., Timbre::Shakuhachi));
+    let tonic = profile.root_midi as f32;
+    let peaks: Vec<_> = line.iter().filter(|n| n.midi == tonic + 12.).collect();
+    assert_eq!(peaks.len(), 1);
+    assert!((12.0..18.0).contains(&peaks[0].start_sec));
+    assert_eq!(line.last().unwrap().midi, tonic);
+    assert!(
+        profile
+            .victory_march
+            .windows(3)
+            .any(|run| { run.iter().zip(&opening).all(|(n, motif)| n.midi == motif.1) })
+    );
+}
+
+#[test]
 fn pond_score_follows_the_koi_jump_and_has_a_quiet_correction() {
     let profile = clock_audio::music::japanese_garden_scene_profile();
     let win = &profile.victory_march;
