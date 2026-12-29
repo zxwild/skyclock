@@ -11,7 +11,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-use clock_core::{CelestialBodyState, GameLoopPhase, SceneId, SceneMetadata};
+use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
     AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
@@ -27,6 +27,7 @@ use materials::{
 };
 
 use crate::desert_shaders::{DesertMoonMaterial, DesertMoonUniform};
+use crate::orbit::{COASTAL_RADIUS as MOON_RADIUS, SkyOrbit};
 use crate::particles::{ParticleBurstMessage, ParticleShape};
 use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyPalette, blend_phase_color};
 
@@ -36,7 +37,6 @@ const SKY_W: f32 = 1920.0;
 const SKY_H: f32 = 420.0;
 const SKY_TOP: f32 = 368.0;
 const SKY_CENTER_Y: f32 = SKY_TOP - SKY_H * 0.5;
-const MOON_RADIUS: f32 = 34.0;
 
 /// Diurnal WGSL sky palette tailored for the Mediterranean Azure Coast world.
 pub const BEACH_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
@@ -543,47 +543,6 @@ fn scene_half_width(layout: &LayoutState) -> f32 {
     (aspect * WORLD_HEIGHT * 0.5).clamp(360.0, 960.0)
 }
 
-struct SkyOrbit {
-    radii: Vec2,
-    horizon: f32,
-    radius: f32,
-    dial_radius: f32,
-}
-
-impl SkyOrbit {
-    fn from_layout(layout: &LayoutState, half_w: f32) -> Self {
-        let dial_radius =
-            layout.clock_world_scale * clock_engine::viewport::BASE_CLOCK_DIAMETER * 0.5;
-        let side_gap = (half_w - dial_radius) * 0.5;
-        let radius = (MOON_RADIUS * (half_w / 450.0).clamp(0.66, 1.0)).min(side_gap.max(14.0));
-        let rx = (half_w * 0.74)
-            .max(320.0)
-            .min((half_w - radius - 9.0).max(200.0));
-        let clearance = dial_radius + radius + 6.0;
-        let horizon = 104.0_f32.max((clearance * clearance - rx * rx).max(0.0).sqrt());
-        let peak = ((WORLD_HEIGHT * 0.5 + dial_radius) * 0.5).max(268.0);
-        Self {
-            radii: vec2(rx, (peak - horizon).max(40.0)),
-            horizon,
-            radius,
-            dial_radius,
-        }
-    }
-
-    fn opacity(body: CelestialBodyState) -> f32 {
-        ((body.elevation + 0.14) / 0.24).clamp(0.0, 1.0)
-    }
-
-    fn position(&self, body: CelestialBodyState) -> Vec2 {
-        vec2(body.azimuth_x, body.elevation) * self.radii + Vec2::Y * self.horizon
-    }
-
-    fn scale(&self, position: Vec2) -> f32 {
-        let gap = (position.length() - self.dial_radius).min(WORLD_HEIGHT * 0.5 - position.y);
-        (self.radius.min(0.9 * gap.max(0.0)) / MOON_RADIUS).clamp(0.35, 1.0)
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 fn animate_beach(
     time: Res<Time>,
@@ -611,7 +570,11 @@ fn animate_beach(
     let twilight = (morning + evening).clamp(0.0, 1.0);
 
     let half_w = scene_half_width(&layout);
-    let orbit = SkyOrbit::from_layout(&layout, half_w);
+    let orbit = SkyOrbit::coastal(
+        half_w,
+        layout.clock_world_scale * clock_engine::viewport::BASE_CLOCK_DIAMETER * 0.5,
+        104.,
+    );
     let sun_alpha = SkyOrbit::opacity(d.sun);
     let moon_alpha = SkyOrbit::opacity(d.moon);
     let sun_pos = orbit.position(d.sun);
@@ -853,7 +816,7 @@ fn animate_beach(
             BeachLayer::Sun => {
                 tr.translation.x = sun_pos.x;
                 tr.translation.y = sun_pos.y;
-                tr.scale = Vec3::splat(orbit.scale(sun_pos));
+                tr.scale = Vec3::splat((orbit.disc_radius(sun_pos) / MOON_RADIUS).clamp(0.35, 1.));
                 *vis = if sun_visible {
                     Visibility::Visible
                 } else {
@@ -863,7 +826,7 @@ fn animate_beach(
             BeachLayer::Moon => {
                 tr.translation.x = moon_pos.x;
                 tr.translation.y = moon_pos.y;
-                tr.scale = Vec3::splat(orbit.scale(moon_pos));
+                tr.scale = Vec3::splat((orbit.disc_radius(moon_pos) / MOON_RADIUS).clamp(0.35, 1.));
                 *vis = if moon_visible {
                     Visibility::Visible
                 } else {

@@ -782,21 +782,21 @@ fn spawn_procedural_clock(
 
     // Materials & meshes for CastleRoyal (forged wrought-iron & royal-gold tower clock).
     let castle_iron_step_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.24, 0.27, 0.34),
+        base_color: Color::srgb(0.155, 0.168, 0.18),
         metallic: 0.62,
         perceptual_roughness: 0.42,
         reflectance: 0.50,
         ..default()
     });
     let castle_gold_bevel_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.90, 0.72, 0.28),
+        base_color: Color::srgb(0.83, 0.62, 0.31),
         metallic: 0.48,
-        perceptual_roughness: 0.24,
+        perceptual_roughness: 0.39,
         reflectance: 0.60,
         ..default()
     });
     let castle_sapphire_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.10, 0.22, 0.48),
+        base_color: Color::srgb(0.09, 0.19, 0.30),
         metallic: 0.20,
         perceptual_roughness: 0.34,
         reflectance: 0.48,

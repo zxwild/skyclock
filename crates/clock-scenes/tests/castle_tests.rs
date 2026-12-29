@@ -91,9 +91,9 @@ fn castle_wgsl_sky_palette_is_distinct_and_diurnally_synchronized() {
     let u_night =
         CASTLE_SKY_PALETTE.evaluate_uniform(&night, 2.0, 0.5, 2400.0, 1080.0, 345.0, 270.0, -18.0);
 
-    // Castle has zero desert heat shimmer and higher highland cloud density.
+    // Keep the cloud layer translucent at midday, with no heat shimmer.
     assert_eq!(u_day.atmosphere.y, 0.0);
-    assert!(u_day.atmosphere.z > 0.5);
+    assert!((0.35..=0.5).contains(&u_day.atmosphere.z));
     assert!(u_day.zenith_color.blue > u_night.zenith_color.blue * 5.0);
     assert!((u_night.atmosphere.w - 0.5).abs() < 1e-4);
 }
@@ -172,7 +172,7 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
     );
 
     // 3. Switch to Medieval Castle via animated curtain -> old Desert SceneRoot despawns,
-    //    CastleSceneRoot spawns, and ClockTheme switches to wrought pewter Castle theme!
+    //    CastleSceneRoot spawns, and ClockTheme switches to forged iron Castle theme!
     app.world_mut()
         .write_message(SwitchSceneRequest(SceneId::new(CASTLE_SCENE_ID)));
     for _ in 0..12 {
@@ -214,6 +214,31 @@ fn desert_and_castle_plugins_swap_seamlessly_through_curtain_with_fireworks() {
     };
     assert!(root_names.contains(&"CastleSceneRoot".to_string()));
     assert!(!root_names.contains(&"DesertSceneRoot".to_string()));
+
+    // On a second visit the castle reuses its geometry and materials.
+    let towers = |world: &mut World| {
+        let mut ids = world
+            .query::<(&Mesh2d, &MeshMaterial2d<CastleStoneMaterial>)>()
+            .iter(world)
+            .map(|(mesh, material)| (mesh.0.id(), material.0.id()))
+            .collect::<Vec<_>>();
+        ids.sort_unstable();
+        ids
+    };
+    let first = towers(app.world_mut());
+    assert_eq!(first.len(), 8);
+    for scene in [DESERT_SCENE_ID, CASTLE_SCENE_ID] {
+        app.world_mut()
+            .write_message(SwitchSceneRequest(SceneId::new(scene)));
+        for _ in 0..12 {
+            app.update();
+        }
+        assert_eq!(
+            app.world().resource::<ActiveScene>().current,
+            SceneId::new(scene)
+        );
+    }
+    assert_eq!(first, towers(app.world_mut()));
 
     // 4. Advance to AwaitingAnswer in Castle and submit right answer -> launches royal fireworks!
     for _ in 0..18 {
@@ -270,6 +295,11 @@ fn castle_procedural_meshes_and_wgsl_shaders_are_valid() {
 
     for (name, wgsl, struct_name) in [
         (
+            "castle_detail.wgsl",
+            include_str!("../src/castle_detail.wgsl"),
+            "struct Detail",
+        ),
+        (
             "castle_stone.wgsl",
             include_str!("../src/castle_stone.wgsl"),
             "CastleStoneUniform",
@@ -285,11 +315,17 @@ fn castle_procedural_meshes_and_wgsl_shaders_are_valid() {
             "CastleWaterUniform",
         ),
     ] {
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let module = naga::front::wgsl::parse_str(wgsl)
+            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(wgsl)));
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap();
         assert!(wgsl.contains("@group(2) @binding(0)"), "{name} bind group");
         assert!(wgsl.contains("@fragment"), "{name} fragment entry");
         assert!(wgsl.contains(struct_name), "{name} uniform struct");
         assert!(
-            wgsl.contains("@location(2) uv: vec2<f32>"),
+            wgsl.contains("@location(2) uv: vec2<f32>") || wgsl.contains("@location(2) uv: vec2f"),
             "{name} must declare explicit Bevy 0.20 VertexOutput with @location(2) uv"
         );
         let code: String = wgsl

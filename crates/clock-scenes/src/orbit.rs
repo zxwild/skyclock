@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use clock_core::CelestialBodyState;
 use clock_engine::viewport::WORLD_HEIGHT;
+pub(crate) const COASTAL_RADIUS: f32 = 34.;
 pub(crate) const MOON_RADIUS: f32 = 35.;
 
 /// The sun, crescent and both shader halos share one projection of the game clock.
@@ -13,15 +14,47 @@ pub(crate) struct SkyOrbit {
 
 impl SkyOrbit {
     pub(crate) fn new(half: f32, dial_radius: f32, min_horizon: f32) -> Self {
-        // In a tight view, leave the upper left corner free for the compact profile.
-        let side_gap = (half - dial_radius) * 0.5;
-        let radius = (MOON_RADIUS * (half / 450.).clamp(0.66, 1.)).min(side_gap.max(14.));
-        let rx = (half * 0.76).max(345.).min(half - radius - 9.);
+        Self::project(
+            half,
+            dial_radius,
+            min_horizon,
+            MOON_RADIUS,
+            (half * 0.76).max(345.),
+            265.,
+        )
+    }
+
+    // Sunny Beach and Medieval Castle share the same arc, with a skyline
+    // chosen by each scene. Keep the crest above even a tall skyline.
+    pub(crate) fn coastal(half: f32, dial_radius: f32, min_horizon: f32) -> Self {
+        let mut orbit = Self::project(
+            half,
+            dial_radius,
+            min_horizon,
+            COASTAL_RADIUS,
+            (half * 0.74).max(320.),
+            268.,
+        );
+        orbit.radii.y = orbit.radii.y.max(40.);
+        orbit
+    }
+
+    fn project(
+        half: f32,
+        dial_radius: f32,
+        min_horizon: f32,
+        nominal: f32,
+        reach: f32,
+        min_peak: f32,
+    ) -> Self {
+        let gap = (half - dial_radius) * 0.5;
+        let radius = (nominal * (half / 450.).clamp(0.66, 1.)).min(gap.max(14.));
+        let rx = reach.min(half - radius - 9.);
         // Raise both ends together when a narrow viewport leaves little space beside the dial.
         let clearance = dial_radius + radius + 6.;
         let horizon = min_horizon.max((clearance * clearance - rx * rx).max(0.).sqrt());
-        let peak = ((WORLD_HEIGHT * 0.5 + dial_radius) * 0.5).max(265.);
-        SkyOrbit {
+        let peak = ((WORLD_HEIGHT * 0.5 + dial_radius) * 0.5).max(min_peak);
+        Self {
             radii: vec2(rx, peak - horizon),
             horizon,
             radius,
@@ -38,9 +71,13 @@ impl SkyOrbit {
     }
 
     pub(crate) fn scale(&self, position: Vec2) -> f32 {
+        self.disc_radius(position) / MOON_RADIUS
+    }
+
+    pub(crate) fn disc_radius(&self, position: Vec2) -> f32 {
         // At high clock zoom, fit the disc into the gap above the rim without bending its path.
         let gap = (position.length() - self.dial_radius).min(WORLD_HEIGHT * 0.5 - position.y);
-        self.radius.min(0.9 * gap.max(0.)) / MOON_RADIUS
+        self.radius.min(0.9 * gap.max(0.))
     }
 }
 

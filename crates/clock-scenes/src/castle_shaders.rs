@@ -22,11 +22,15 @@ pub struct CastleStoneUniform {
 pub struct CastleStoneMaterial {
     #[uniform(0)]
     pub data: CastleStoneUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub tile: Handle<Image>,
 }
 
 impl Default for CastleStoneMaterial {
     fn default() -> Self {
         Self {
+            tile: default(),
             data: CastleStoneUniform {
                 lit_stone: LinearRgba::rgb(0.66, 0.64, 0.62),
                 shade_stone: LinearRgba::rgb(0.32, 0.34, 0.42),
@@ -44,6 +48,9 @@ impl Material2d for CastleStoneMaterial {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("castle_stone.wgsl")).with_source("embedded"),
         )
+    }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
     }
 }
 
@@ -86,6 +93,9 @@ impl Material2d for CastleRoofMaterial {
             AssetPath::from_path_buf(embedded_path!("castle_roof.wgsl")).with_source("embedded"),
         )
     }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
+    }
 }
 
 /// Uniform uploaded each frame to [`castle_water.wgsl`](../src/castle_water.wgsl).
@@ -95,9 +105,9 @@ pub struct CastleWaterUniform {
     pub deep_tint: LinearRgba,
     pub glint_color: LinearRgba,
     pub torch_reflect: LinearRgba,
-    /// `x` = elapsed_secs, `y` = daylight, `z` = azimuth_x, `w` = celebration_boost.
+    /// `x` = elapsed_secs, `y` = daylight, `z` = light x in world units, `w` = celebration_boost.
     pub params: Vec4,
-    /// `x` = night_glow, `y` = mist_dim, `z` = ripple_scale, `w` = unused.
+    /// `x` = night_glow, `y` = mist, `z` = gate anchor, `w` = bridge span.
     pub details: Vec4,
 }
 
@@ -106,11 +116,15 @@ pub struct CastleWaterUniform {
 pub struct CastleWaterMaterial {
     #[uniform(0)]
     pub data: CastleWaterUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub tile: Handle<Image>,
 }
 
 impl Default for CastleWaterMaterial {
     fn default() -> Self {
         Self {
+            tile: default(),
             data: CastleWaterUniform {
                 shallow_tint: LinearRgba::rgb(0.24, 0.52, 0.68),
                 deep_tint: LinearRgba::rgb(0.09, 0.24, 0.42),
@@ -135,6 +149,37 @@ impl Material2d for CastleWaterMaterial {
     }
 }
 
+/// Indexed scenery with directional light and a separate alpha atlas for foliage.
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
+pub(crate) struct Detail {
+    #[uniform(0)]
+    pub tint: LinearRgba,
+    #[uniform(0)]
+    pub haze: LinearRgba,
+    /// Surface, light azimuth, daylight, covered dial radius squared.
+    #[uniform(0)]
+    pub light: Vec4,
+    #[texture(1)]
+    #[sampler(2)]
+    pub tile: Handle<Image>,
+    #[texture(3)]
+    #[sampler(4)]
+    pub leaves: Handle<Image>,
+    #[uniform(5)]
+    pub sky: crate::sky_shader::DiurnalSkyUniform,
+}
+
+impl Material2d for Detail {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Path(
+            AssetPath::from_path_buf(embedded_path!("castle_detail.wgsl")).with_source("embedded"),
+        )
+    }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
+    }
+}
+
 /// Plugin embedding all custom Medieval Castle WGSL shaders and registering their 2D pipelines.
 pub struct CastleShadersPlugin;
 
@@ -143,7 +188,9 @@ impl Plugin for CastleShadersPlugin {
         embedded_asset!(app, "castle_stone.wgsl");
         embedded_asset!(app, "castle_roof.wgsl");
         embedded_asset!(app, "castle_water.wgsl");
+        embedded_asset!(app, "castle_detail.wgsl");
         app.add_plugins((
+            Material2dPlugin::<Detail>::default(),
             Material2dPlugin::<CastleStoneMaterial>::default(),
             Material2dPlugin::<CastleRoofMaterial>::default(),
             Material2dPlugin::<CastleWaterMaterial>::default(),

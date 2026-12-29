@@ -460,6 +460,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         let filtered = matches!(
             id,
             BEACH_SCENE_ID
+                | CASTLE_SCENE_ID
                 | MAYA_JUNGLE_SCENE_ID
                 | MOUNTAINS_SCENE_ID
                 | DESERT_SCENE_ID
