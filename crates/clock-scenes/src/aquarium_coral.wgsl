@@ -1,84 +1,83 @@
-// Procedural coral reef branch WGSL shader:
-// cylindrical volume shading, porous polyp micro-texture, warm sunlit tips by day,
-// and pulsing fluorescent coral bioluminescence at dusk/night and celebration!
-// Metal-safe: zero pow() calls and strictly ascending smoothstep() ranges.
-
-struct CoralVertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-};
-
-struct AquariumCoralUniform {
-    day_color: vec4<f32>,
-    tip_color: vec4<f32>,
-    biolum_color: vec4<f32>,
-    shade_color: vec4<f32>,
-    // x = daylight [0..1], y = biolum_strength [0..1.4], z = elapsed_secs, w = phase
-    params: vec4<f32>,
-    // x = azimuth_x [-1..1], y = celebration, z = wrong_dim, w = pore_scale
-    style: vec4<f32>,
-};
-
-@group(2) @binding(0)
-var<uniform> coral: AquariumCoralUniform;
-
-fn hash21(p: vec2<f32>) -> f32 {
-    var q = fract(p * vec2<f32>(127.1, 311.7));
-    q += dot(q, q + 41.27);
-    return fract(q.x * q.y);
+struct VertexOutput {
+    @location(0) world:vec4f,
+    @location(2) uv:vec2f,
+    @location(4) ink:vec4f,
 }
+struct AquariumCoralUniform {
+    tint:vec4f, haze:vec4f, params:vec4f, style:vec4f,
+}
+@group(2) @binding(0) var<uniform> reef:AquariumCoralUniform;
+@group(2) @binding(1) var flow:texture_2d<f32>;
+@group(2) @binding(2) var linear_repeat:sampler;
 
-fn value_noise(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), u.x),
-        mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), u.x),
-        u.y
-    );
+fn skin(uv:vec2f,kind:f32)->vec3f {
+    let y=2.*uv.y-1.;
+    let x=uv.x;
+    let ink=vec3f(0.005,0.008,0.021);
+    var rgb=vec3f(1.,0.21,0.009);
+    if kind<8.5 {
+        let band=min(abs(x-0.12+0.023*y)-0.042,
+            min(abs(x-0.424-0.052*y*y+0.026*y)-0.069,abs(x-0.727-0.047*y*y)-0.061));
+        rgb=mix(rgb,ink,1.-smoothstep(0.019,0.032,band));
+        rgb=mix(rgb,vec3f(0.86,0.95,1.),1.-smoothstep(-0.01,0.008,band));
+    }else if kind<9.5 {
+        let stripe=abs(uv.y-0.51+0.37*sin(x*2.94))-0.088;
+        let island=length((uv-vec2f(0.43,0.47))*vec2f(0.93,0.74))-0.22;
+        let marking=min(stripe,island);
+        let blue=vec3f(0.015,0.23,0.97);
+        rgb=mix(blue,ink,1.-smoothstep(-0.008,0.016,marking));
+        rgb=mix(rgb,blue,1.-smoothstep(0.093,0.113,length((uv-vec2f(0.46,0.5))*vec2f(0.93,0.8))));
+        rgb=mix(rgb,vec3f(1.,0.68,0.018),1.-smoothstep(0.,0.025,x-0.21+abs(y)*0.21));
+    }else{
+        let rib=abs(fract((x+0.12*y)*11.)-0.5);
+        rgb=mix(vec3f(1.,0.62,0.035),vec3f(1.,0.96,0.7),smoothstep(0.27,0.48,rib));
+        rgb=mix(rgb,ink,1.-smoothstep(0.053,0.071,abs(x-0.814-0.098*y)));
+        let spot=length((uv-vec2f(0.36,0.21))*vec2f(1.,0.68));
+        rgb=mix(rgb,vec3f(1.),1.-smoothstep(0.096,0.106,spot));
+        rgb=mix(rgb,ink,1.-smoothstep(0.073,0.083,spot));
+    }
+    let facing=sqrt(max(0.,1.-y*y));
+    rgb*=0.18+0.83*facing-0.17*y;
+    let shine=1.-smoothstep(0.,0.23,abs(y+0.51));
+    return rgb+vec3f(0.18,0.26,0.27)*shine*shine*sin(x*3.14);
 }
 
 @fragment
-fn fragment(in: CoralVertexOutput) -> @location(0) vec4<f32> {
-    let u = clamp(in.uv.x, 0.0, 1.0);
-    let v = clamp(in.uv.y, 0.0, 1.0);
-    let daylight = coral.params.x;
-    let biolum = coral.params.y;
-    let time_s = coral.params.z;
-    let phase = coral.params.w;
-    let sun_x = coral.style.x;
-    let pore_scale = max(coral.style.w, 1.0);
-
-    // Cylindrical rounding across branch width (u in [0..1]).
-    let cx = (u - 0.5) * 2.0;
-    let cz = sqrt(max(1.0 - min(cx * cx * 0.85, 0.90), 0.10));
-    let nrm = normalize(vec3<f32>(cx * 0.82, 0.28 + (v - 0.5) * 0.22, cz));
-    let light_dir = normalize(vec3<f32>(sun_x * 0.65, 0.68, 0.58));
-    let ndl = clamp(dot(nrm, light_dir), 0.0, 1.0);
-
-    // Porous coral polyp texture.
-    let p_n = value_noise(vec2<f32>(u * 14.0 * pore_scale + phase, v * 20.0 * pore_scale));
-    let polyp = smoothstep(0.56, 0.84, p_n);
-    let pore = 1.0 - smoothstep(0.18, 0.42, p_n);
-
-    // Blend base coral color toward bright growing tips near v -> 1.0.
-    let base_col = mix(coral.day_color.rgb, coral.tip_color.rgb, smoothstep(0.45, 0.96, v));
-    let shaded = mix(coral.shade_color.rgb, base_col, 0.36 + 0.64 * ndl) * (0.90 + 0.16 * polyp - 0.12 * pore);
-
-    // Gentle grounding near seabed attachment (v -> 0.0) and ambient darkening at night.
-    var col = shaded * (0.68 + 0.32 * smoothstep(0.0, 0.24, v)) * mix(0.38, 1.0, daylight);
-
-    // Pulsing fluorescent coral bioluminescence at dusk/night & celebration!
-    let pulse = 0.78 + 0.22 * sin(time_s * 1.9 + phase);
-    let glow_eff = clamp(biolum * pulse * (1.0 - coral.style.z * 0.65) + coral.style.y * 0.52, 0.0, 1.5);
-    if (glow_eff > 0.01) {
-        let tip_glow = smoothstep(0.38, 0.98, v) * 0.88 + 0.16;
-        let polyp_glow = polyp * 0.75;
-        col += coral.biolum_color.rgb * (tip_glow + polyp_glow) * glow_eff * 0.68;
+fn fragment(in: VertexOutput) -> @location(0) vec4f {
+    let p=in.world.xy;
+    if dot(p,p)<reef.style.z {discard;}
+    let kind=reef.params.x;
+    let t=reef.params.z;
+    let day=reef.params.y;
+    let night=reef.style.w;
+    var pigment=in.ink.rgb;
+    if kind>7.5 && pigment.r<0. {pigment=skin(in.uv,kind);}
+    var rgb=pigment*reef.tint.rgb;
+    var alpha=in.ink.a;
+    if kind<0.5 {
+        return vec4f(rgb,alpha);
     }
-
-    return vec4<f32>(col, 1.0);
+    let q=p*vec2f(0.0021,0.0038);
+    let drift=textureSampleLevel(flow,linear_repeat,q-vec2f(t*0.016,0.005*t),0.);
+    if kind<1.5 {
+        let haze=smoothstep(-240.,-36.,p.y);
+        let ray=textureSampleLevel(flow,linear_repeat,vec2f(p.x*0.0017-0.005*t,0.00053*p.y+0.004*t),0.).g;
+        rgb=mix(reef.haze.rgb*0.64,rgb,0.43+0.19*haze);
+        rgb+=vec3f(0.002,0.087,0.108)*haze*(0.23+0.47*drift.b+0.83*ray*ray)*day;
+    }else if kind>4.5 && kind<6.5 {
+        rgb=pigment*vec3f(0.69,0.93,1.)*(0.84+night*0.48);
+        if kind<5.5 {alpha*=0.64+0.35*night;}
+    }else{
+        let lit=textureSampleLevel(flow,linear_repeat,q*1.34+drift.gb*0.053+vec2f(0.,0.017*t),0.);
+        let light=0.76+0.32*drift.b+0.33*lit.r+0.14*reef.style.x;
+        rgb*=light;
+        if kind>3.5 && kind<4.5 {
+            rgb+=pigment*vec3f(0.33,0.57,0.82)*night*(0.7+0.23*drift.g);
+        }
+        if kind>6.5 {
+            rgb+=pigment*night*0.13;
+        }
+        rgb+=vec3f(0.,0.009,0.017)*(1.-night*0.72);
+    }
+    return vec4f(rgb,alpha);
 }

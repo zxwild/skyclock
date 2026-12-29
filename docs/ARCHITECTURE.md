@@ -139,7 +139,11 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Medieval Castle, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Aquarium View, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Medieval Castle, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+
+### Aquarium View
+
+[Aquarium View](../crates/clock-scenes/src/aquarium.rs) frames a shallow reef on both sides of the dial. The Sun and crescent follow the coastal orbit behind the islands. A single periodic texture supplies the light patterns on the water, sand, corals and swimmers. The scene caches this texture, its indexed geometry and material handles on the first visit. Each fish and its tail share a moving pivot at the tail stock. A correct answer releases two streams of bubbles. A missed answer sends a soft wave down through the water.
 
 ### Medieval Castle
 

@@ -723,21 +723,21 @@ fn spawn_procedural_clock(
 
     // Materials & meshes for AquariumPearl (mother-of-pearl & turquoise-brass porthole clock).
     let aqua_porthole_step_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.11, 0.44, 0.54),
+        base_color: Color::srgb(0.075, 0.235, 0.27),
         metallic: 0.34,
         perceptual_roughness: 0.36,
         reflectance: 0.48,
         ..default()
     });
     let aqua_pearl_collar_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.86, 0.95, 0.97),
+        base_color: Color::srgb(0.82, 0.89, 0.87),
         metallic: 0.18,
         perceptual_roughness: 0.26,
         reflectance: 0.56,
         ..default()
     });
     let aqua_pearl_rivet_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.98, 0.97, 0.92),
+        base_color: Color::srgb(0.99, 0.86, 0.63),
         metallic: 0.16,
         perceptual_roughness: 0.18,
         reflectance: 0.66,
@@ -2625,7 +2625,9 @@ fn animate_clock_3d_spin_and_feedback(
     let rim = match extras.dial_style {
         ClockDialStyle::FrostCrystal => POLAR_RIM_RADIUS,
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
-        ClockDialStyle::DesertCarved | ClockDialStyle::OakWoodland => DESERT_RIM_RADIUS,
+        ClockDialStyle::DesertCarved
+        | ClockDialStyle::OakWoodland
+        | ClockDialStyle::AquariumPearl => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,
         ClockDialStyle::Sakura | ClockDialStyle::Harvest => TURNED_RIM_RADIUS,

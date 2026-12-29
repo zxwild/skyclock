@@ -90,6 +90,12 @@ fn aquarium_procedural_meshes_and_wgsl_shaders_are_valid() {
             "AquariumCoralUniform",
         ),
     ] {
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let module = naga::front::wgsl::parse_str(wgsl)
+            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(wgsl)));
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap();
         assert!(wgsl.contains("@group(2) @binding(0)"), "{name} bind group");
         assert!(wgsl.contains("@fragment"), "{name} fragment entry");
         assert!(wgsl.contains(struct_name), "{name} uniform struct");
@@ -106,7 +112,7 @@ fn aquarium_procedural_meshes_and_wgsl_shaders_are_valid() {
 }
 
 #[test]
-fn aquarium_scene_spawns_pearl_porthole_clock_shaders_and_celebration_bubbles() {
+fn aquarium_scene_spawns_pearl_porthole_and_responds_to_both_answers() {
     let cfg = fast_config();
     let i18n = LocalizationManager::from_entries(
         &[(
@@ -224,4 +230,41 @@ fn aquarium_scene_spawns_pearl_porthole_clock_shaders_and_celebration_bubbles() 
         particle_count >= 40,
         "expected aquarium celebration bubble burst, got {particle_count}"
     );
+
+    // On the next round a wrong hour sets off a fading underwater wave.
+    for _ in 0..60 {
+        app.update();
+        if app.world().resource::<GameLoopState>().phase == GameLoopPhase::AwaitingAnswer {
+            break;
+        }
+    }
+    let next = app
+        .world()
+        .resource::<GameClockState>()
+        .target
+        .to_12h(&cfg.day_periods);
+    app.world_mut()
+        .write_message(SubmitAnswerRequest(PlayerAnswer::TwelveHour {
+            hour: next.hour % 12 + 1,
+            minute: next.minute,
+            second: None,
+            period: next.period,
+        }));
+    let wave = |app: &App| {
+        app.world()
+            .resource::<Assets<AquariumWaterMaterial>>()
+            .iter()
+            .find(|(_, m)| m.data.details.z == 0.)
+            .unwrap()
+            .1
+            .data
+            .details
+            .x
+    };
+    assert_eq!(wave(&app), 0.);
+    app.update();
+    app.update();
+    let initial = wave(&app);
+    app.update();
+    assert!(wave(&app) > 0. && wave(&app) < initial);
 }

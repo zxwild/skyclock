@@ -1,3 +1,4 @@
+use crate::sky_shader::{DiurnalSkyMaterial, DiurnalSkyUniform};
 use bevy::asset::{AssetPath, embedded_asset, embedded_path};
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
@@ -13,7 +14,7 @@ pub struct AquariumWaterUniform {
     pub surface_color: LinearRgba,
     /// `x` = elapsed_secs, `y` = daylight, `z` = sun/moon azimuth_x, `w` = celebration_boost.
     pub params: Vec4,
-    /// `x` = mist_dim, `y` = surface_v, `z` = caustic_strength, `w` = unused.
+    /// `x` = wave strength, `y` = light x, `z` = sky pass, `w` = covered dial radius squared.
     pub details: Vec4,
 }
 
@@ -22,11 +23,18 @@ pub struct AquariumWaterUniform {
 pub struct AquariumWaterMaterial {
     #[uniform(0)]
     pub data: AquariumWaterUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub flow: Handle<Image>,
+    #[uniform(3)]
+    pub sky: DiurnalSkyUniform,
 }
 
 impl Default for AquariumWaterMaterial {
     fn default() -> Self {
         Self {
+            flow: default(),
+            sky: DiurnalSkyMaterial::default().data,
             data: AquariumWaterUniform {
                 shallow_tint: LinearRgba::rgb(0.18, 0.72, 0.88),
                 deep_tint: LinearRgba::rgb(0.06, 0.34, 0.52),
@@ -60,20 +68,24 @@ pub struct AquariumSandUniform {
     pub haze_color: LinearRgba,
     /// `x` = azimuth_x, `y` = daylight, `z` = elapsed_secs, `w` = celebration_boost.
     pub params: Vec4,
-    /// `x` = wave_freq, `y` = wave_phase, `z` = distance_haze, `w` = pearl_glow_strength.
+    /// `x` = bank index, `y` = wave strength, `z` = distance haze, `w` = covered dial radius squared.
     pub contour: Vec4,
 }
 
-/// Custom 2D WGSL material for underwater coral sand with projected animated caustics & pearl bounce.
+/// Rippled banks with moving light focused by the surface.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 pub struct AquariumSandMaterial {
     #[uniform(0)]
     pub data: AquariumSandUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub flow: Handle<Image>,
 }
 
 impl Default for AquariumSandMaterial {
     fn default() -> Self {
         Self {
+            flow: default(),
             data: AquariumSandUniform {
                 lit_sand: LinearRgba::rgb(0.90, 0.80, 0.58),
                 shade_sand: LinearRgba::rgb(0.46, 0.50, 0.48),
@@ -92,41 +104,30 @@ impl Material2d for AquariumSandMaterial {
             AssetPath::from_path_buf(embedded_path!("aquarium_sand.wgsl")).with_source("embedded"),
         )
     }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
+    }
 }
 
 /// Uniform uploaded each frame to [`aquarium_coral.wgsl`](../src/aquarium_coral.wgsl).
-#[derive(ShaderType, Debug, Clone, Copy)]
+#[derive(ShaderType, Debug, Clone, Copy, Default)]
 pub struct AquariumCoralUniform {
-    pub day_color: LinearRgba,
-    pub tip_color: LinearRgba,
-    pub biolum_color: LinearRgba,
-    pub shade_color: LinearRgba,
-    /// `x` = daylight, `y` = biolum_strength, `z` = elapsed_secs, `w` = phase.
+    pub tint: LinearRgba,
+    pub haze: LinearRgba,
+    /// Surface index, daylight, time, azimuth.
     pub params: Vec4,
-    /// `x` = azimuth_x, `y` = celebration, `z` = wrong_dim, `w` = pore_scale.
+    /// Celebration, wave strength, covered dial radius squared, night.
     pub style: Vec4,
 }
 
-/// Custom 2D WGSL material for shaded porous branching corals with fluorescent night bioluminescence.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+/// Indexed reef life. Shading varies with depth and the same flow as the sand.
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
 pub struct AquariumCoralMaterial {
     #[uniform(0)]
     pub data: AquariumCoralUniform,
-}
-
-impl Default for AquariumCoralMaterial {
-    fn default() -> Self {
-        Self {
-            data: AquariumCoralUniform {
-                day_color: LinearRgba::rgb(0.94, 0.42, 0.36),
-                tip_color: LinearRgba::rgb(1.0, 0.72, 0.46),
-                biolum_color: LinearRgba::rgb(1.0, 0.36, 0.64),
-                shade_color: LinearRgba::rgb(0.42, 0.16, 0.24),
-                params: Vec4::new(1.0, 0.0, 0.0, 0.0),
-                style: Vec4::new(0.0, 0.0, 0.0, 1.0),
-            },
-        }
-    }
+    #[texture(1)]
+    #[sampler(2)]
+    pub flow: Handle<Image>,
 }
 
 impl Material2d for AquariumCoralMaterial {
@@ -134,6 +135,9 @@ impl Material2d for AquariumCoralMaterial {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("aquarium_coral.wgsl")).with_source("embedded"),
         )
+    }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
     }
 }
 

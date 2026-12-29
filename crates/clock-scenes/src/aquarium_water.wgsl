@@ -1,99 +1,80 @@
-// Procedural crystal-clear aquarium water volume, undulating surface meniscus,
-// and gently shimmering refracted underwater caustic light shafts.
-// Metal-safe: zero pow() calls and strictly ascending smoothstep() ranges.
-
-struct WaterVertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-};
-
+struct VertexOutput {
+    @location(0) world: vec4f,
+    @location(2) uv: vec2f,
+}
 struct AquariumWaterUniform {
-    shallow_tint: vec4<f32>,
-    deep_tint: vec4<f32>,
-    caustic_color: vec4<f32>,
-    surface_color: vec4<f32>,
-    // x = elapsed_secs, y = daylight [0..1], z = sun/moon azimuth_x [-1..1], w = celebration_boost
-    params: vec4<f32>,
-    // x = mist_dim [0..1], y = surface_v [0..1], z = caustic_strength [0..1], w = unused
-    details: vec4<f32>,
-};
+    shallow: vec4f, deep: vec4f, light: vec4f, surface: vec4f,
+    params: vec4f, details: vec4f,
+}
+struct Sky {
+    zenith:vec4f, horizon:vec4f, glow:vec4f,
+    sun:vec4f, moon:vec4f, atmosphere:vec4f,
+}
+@group(2) @binding(0) var<uniform> water: AquariumWaterUniform;
+@group(2) @binding(1) var flow: texture_2d<f32>;
+@group(2) @binding(2) var linear_repeat: sampler;
+@group(2) @binding(3) var<uniform> sky: Sky;
 
-@group(2) @binding(0)
-var<uniform> water: AquariumWaterUniform;
-
-fn hash21(p: vec2<f32>) -> f32 {
-    var q = fract(p * vec2<f32>(127.1, 311.7));
-    q += dot(q, q + 34.53);
-    return fract(q.x * q.y);
+fn field(p:vec2f)->vec4f {
+    return textureSampleLevel(flow,linear_repeat,p,0.);
 }
 
-fn value_noise(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), u.x),
-        mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), u.x),
-        u.y
-    );
+fn sky_color(uv:vec2f)->vec3f {
+    let aspect=vec2f(2000./226.,1.);
+    let s=(uv-sky.sun.xy)*aspect;
+    let m=(uv-sky.moon.xy)*aspect;
+    let h=smoothstep(-0.15,0.91,uv.y);
+    var rgb=mix(sky.zenith.rgb,sky.horizon.rgb,h);
+    let q=uv*vec2f(2.7,1.1)-vec2f(0.003*sky.moon.w,0.);
+    let cloud=field(q).b+field(q*1.46).g*0.28;
+    rgb=mix(rgb,sky.glow.rgb,sky.atmosphere.z*smoothstep(0.75,1.13,cloud)*sky.sun.w);
+    rgb+=sky.glow.rgb*smoothstep(-0.14,0.1,sky.sun.z)*(0.51/(1.+dot(s,s)*4.)+0.53/(1.+dot(s,s)*54.));
+    rgb+=vec3f(0.13,0.23,0.39)*smoothstep(-0.14,0.1,sky.moon.z)/(1.+dot(m,m)*36.);
+    if sky.sun.w<0.56 {
+        let grid=uv*aspect*10.;
+        let star=field((floor(grid)+0.5)/192.).a;
+        let center=0.17+fract(star*vec2f(47.4,67.9))*0.66;
+        rgb+=smoothstep(0.78,1.,star)*(1.-smoothstep(0.,0.083,length(fract(grid)-center)))
+            *(1.-h)*(1.-smoothstep(0.,0.56,sky.sun.w))*sky.atmosphere.x;
+    }
+    return rgb;
 }
 
 @fragment
-fn fragment(in: WaterVertexOutput) -> @location(0) vec4<f32> {
-    // Bevy Rectangle UVs: uv.y = 0.0 at TOP, uv.y = 1.0 at BOTTOM.
-    let u = clamp(in.uv.x, 0.0, 1.0);
-    let v = clamp(in.uv.y, 0.0, 1.0);
-    let t = water.params.x;
-    let daylight = water.params.y;
-    let azimuth = water.params.z;
-    let celeb = water.params.w;
-    let mist_dim = water.details.x;
-    let surf_v = water.details.y;
-    let caustic_str = water.details.z;
-
-    // Animated undulating surface meniscus line near the top of the aquarium glass.
-    let wave = sin(u * 26.0 + t * 1.6) * 0.011
-        + cos(u * 44.0 - t * 1.15) * 0.0055
-        + sin(u * 13.0 + t * 0.75) * 0.004;
-    let wave_v = surf_v + wave;
-
-    // Above the water line stays completely transparent so the outdoor sky, Sun, and Moon shine vividly!
-    let below_mask = smoothstep(wave_v - 0.008, wave_v + 0.012, v);
-    if (below_mask < 0.002) {
-        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+fn fragment(in:VertexOutput)->@location(0) vec4f {
+    let p=in.world.xy;
+    if dot(p,p)<water.details.w {discard;}
+    if water.details.z>0.5 {return vec4f(sky_color(in.uv),1.);}
+    let t=water.params.x;
+    let day=water.params.y;
+    let x=p.x;
+    let light=water.details.y;
+    let crest=170.+2.6*sin(x*0.028+1.26*t)+1.4*sin(x*0.068-2.1*t)+0.8*sin(x*0.129+t);
+    let y=crest-p.y;
+    if y<0. {discard;}
+    let depth=clamp(y/390.,0.,1.);
+    let toward=(x-light)/(540.+y);
+    let q=vec2f(0.54*toward-0.004*t,y*0.00031+t*0.002);
+    let wide=field(q).b;
+    let narrow=field(q*vec2f(2.5,1.8)+wide*0.031).g;
+    let shaft=smoothstep(0.47,0.97,wide*0.59+narrow*0.6);
+    let glint=1./(1.+toward*toward*5.);
+    var col=mix(water.shallow.rgb,water.deep.rgb,smoothstep(0.,1.,depth+0.07*(wide-0.5)));
+    col*=0.76+0.24*wide+0.15*shaft;
+    col+=water.light.rgb*(0.21+0.79*day)*(0.16*glint+0.15*shaft)*(1.-depth);
+    // Receding ripples on the underside of the surface.
+    if y<119. {
+        let u=vec2f(x/(380.+y*4.),y/(32.+y));
+        let a=field(u+vec2f(t*0.008,0.015*t));
+        let b=field(u*vec2f(1.9,2.4)-vec2f(t*0.018,0.011*t)+a.b*0.058);
+        let flare=smoothstep(0.59,0.88,a.g*0.59+b.g*0.58);
+        let reflect=mix(col*0.62,water.surface.rgb,flare*0.83+0.17*b.r);
+        col=mix(col,reflect,1.-smoothstep(9.,100.,y));
+        col+=water.light.rgb*(0.13+glint*0.66)*flare*(1.-smoothstep(5.,76.,y));
+        col=mix(col,water.surface.rgb,(1.-smoothstep(0.2,3.1,y))*0.81);
     }
-
-    let depth = clamp((v - wave_v) / max(1.0 - wave_v, 0.1), 0.0, 1.0);
-
-    // Subtle vertical tint: ultra-clear upper water (so Sun & Moon remain crisp!) -> soft turquoise depth.
-    var col = mix(water.shallow_tint.rgb, water.deep_tint.rgb, smoothstep(0.05, 0.92, depth));
-    var alpha = mix(0.075, 0.28, smoothstep(0.02, 0.96, depth));
-
-    // Shimmering bright surface meniscus highlight right along the water line.
-    let meniscus_band = smoothstep(wave_v - 0.004, wave_v + 0.008, v)
-        * (1.0 - smoothstep(wave_v + 0.010, wave_v + 0.052, v));
-    let foam_shimmer = 0.72 + 0.28 * sin(u * 58.0 - t * 2.2 + value_noise(vec2<f32>(u * 18.0, t * 0.6)) * 3.0);
-    col = mix(col, water.surface_color.rgb, meniscus_band * 0.78 * foam_shimmer);
-    alpha = max(alpha, meniscus_band * (0.36 + 0.18 * daylight) * foam_shimmer);
-
-    // Refracted caustic light shafts slanting gently with the active sun/moon azimuth.
-    let slant_u = u + (depth * azimuth * 0.16) - depth * 0.08;
-    let shaft_a = sin(slant_u * 28.0 + sin(t * 0.7 + depth * 3.2) * 0.9) * 0.5 + 0.5;
-    let shaft_b = sin(slant_u * 48.0 - t * 0.95 + value_noise(vec2<f32>(slant_u * 12.0, depth * 3.0)) * 2.8) * 0.5 + 0.5;
-    let raw_shaft = shaft_a * 0.58 + shaft_b * 0.42;
-    let sharp_shaft = smoothstep(0.56, 0.96, raw_shaft);
-    let shaft_fade = smoothstep(0.0, 0.12, depth) * (1.0 - smoothstep(0.32, 0.92, depth));
-    let caustic_power = sharp_shaft * shaft_fade * caustic_str * (0.45 + 0.55 * daylight + celeb * 0.35);
-
-    col += water.caustic_color.rgb * caustic_power * 0.55;
-    alpha += caustic_power * 0.14;
-
-    // Gentle cool underwater haze swell during wrong-answer feedback.
-    let haze_col = mix(vec3<f32>(0.08, 0.24, 0.34), vec3<f32>(0.38, 0.64, 0.72), daylight);
-    col = mix(col, haze_col, mist_dim * 0.26);
-    alpha = clamp(alpha + mist_dim * 0.10, 0.0, 0.58) * below_mask;
-
-    return vec4<f32>(col, alpha);
+    let wave=water.details.x;
+    let front=abs(depth-(1.-wave)*1.28+wide*0.047);
+    col+=vec3f(0.09,0.21,0.24)*wave*(1.-smoothstep(0.,0.19,front));
+    return vec4f(col*(1.+water.params.w*0.21),1.);
 }

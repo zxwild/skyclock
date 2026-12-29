@@ -422,6 +422,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         MOUNTAINS_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
         CASTLE_SCENE_ID,
+        AQUARIUM_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
         FAIRY_FOREST_SCENE_ID,
         RAILWAY_SCENE_ID,
@@ -430,6 +431,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         COZY_FARM_SCENE_ID,
         NORTH_POLE_SCENE_ID,
         BEACH_SCENE_ID,
+        AQUARIUM_SCENE_ID,
         DESERT_SCENE_ID,
         MAYA_JUNGLE_SCENE_ID,
     ] {
@@ -446,6 +448,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         let expected = match id {
             DESERT_SCENE_ID => ClockDialStyle::DesertCarved,
             FAIRY_FOREST_SCENE_ID => ClockDialStyle::OakWoodland,
+            AQUARIUM_SCENE_ID => ClockDialStyle::AquariumPearl,
             CASTLE_SCENE_ID => ClockDialStyle::CastleRoyal,
             MOUNTAINS_SCENE_ID => ClockDialStyle::AlpineWalnut,
             NORTH_POLE_SCENE_ID => ClockDialStyle::FrostCrystal,
@@ -460,6 +463,7 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
         let filtered = matches!(
             id,
             BEACH_SCENE_ID
+                | AQUARIUM_SCENE_ID
                 | CASTLE_SCENE_ID
                 | MAYA_JUNGLE_SCENE_ID
                 | MOUNTAINS_SCENE_ID
@@ -519,6 +523,10 @@ fn detailed_scenes_reuse_geometry_and_restore_camera_sampling_after_switches() {
 
 #[test]
 fn raised_rims_fit_a_square_scene_at_maximum_answer_scale() {
+    check_rim(
+        AQUARIUM_SCENE_ID,
+        &["AquaOuterPortholeStep", "AquaInnerPearlCollar"],
+    );
     check_rim(FAIRY_FOREST_SCENE_ID, &["OakOuterBarkStep", "OakCarving"]);
     check_rim(NORTH_POLE_SCENE_ID, &["PolarGlass", "PolarFrost"]);
     check_rim(COZY_FARM_SCENE_ID, &["HarvestOak", "HarvestBrass"]);
