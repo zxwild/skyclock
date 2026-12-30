@@ -47,6 +47,9 @@ impl Material2d for SkyBalloonMaterial {
                 .with_source("embedded"),
         )
     }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
+    }
 }
 
 /// Uniform uploaded each frame to [`sky_harbor_cloud.wgsl`](../src/sky_harbor_cloud.wgsl).
@@ -57,7 +60,7 @@ pub struct SkyCloudUniform {
     pub underbelly_tint: LinearRgba,
     /// `x` = elapsed_secs, `y` = daylight, `z` = azimuth_x, `w` = celebration_boost.
     pub params: Vec4,
-    /// `x` = scroll_speed, `y` = is_cloud_sea (`0`=cloud, `1`=cloud sea), `z` = seed, `w` = opacity.
+    /// `x` = dial mask radius squared, `y` = haze, `z` = reserved, `w` = opacity.
     pub style: Vec4,
 }
 
@@ -66,11 +69,15 @@ pub struct SkyCloudUniform {
 pub struct SkyCloudMaterial {
     #[uniform(0)]
     pub data: SkyCloudUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub relief: Handle<Image>,
 }
 
 impl Default for SkyCloudMaterial {
     fn default() -> Self {
         Self {
+            relief: default(),
             data: SkyCloudUniform {
                 lit_top: LinearRgba::rgb(0.99, 0.99, 1.0),
                 shade_mid: LinearRgba::rgb(0.84, 0.90, 0.98),
@@ -104,8 +111,8 @@ pub struct SkyIslandUniform {
     pub lantern_glow: LinearRgba,
     /// `x` = azimuth_x, `y` = daylight, `z` = elapsed_secs, `w` = celebration_boost.
     pub params: Vec4,
-    /// `x` = surface_mode (`0`=floating island rock, `1`=timber pier),
-    /// `y` = detail_scale, `z` = lantern_strength, `w` = moss_or_rivet_amt.
+    /// `x` = surface index (see Sky Harbor’s Surface enum),
+    /// `y` = distance haze, `z` = lantern strength, `w` = flame opacity.
     pub style: Vec4,
 }
 
@@ -137,6 +144,9 @@ impl Material2d for SkyIslandMaterial {
             AssetPath::from_path_buf(embedded_path!("sky_harbor_island.wgsl"))
                 .with_source("embedded"),
         )
+    }
+    fn alpha_mode(&self) -> AlphaMode2d {
+        AlphaMode2d::Blend
     }
 }
 

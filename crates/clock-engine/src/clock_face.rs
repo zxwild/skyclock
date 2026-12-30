@@ -840,16 +840,16 @@ fn spawn_procedural_clock(
 
     // Materials & meshes for SkyHarborBrass (aviator brass & sky-enamel compass dial).
     let sky_enamel_step_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.18, 0.44, 0.72),
+        base_color: Color::srgb(0.052, 0.157, 0.247),
         metallic: 0.28,
-        perceptual_roughness: 0.26,
+        perceptual_roughness: 0.44,
         reflectance: 0.56,
         ..default()
     });
     let sky_brass_bevel_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.92, 0.74, 0.30),
+        base_color: Color::srgb(0.86, 0.63, 0.29),
         metallic: 0.52,
-        perceptual_roughness: 0.22,
+        perceptual_roughness: 0.42,
         reflectance: 0.62,
         ..default()
     });
@@ -1208,7 +1208,7 @@ fn spawn_procedural_clock(
                     layer.clone(),
                 ));
 
-                // SkyHarborBrass multi-stepped aviator compass bezel: sky-blue enamel rim + brass chamfer.
+                // SkyHarborBrass multi-stepped aviator compass bezel: navy enamel rim + brass chamfer.
                 dial.spawn((
                     Name::new("SkyHarborOuterEnamelStep"),
                     DialStyleOrnament(ClockDialStyle::SkyHarborBrass),
@@ -2627,6 +2627,7 @@ fn animate_clock_3d_spin_and_feedback(
         ClockDialStyle::AlpineWalnut => ALPINE_RIM_RADIUS,
         ClockDialStyle::DesertCarved
         | ClockDialStyle::OakWoodland
+        | ClockDialStyle::SkyHarborBrass
         | ClockDialStyle::AquariumPearl => DESERT_RIM_RADIUS,
         ClockDialStyle::RailwayIron => RAILWAY_RIM_RADIUS,
         ClockDialStyle::Orbital => ORBITAL_RIM_RADIUS,

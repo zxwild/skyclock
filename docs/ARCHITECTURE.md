@@ -139,11 +139,15 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 [Framing](../crates/clock-scenes/src/mountains.rs) converts the viewport to scene coordinates. The ridges and lake shore compress horizontally as the panel opens. The chalet and waterfall keep their proportions. The clock radius constrains the chalet size and cable height. The gondola follows the same curve as the cable.
 
-`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Aquarium View, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Medieval Castle, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
+`AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Aquarium View, Sky Harbor, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Medieval Castle, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
 
 ### Sunny Beach
 
 [Sunny Beach](../crates/clock-scenes/src/beach.rs) fits the limestone headlands, palms, sailboat and dolphin jumps to the current viewport and clock radius. The lighthouse and the village windows use the same positions for their daytime and nighttime geometry. The sea shader samples the [same periodic wave pattern](../crates/clock-scenes/src/ocean.rs) as Aquarium View. A narrow strip drawn with the same material hides the submerged part of each dolphin. A correct answer triggers a pair of jumps with sea spray. A missed answer sends a single swell towards the sand.
+
+### Sky Harbor
+
+[Sky Harbor](../crates/clock-scenes/src/sky_harbor.rs) positions the two landings and the aircraft relative to the visible space around the dial. The Sun and crescent follow the coastal orbit behind the peaks and towers. On the first visit, the scene builds indexed meshes and a four-part cloud atlas. Each cloud sample supplies the surface slope, thickness and opacity for the current light direction. The five balloons share one envelope mesh and use separate fabric patterns and burner intensities. A correct answer lights the burners together and reveals a rainbow. A missed answer lifts a bank of mist between the islands.
 
 ### Aquarium View
 

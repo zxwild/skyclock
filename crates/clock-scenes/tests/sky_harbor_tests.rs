@@ -77,6 +77,12 @@ fn sky_harbor_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
     ];
 
     for (name, src) in shaders {
+        use naga::valid::{Capabilities, ValidationFlags, Validator};
+        let module = naga::front::wgsl::parse_str(src)
+            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&module)
+            .unwrap();
         assert!(src.contains("@fragment"), "{name} missing @fragment");
         assert!(
             src.contains("@group(2) @binding(0)"),
@@ -121,8 +127,7 @@ fn sky_harbor_procedural_meshes_and_metal_safe_wgsl_shaders_are_valid() {
     }
 }
 
-#[test]
-fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti() {
+fn harbor_app() -> (App, GameConfig) {
     let cfg = fast_config();
     let i18n = LocalizationManager::from_entries(
         &[(
@@ -160,6 +165,12 @@ fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti(
     ))
     .register_clock_scene(SkyHarborScenePlugin);
 
+    (app, cfg)
+}
+
+#[test]
+fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti() {
+    let (mut app, cfg) = harbor_app();
     for _ in 0..8 {
         app.update();
     }
@@ -240,4 +251,43 @@ fn sky_harbor_scene_spawns_brass_compass_clock_shaders_and_celebration_confetti(
         particle_count >= 40,
         "Expected Sky Harbor celebration confetti & star bursts (>= 40 particles), got {particle_count}"
     );
+
+    app.update();
+    let silk = app.world().resource::<Assets<SkyBalloonMaterial>>();
+    assert_eq!(
+        silk.iter()
+            .filter(|(_, mat)| mat.data.style.x < 3. && mat.data.params.w > 0.)
+            .count(),
+        5
+    );
+}
+
+#[test]
+fn a_missed_answer_brings_in_the_mist_without_lighting_the_burners_in_unison() {
+    let (mut app, cfg) = harbor_app();
+    for _ in 0..26 {
+        app.update();
+    }
+    let target = app
+        .world()
+        .resource::<GameClockState>()
+        .target
+        .to_12h(&cfg.day_periods);
+    app.world_mut()
+        .write_message(SubmitAnswerRequest(PlayerAnswer::TwelveHour {
+            hour: target.hour % 12 + 1,
+            minute: target.minute,
+            second: None,
+            period: target.period,
+        }));
+    app.update();
+    app.update();
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::ShowingCorrection
+    );
+    let clouds = app.world().resource::<Assets<SkyCloudMaterial>>();
+    assert!(clouds.iter().all(|(_, c)| c.data.style.w > 0.));
+    let silk = app.world().resource::<Assets<SkyBalloonMaterial>>();
+    assert!(silk.iter().all(|(_, mat)| mat.data.params.w == 0.));
 }
