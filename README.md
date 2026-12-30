@@ -10,13 +10,13 @@ Play the web version (WebGPU) directly in your browser: https://zxwild.github.io
 
 1. Wait for the hands to stop. Read the short hour hand first, then the long minute hand.
 2. Scroll or drag each wheel, or use **+** and **−**. In 12-hour mode, choose **Night & Morning** for AM or **Day & Evening** for PM on every turn.
-3. Press **Answer**. If the button is gray, tapping it highlights the missing choice without counting an attempt. If you miss, the game shows the correct time.
+3. Press **Answer**. If the button is gray, tapping it highlights the missing choice without counting an attempt. If you miss, compare the hands with the correct time and part of the day, then press **Next**.
 
 Across **20 adaptive stages**, children practice 12-hour and 24-hour time, from whole hours with color hints to reading seconds on an unnumbered dial. Select the avatar to manage profiles. Each player’s progress and statistics are saved locally. Tap the padlock beside **Edit** to freeze that player’s level. Scores still count. Tap again to resume automatic and manual level changes.
 
 Turn on **Settings → Interface → Hints** to see a translucent bubble with a **?** beside each hand whose number is missing from the dial. Tap a bubble to reveal that value. The number stays lit until the end of the round. Hints are off by default and the choice is shared across profiles.
 
-Under **Settings → Interface**, choose a world or adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Both size settings apply to all profiles. Scroll with the mouse wheel, drag the list or drag the scrollbar to reach more controls. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
+Under **Settings → Interface**, choose a world or adjust the clock size during answers (50–120%) or the panel width (20–50% in 5-point steps, 40% by default). Set **Clock spin duration** to 4–10 seconds (default 6) to change how long you can watch the sky as the hands slow down. These settings apply to all profiles. Scroll with the mouse wheel, drag the list or drag the scrollbar to reach more controls. The layout adapts to windows from 800×600 to 3440×1440, including HiDPI displays.
 
 In a browser, open **Settings → Graphics → Resolution** to choose Maximum (100%), High (90%), Medium (80%), Low (70%) or Minimum (60%). Try Medium on a high-resolution tablet if animations stutter. The change applies immediately to the whole game and is saved for all profiles in that browser.
 
@@ -24,7 +24,7 @@ SkyClock starts in English by default. Open **Settings → General** to manage p
 
 ## 13 worlds
 
-SkyClock picks a different world for each question and generates the scenery, clocks and music in code.
+Each question changes the world and the part of the day. Night starts at midnight, morning at 6 AM, day at noon and evening at 6 PM.
 
 | Golden Desert at sunrise | Sky Harbor in the afternoon |
 | :---: | :---: |

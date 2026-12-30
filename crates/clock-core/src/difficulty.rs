@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use rand::{Rng, RngExt};
+use rand::{Rng, RngExt, seq::IteratorRandom};
 use serde::{Deserialize, Serialize};
 
 use crate::answer::TimeFormat;
@@ -146,6 +146,12 @@ impl DifficultyStage {
             )));
         }
 
+        if self.hour_roller_step == 24 {
+            return Err(CoreError::InvalidConfig(
+                "hour_roller_step must allow at least two times of day".into(),
+            ));
+        }
+
         // Minute precision and roller step validation.
         if self.minute_precision == 0 || !60_u8.is_multiple_of(self.minute_precision) {
             return Err(CoreError::InvalidConfig(format!(
@@ -272,43 +278,34 @@ impl DifficultyStage {
         hour_ok && minute_ok && second_ok
     }
 
-    /// Generates a random valid task [`GameTime`] for this stage, avoiding `previous` when possible.
+    /// Choose uniformly among legal hours outside the previous six-hour interval.
     pub fn generate_task_time<R: Rng + ?Sized>(
         &self,
         rng: &mut R,
         previous: Option<GameTime>,
     ) -> GameTime {
-        let hour_count = 24 / u32::from(self.hour_roller_step.max(1));
-        let minute_count = if self.minute_precision >= 60 {
-            1
-        } else {
-            60 / u32::from(self.minute_precision)
-        };
-        let second_count = if !self.show_second_hand || self.second_precision >= 60 {
-            1
-        } else {
-            60 / u32::from(self.second_precision)
-        };
-
-        let mut candidate = GameTime::new(0, 0, 0).expect("midnight is valid");
-        for _ in 0..16 {
-            let hour = (rng.random_range(0..hour_count) * u32::from(self.hour_roller_step)) as u8;
-            let minute = if minute_count == 1 {
+        let excluded = previous.map(GameTime::task_phase);
+        let hour = (0..24)
+            .step_by(usize::from(self.hour_roller_step))
+            .map(|h| GameTime::new(h, 0, 0).expect("hour in range"))
+            .filter(|t| Some(t.task_phase()) != excluded)
+            .choose(rng)
+            .expect("validated stages span at least two intervals")
+            .hour();
+        let mut draw = |step: u8| {
+            if step >= 60 {
                 0
             } else {
-                (rng.random_range(0..minute_count) * u32::from(self.minute_precision)) as u8
-            };
-            let second = if second_count == 1 {
-                0
-            } else {
-                (rng.random_range(0..second_count) * u32::from(self.second_precision)) as u8
-            };
-            candidate = GameTime::new(hour, minute, second).expect("generated time is valid");
-            if Some(candidate) != previous {
-                return candidate;
+                rng.random_range(0..60 / step) * step
             }
-        }
-        candidate
+        };
+        let minute = draw(self.minute_precision);
+        let second = if self.show_second_hand {
+            draw(self.second_precision)
+        } else {
+            0
+        };
+        GameTime::new(hour, minute, second).expect("generated time is valid")
     }
 }
 

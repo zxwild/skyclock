@@ -649,6 +649,7 @@ fn default_difficulty_matrix_progression_and_task_reachability() {
         let mut prev = None;
         for _ in 0..40 {
             let task = stage.generate_task_time(&mut rng, prev);
+            assert_ne!(Some(task.task_phase()), prev.map(GameTime::task_phase));
             assert!(stage.is_valid_task_time(task));
             assert!(valid_mins.contains(&task.minute()));
             if stage.show_second_hand {
@@ -1154,6 +1155,10 @@ fn all_bundled_locales_have_complete_key_parity() {
         "roller-seconds-short",
         "settings-panel-width-title",
         "settings-panel-width-desc",
+        "settings-spin-title",
+        "settings-spin-desc",
+        "correction-title",
+        "button-next",
         "feedback-correct",
         "profile-title",
         "profile-create",
@@ -1226,7 +1231,6 @@ fn all_bundled_locales_have_complete_key_parity() {
         }
         // Parameterized / plural keys must format cleanly without raw key leakage.
         for sample in [
-            i18n.tr_param("feedback-wrong", "time", "12:00"),
             i18n.tr_param("feedback-level-up", "stage", "2"),
             i18n.tr_param("feedback-level-down", "stage", "1"),
             i18n.format_hours(1),
@@ -1588,4 +1592,67 @@ fn profile_stage_lock_pauses_adaptation_but_preserves_scores_and_other_profiles(
         pm.record_attempt(true, &cfg).unwrap();
     }
     assert_eq!(pm.active_profile().unwrap().difficulty.current_stage, 4);
+}
+
+#[test]
+fn task_periods_change_at_six_hour_boundaries_even_on_sparse_stages() {
+    use TimeOfDayPhase::*;
+    for (hour, phase, preceding) in [
+        (0, Night, Evening),
+        (6, Morning, Night),
+        (12, Day, Morning),
+        (18, Evening, Day),
+    ] {
+        assert_eq!(GameTime::new(hour, 0, 0).unwrap().task_phase(), phase);
+        assert_eq!(
+            GameTime::new((hour + 23) % 24, 59, 59)
+                .unwrap()
+                .task_phase(),
+            preceding
+        );
+    }
+    let mut stage = default_difficulty_stages().pop().unwrap();
+    stage.time_format = TimeFormat::TwentyFourHour;
+    let mut rng = StdRng::seed_from_u64(9);
+    for step in [1, 2, 3, 4, 6, 8, 12] {
+        stage.hour_roller_step = step;
+        stage.validate().unwrap();
+        for h in 0..24 {
+            let prev = GameTime::new(h, 59, 59).unwrap();
+            let next = stage.generate_task_time(&mut rng, Some(prev));
+            assert!(stage.is_valid_task_time(next));
+            assert_ne!(next.task_phase(), prev.task_phase());
+        }
+    }
+    stage.hour_roller_step = 24;
+    assert!(stage.validate().is_err());
+}
+
+#[test]
+fn spin_saves_time_for_observing_the_last_six_hours() {
+    let duration = GameConfig::default().game_loop.spin_duration_seconds;
+    assert_eq!(duration, 6.);
+    for hour in [0, 23] {
+        let trajectory = SpinTrajectory::plan(
+            GameTime::new(0, 0, 0).unwrap().to_continuous(),
+            GameTime::new(hour, 0, 0).unwrap(),
+            1,
+            duration,
+        );
+        let remaining = |seconds| {
+            trajectory.end_time().total_seconds() - trajectory.sample(seconds).time.total_seconds()
+        };
+        assert!(remaining(duration - 3.3) > 21600.);
+        assert!(remaining(duration - 2.6) < 21600.);
+        assert!(remaining(duration - 0.5) < 45.);
+        let mut previous = 1.;
+        for step in 25..=100 {
+            let speed = trajectory
+                .sample(duration * step as f32 / 100.)
+                .speed_intensity;
+            assert!(speed <= previous);
+            previous = speed;
+        }
+        assert_eq!(previous, 0.);
+    }
 }

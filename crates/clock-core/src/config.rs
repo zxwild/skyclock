@@ -318,6 +318,14 @@ impl LayoutConfig {
     }
 }
 
+pub const MIN_SPIN_SECONDS: u16 = 4;
+pub const DEFAULT_SPIN_SECONDS: u16 = 6;
+pub const MAX_SPIN_SECONDS: u16 = 10;
+
+pub fn clamp_spin_seconds(seconds: u16) -> u16 {
+    seconds.clamp(MIN_SPIN_SECONDS, MAX_SPIN_SECONDS)
+}
+
 /// Timing parameters for the 9-step game loop animations and pauses.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GameLoopConfig {
@@ -329,7 +337,6 @@ pub struct GameLoopConfig {
     pub panel_slide_in_seconds: f32,
     pub panel_slide_out_seconds: f32,
     pub celebration_seconds: f32,
-    pub correction_display_seconds: f32,
 }
 
 impl Default for GameLoopConfig {
@@ -337,18 +344,22 @@ impl Default for GameLoopConfig {
         Self {
             curtain_close_seconds: 0.65,
             curtain_open_seconds: 0.70,
-            spin_duration_seconds: 2.8,
+            spin_duration_seconds: f32::from(DEFAULT_SPIN_SECONDS),
             spin_extra_full_days: 1,
             post_stop_pause_seconds: 2.0,
             panel_slide_in_seconds: 0.55,
             panel_slide_out_seconds: 0.45,
             celebration_seconds: 2.6,
-            correction_display_seconds: 4.5,
         }
     }
 }
 
 impl GameLoopConfig {
+    /// Normalize fractional durations from older configuration files for the settings UI.
+    pub fn spin_seconds(&self) -> u16 {
+        clamp_spin_seconds(self.spin_duration_seconds.round() as u16)
+    }
+
     pub fn validate(&self) -> CoreResult<()> {
         let durations = [
             ("curtain_close_seconds", self.curtain_close_seconds),
@@ -358,10 +369,6 @@ impl GameLoopConfig {
             ("panel_slide_in_seconds", self.panel_slide_in_seconds),
             ("panel_slide_out_seconds", self.panel_slide_out_seconds),
             ("celebration_seconds", self.celebration_seconds),
-            (
-                "correction_display_seconds",
-                self.correction_display_seconds,
-            ),
         ];
         for (name, val) in durations {
             if !val.is_finite() || val <= 0.0 {

@@ -33,7 +33,6 @@ fn fast_config() -> GameConfig {
     cfg.game_loop.panel_slide_in_seconds = 0.1;
     cfg.game_loop.panel_slide_out_seconds = 0.1;
     cfg.game_loop.celebration_seconds = 0.3;
-    cfg.game_loop.correction_display_seconds = 0.3;
     cfg
 }
 

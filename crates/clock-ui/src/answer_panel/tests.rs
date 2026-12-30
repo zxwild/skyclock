@@ -8,7 +8,7 @@ use clock_engine::viewport::UiOverlayCamera;
 use clock_engine::{
     curtain::CurtainState,
     game_loop::GameLoopPlugin,
-    resources::{AnswerEvaluatedMessage, SpawnSceneMessage, SwitchSceneRequest},
+    resources::{AnswerEvaluatedMessage, GameClockState, SpawnSceneMessage, SwitchSceneRequest},
     scene_plugin::{ActiveScene, SceneRegistryResource},
     viewport::ViewportLayoutPlugin,
 };
@@ -42,7 +42,6 @@ fn layout_app() -> App {
         )));
     let mut cfg = GameConfig::default();
     cfg.layout.answer_panel_width_percent = 20;
-    cfg.game_loop.correction_display_seconds = 10000.;
     app.world_mut().spawn((
         Window {
             resolution: WindowResolution::new(800, 600),
@@ -84,7 +83,7 @@ fn layout_app() -> App {
         .before(UiSystems::Prepare),
     );
     app.world_mut().resource_mut::<LayoutState>().panel_reveal = 1.;
-    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::ShowingCorrection;
+    app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
     app.finish();
     app.cleanup();
     app
@@ -368,6 +367,12 @@ fn interactive_rects_fit() {
     ] {
         // Release the glyph atlases for the previous screen scale between cases.
         let mut app = layout_app();
+        app.world_mut().resource_mut::<GameLoopState>().phase = GameLoopPhase::Celebrating;
+        app.world_mut()
+            .resource_mut::<GameConfigResource>()
+            .0
+            .game_loop
+            .celebration_seconds = 10_000.;
         app.update();
         let mut resolution = WindowResolution::new(width * dpi, height * dpi);
         resolution.set_scale_factor_override(Some(dpi as f32));
@@ -420,7 +425,7 @@ fn interactive_rects_fit() {
 }
 
 #[test]
-fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
+fn settings_scroll_reaches_spin_presets_and_keeps_them_visible() {
     use crate::modals::{SettingsTab, UiProfileAction};
     use bevy::input::{
         ButtonState,
@@ -463,21 +468,42 @@ fn settings_scroll_reaches_the_panel_width_presets_and_keeps_them_visible() {
 
     let (viewport, last) = bounds(app.world_mut());
     assert!(last.max.y > viewport.max.y);
-    app.world_mut().write_message(KeyboardInput {
-        key_code: KeyCode::PageDown,
-        logical_key: Key::PageDown,
-        state: ButtonState::Pressed,
-        text: None,
-        repeat: false,
-        window,
-    });
-    app.update();
+    for _ in 0..2 {
+        app.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::PageDown,
+            logical_key: Key::PageDown,
+            state: ButtonState::Pressed,
+            text: None,
+            repeat: false,
+            window,
+        });
+        app.update();
+    }
     let (after, visible) = bounds(app.world_mut());
     assert_eq!(after, viewport);
     assert!(
         viewport.inflate(1.).contains(visible.min) && viewport.inflate(1.).contains(visible.max)
     );
 
+    let world = app.world_mut();
+    let preset = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .find(|(text, _)| text.0 == "9 s")
+        .unwrap()
+        .1
+        .parent();
+    click(world, preset);
+    app.update();
+    assert_eq!(
+        app.world()
+            .resource::<GameConfigResource>()
+            .0
+            .game_loop
+            .spin_duration_seconds,
+        9.
+    );
+    assert_eq!(bounds(app.world_mut()), (viewport, visible));
     app.world_mut()
         .write_message(UiProfileAction::SetAnswerPanelWidth(40));
     app.update();
@@ -838,5 +864,93 @@ fn stage_lock_precedes_edit_and_only_affects_the_tapped_profile() {
         assert_eq!(pm.active_profile_id(), Some(active));
         assert!(!pm.active_profile().unwrap().stage_locked);
         assert_ne!(pm.profiles()[0].stage_locked, old);
+    }
+}
+
+#[test]
+fn correction_preserves_question_format_and_waits_for_a_click() {
+    let mut app = layout_app();
+    for (format, hour, seconds, digits, part) in [
+        (TimeFormat::TwelveHour, 19, false, "7:15", "Вечер"),
+        (TimeFormat::TwentyFourHour, 0, true, "00:15:48", "Ночь"),
+        (TimeFormat::TwelveHour, 6, true, "6:15:48", "Утро"),
+        (TimeFormat::TwelveHour, 12, false, "12:15", "День"),
+    ] {
+        let world = app.world_mut();
+        world
+            .resource_mut::<LocalizationResource>()
+            .0
+            .set_locale("ru")
+            .unwrap();
+        let cfg = &world.resource::<GameConfigResource>().0;
+        let target = GameTime::new(hour, 15, 48).unwrap();
+        let clock = GameClockState::from_time(target, cfg);
+        let mut stage = ActiveDifficulty::from_config(cfg, 0);
+        stage.stage.time_format = format;
+        stage.stage.show_second_hand = seconds;
+        world.insert_resource(stage);
+        world.insert_resource(clock);
+        world.resource_mut::<GameLoopState>().phase = GameLoopPhase::AwaitingAnswer;
+        world.write_message(SubmitAnswerRequest(match format {
+            TimeFormat::TwelveHour => PlayerAnswer::TwelveHour {
+                hour: 3,
+                minute: 0,
+                second: seconds.then_some(0),
+                period: DayPeriod::Night,
+            },
+            TimeFormat::TwentyFourHour => PlayerAnswer::TwentyFourHour {
+                hour: 3,
+                minute: 0,
+                second: seconds.then_some(0),
+            },
+        }));
+        app.update();
+        app.world_mut()
+            .resource_mut::<ActiveDifficulty>()
+            .stage
+            .show_second_hand = !seconds;
+        for _ in 0..22 {
+            app.update();
+        }
+        let world = app.world_mut();
+        assert_eq!(
+            world.resource::<GameLoopState>().phase,
+            GameLoopPhase::ShowingCorrection
+        );
+        let mut elements = world.query::<(
+            Entity,
+            &Name,
+            &ComputedNode,
+            &UiGlobalTransform,
+            Option<&Text>,
+        )>();
+        let mut find = |key: &str| {
+            let (id, _, node, transform, text) = elements
+                .iter(world)
+                .find(|(_, n, ..)| n.as_str() == key)
+                .unwrap();
+            (
+                id,
+                Rect::from_center_size(transform.translation, node.size()),
+                text.map(|t| t.0.clone()),
+            )
+        };
+        let (_, card, _) = find("CorrectionCard");
+        let (button, bounds, _) = find("CorrectionNext");
+        assert!(bounds.height() >= 44.);
+        for (name, expected) in [("CorrectionTime", digits), ("CorrectionPhase", part)] {
+            let (_, rect, text) = find(name);
+            assert_eq!(text.as_deref(), Some(expected));
+            assert!(rect.width() > 0. && card.contains(rect.min) && card.contains(rect.max));
+            assert!(rect.max.y <= bounds.min.y);
+        }
+        click(world, button);
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(
+            world.resource::<GameLoopState>().phase,
+            GameLoopPhase::PanelSlidingOut
+        );
+        assert!(world.get_entity(button).is_err());
     }
 }

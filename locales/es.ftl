@@ -28,7 +28,8 @@ roller-minutes-short = min
 roller-seconds-short = s
 
 feedback-correct = ¡Muy bien!
-feedback-wrong = ¡Casi! La hora correcta es { $time }.
+correction-title = Hora correcta
+button-next = Siguiente
 feedback-level-up = ¡Subiste de nivel! Etapa { $stage }.
 feedback-level-down = Practiquemos juntos la etapa { $stage }.
 
@@ -61,6 +62,8 @@ settings-steppers-title = Mostrar botones + y −
 settings-steppers-desc = Mostrar botones − y + en los rodillos (al ocultarlos se ven más números).
 settings-clock-scale-title = Tamaño del reloj (al responder)
 settings-clock-scale-desc = Escala tras abrir el panel (50%–120%; al girar se mantiene en 100%)
+settings-spin-title = Duración del giro del reloj
+settings-spin-desc = De 4 a 10 segundos. Las agujas se frenan suavemente antes de parar.
 settings-panel-width-title = Ancho del panel de respuesta
 settings-panel-width-desc = Porcentaje de la pantalla que ocupa el panel (del 20 % al 50 %, en pasos del 5 %)
 scene-select-title = Elige un mundo

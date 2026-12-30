@@ -208,8 +208,8 @@ impl SpinTrajectory {
         let u = (elapsed_seconds / self.duration_seconds).clamp(0.0, 1.0);
         let eased = spin_ease(f64::from(u));
         let derivative = spin_ease_derivative(f64::from(u));
-        // Peak derivative of `spin_ease` occurs at u = 1/3 with value 16/9; normalize to [0, 1].
-        let speed_intensity = (derivative / (16.0 / 9.0)).clamp(0.0, 1.0) as f32;
+        // Peak velocity is reached at u = 1/4.
+        let speed_intensity = (derivative / (135.0 / 64.0)).clamp(0.0, 1.0) as f32;
 
         let current_seconds = if u >= 1.0 {
             self.end_seconds
@@ -228,29 +228,14 @@ impl SpinTrajectory {
     }
 }
 
-/// Asymmetric ease-in-out curve tailored for a dramatic clock spin:
-/// quick energetic wind-up followed by a long, gratifying ease-out to an exact stop.
-///
-/// Satisfies `f(0) = 0`, `f(1) = 1`, `f'(0) = 0`, `f'(1) = 0`, and strictly monotonic on `(0, 1)`.
+/// Reach peak speed early, then let speed fall cubically to zero. The sky
+/// and all hands follow this same curve, including the slow final approach.
 fn spin_ease(u: f64) -> f64 {
-    // Quintic-like asymmetric blend: u^2 * (1 - (1 - u)^3) normalized? Let's use an exact C1 polynomial:
-    // Let s(u) = 1 - (1 - u)^3 (fast ease-out), blended smoothly at u=0 with smoother ramp:
-    // f(u) = 1 - (1 - u)^3 * (1 + 3u) is wait: let's check derivatives!
-    // p(u) = 1 - (1 - u)^3 * (1 + 3u) => p(0)=0, p(1)=1.
-    // p'(u) = 3(1-u)^2*(1+3u) - 3(1-u)^3 = 3(1-u)^2 * (1 + 3u - 1 + u) = 12 * u * (1 - u)^2!
-    // Look how clean that is:
-    // - p(0) = 0, p(1) = 1
-    // - p'(0) = 0, p'(1) = 0
-    // - p'(u) > 0 for all u in (0, 1) -> strictly increasing!
-    // - Peak velocity at u = 1/3 (fast wind-up, long dramatic deceleration over the final 2/3!),
-    //   with max p'(1/3) = 12 * (1/3) * (4/9) = 16/9 ≈ 1.778.
-    let one_minus = 1.0 - u;
-    1.0 - one_minus * one_minus * one_minus * (1.0 + 3.0 * u)
+    1.0 - (1.0 - u).powi(4) * (1.0 + 4.0 * u)
 }
 
 fn spin_ease_derivative(u: f64) -> f64 {
-    let one_minus = 1.0 - u;
-    12.0 * u * one_minus * one_minus
+    20.0 * u * (1.0 - u).powi(3)
 }
 
 /// Computes the angular position (clockwise radians from 12) for a tick mark index `0..total_ticks`.

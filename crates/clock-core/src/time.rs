@@ -208,6 +208,16 @@ impl GameTime {
         ContinuousGameTime::new(f64::from(self.to_total_seconds()))
     }
 
+    /// Fixed teaching intervals are independent of the sky's daylight transitions.
+    pub fn task_phase(self) -> TimeOfDayPhase {
+        match self.hour {
+            0..=5 => TimeOfDayPhase::Night,
+            6..=11 => TimeOfDayPhase::Morning,
+            12..=17 => TimeOfDayPhase::Day,
+            _ => TimeOfDayPhase::Evening,
+        }
+    }
+
     /// Returns a copy with seconds zeroed out.
     pub fn without_seconds(self) -> Self {
         Self {

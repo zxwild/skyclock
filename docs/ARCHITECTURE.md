@@ -45,7 +45,7 @@ The `web/` directory contains the [Trunk](https://trunkrs.dev/) entry page (`ind
 
 ## One clock for visuals and sound
 
-[GameClockState](../crates/clock-engine/src/resources.rs) holds the target time and the current `ContinuousGameTime`. The latter counts seconds as an `f64` and can exceed 86,400 while `SpinTrajectory` turns the hands through multiple days. When the spin finishes, the engine sets the clock to the exact target.
+[GameClockState](../crates/clock-engine/src/resources.rs) holds the target time and the current `ContinuousGameTime`. The latter counts seconds as an `f64` and can exceed 86,400 while `SpinTrajectory` turns the hands through multiple days. The spin peaks at one quarter of its duration. The normalized distance covered at progress `u` is `1 − (1 − u)⁴ × (1 + 4u)`. This gives the child time to follow the changing light as the hands slow to a stop. The engine lands exactly on the target.
 
 Each sample drives four parts of the game.
 
@@ -54,7 +54,7 @@ Each sample drives four parts of the game.
 - `DiurnalState` supplies the morning, day, evening and night phases, sun and moon positions, and `daylight_factor`. The four smooth `PhaseWeights` sum to 1.
 - The clock lighting and audio systems use the same daylight and phase values to adjust colors, timbre and tempo.
 
-The two 12-hour answer periods are separate from the four lighting phases. Morning light can appear while the correct answer still uses **Night & Morning**.
+The two 12-hour answer periods and the continuous lighting transitions are independent of the four teaching intervals. `GameTime::task_phase` defines night from 00:00, morning from 06:00, day from 12:00 and evening from 18:00. The generator selects uniformly from the legal hours outside the current interval, then picks minutes and seconds at the stage precision.
 
 ## A round of play
 
@@ -71,9 +71,11 @@ stateDiagram-v2
     AwaitingAnswer --> Celebrating : Correct answer
     AwaitingAnswer --> ShowingCorrection : Show the correct time
     Celebrating --> PanelSlidingOut
-    ShowingCorrection --> PanelSlidingOut
+    ShowingCorrection --> PanelSlidingOut : Press Next
     PanelSlidingOut --> CurtainClosing : Choose the next world
 ```
+
+After a mistake, the [correction dialog](../crates/clock-ui/src/answer_panel/correction.rs) displays the expected time and teaching interval over the rollers. The recorded `AnswerEvaluation` supplies the format and seconds visibility, even if that attempt changed the level. Only `ContinueAfterCorrection` advances the round. Older configuration files may contain `correction_display_seconds`, which is now ignored.
 
 The engine avoids repeating the current world when another is available. Once the curtain closes, it removes outgoing `SceneRoot` entities, resets `ClockVisualExtras` and queues `SpawnSceneMessage` for the incoming scene. See [Adding a world](ADDING_SCENES.md).
 
@@ -113,7 +115,7 @@ Content width is capped at 540 units. Two or three wheels share the row equally 
 
 ### Settings
 
-The [settings dialog](../crates/clock-ui/src/modals.rs) opens on **General** for language, profiles and progress. **Interface** contains world selection, hints, roller buttons, clock size and answer panel width. The web app adds **Graphics** for resolution. The header and tabs stay in place while the list scrolls. Each tab retains its scroll position across setting changes and visits to subpages until the dialog closes.
+The [settings dialog](../crates/clock-ui/src/modals.rs) opens on **General** for language, profiles and progress. **Interface** contains world selection, hints, roller buttons, clock size, answer panel width and clock spin duration. The duration ranges from 4 to 10 seconds in whole seconds and defaults to 6. A saved choice applies to all profiles starting with the next spin. The web app adds **Graphics** for resolution. The header and tabs stay in place while the list scrolls. Each tab retains its scroll position across setting changes and visits to subpages until the dialog closes.
 
 On the web, [the platform layer](../crates/clock-app/src/platform/mod.rs) computes the effective pixel ratio as `min(browser DPR, 1.75) × preset / 100`. Existing saves default to Maximum (100%). All three cameras share the smaller drawing surface. The [HTML shell](../web/index.html) scales the canvas host back to the original display area with the inverse transform, keeping layout and pointer coordinates in the same logical space. The selection is shared across profiles in browser storage. Native windows retain their original resolution.
 

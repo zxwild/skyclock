@@ -25,6 +25,10 @@ pub struct AnswerPanelRoot;
 #[derive(Component, Debug)]
 pub struct AnswerPanelContentSlot;
 
+/// Explicit acknowledgement of the previous wrong answer.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct ContinueAfterCorrection;
+
 /// Master runtime state of the 9-step gameplay loop.
 #[derive(Resource, Debug)]
 pub struct GameLoopState {
@@ -83,7 +87,7 @@ impl GameLoopState {
         difficulty: &ActiveDifficulty,
         config: &GameConfig,
     ) {
-        let prev = (self.round_number > 0).then_some(clock.target);
+        let prev = Some(clock.current.to_game_time_floor());
         let next_target = difficulty.stage.generate_task_time(&mut self.rng, prev);
         self.start_spin_to(next_target, clock, config);
     }
@@ -115,7 +119,8 @@ pub struct GameLoopPlugin;
 
 impl Plugin for GameLoopPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_answer_panel_container)
+        app.add_message::<ContinueAfterCorrection>()
+            .add_systems(Startup, spawn_answer_panel_container)
             .add_systems(
                 Update,
                 (
@@ -176,6 +181,10 @@ fn handle_scene_switch_requests(
     mut loop_state: ResMut<GameLoopState>,
     mut audio_writer: MessageWriter<AudioCueMessage>,
 ) {
+    if loop_state.phase == GameLoopPhase::ShowingCorrection {
+        switch_requests.clear();
+        return;
+    }
     if let Some(req) = switch_requests.read().last() {
         active_scene.pending = Some(req.0.clone());
         loop_state.phase = GameLoopPhase::CurtainClosing;
@@ -200,11 +209,15 @@ fn advance_game_loop(
     mut profiles: Option<ResMut<ProfileManagerResource>>,
     scene_roots: Query<Entity, With<SceneRoot>>,
     mut submit_reader: MessageReader<SubmitAnswerRequest>,
+    mut acknowledgements: MessageReader<ContinueAfterCorrection>,
     mut eval_writer: MessageWriter<AnswerEvaluatedMessage>,
     mut audio_writer: MessageWriter<AudioCueMessage>,
 ) {
     let dt = time.delta_secs();
     let cfg = &config.0.game_loop;
+    // Drain even outside the correction phase so an early click cannot skip the next answer.
+    let acknowledged = !acknowledgements.is_empty();
+    acknowledgements.clear();
 
     match loop_state.phase {
         GameLoopPhase::CurtainClosing => {
@@ -353,7 +366,8 @@ fn advance_game_loop(
 
         GameLoopPhase::ShowingCorrection => {
             loop_state.phase_elapsed += dt;
-            if loop_state.phase_elapsed >= cfg.correction_display_seconds {
+            if acknowledged {
+                audio_writer.write(AudioCueMessage(AudioCue::ButtonClick));
                 loop_state.phase = GameLoopPhase::PanelSlidingOut;
                 loop_state.phase_elapsed = 0.0;
             }

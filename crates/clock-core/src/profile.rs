@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::config::{
     AdaptiveConfig, DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, DEFAULT_ANSWER_PANEL_WIDTH_PERCENT,
-    MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
+    MAX_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT, clamp_spin_seconds,
     default_answer_clock_scale_percent, default_answer_panel_width_percent, default_language,
     snap_answer_panel_width_percent,
 };
@@ -176,6 +176,9 @@ pub struct SaveData {
     /// Saved answer-mode clock scale percentage (`50..=120`, default `100`).
     #[serde(default = "default_answer_clock_scale_percent")]
     pub answer_clock_scale_percent: u16,
+    /// Follow the installation default until a duration is chosen in Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spin_duration_seconds: Option<u16>,
     /// Global answer panel width shared by all profiles.
     #[serde(default = "default_answer_panel_width_percent")]
     pub answer_panel_width_percent: u16,
@@ -194,6 +197,7 @@ impl SaveData {
             schema_version: SAVE_SCHEMA_VERSION,
             active_profile_id: None,
             global_language: default_language.into(),
+            spin_duration_seconds: None,
             hints_enabled: None,
             roller_steppers_enabled: None,
             fps_counter_enabled: None,
@@ -465,6 +469,15 @@ impl<S: ProfileStorage> ProfileManager<S> {
 
     pub fn set_fps_counter_enabled(&mut self, enabled: bool) -> CoreResult<()> {
         self.data.fps_counter_enabled = Some(enabled);
+        self.save()
+    }
+
+    pub fn spin_duration_seconds(&self) -> Option<u16> {
+        self.data.spin_duration_seconds.map(clamp_spin_seconds)
+    }
+
+    pub fn set_spin_duration_seconds(&mut self, seconds: u16) -> CoreResult<()> {
+        self.data.spin_duration_seconds = Some(clamp_spin_seconds(seconds));
         self.save()
     }
 

@@ -22,9 +22,10 @@ pub use clock_math::{HandAngles, HourSector, SpinSample, SpinTrajectory, tick_an
 pub use config::{
     ANSWER_PANEL_WIDTH_STEP_PERCENT, AdaptiveConfig, AdaptiveThresholds, AudioConfig,
     DEFAULT_ANSWER_CLOCK_SCALE_PERCENT, DEFAULT_ANSWER_PANEL_WIDTH_PERCENT, DEFAULT_LANGUAGE,
-    DayPeriodConfig, DiurnalConfig, GameConfig, GameLoopConfig, LayoutConfig,
-    MAX_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_PANEL_WIDTH_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT,
-    MIN_ANSWER_PANEL_WIDTH_PERCENT, snap_answer_panel_width_percent,
+    DEFAULT_SPIN_SECONDS, DayPeriodConfig, DiurnalConfig, GameConfig, GameLoopConfig, LayoutConfig,
+    MAX_ANSWER_CLOCK_SCALE_PERCENT, MAX_ANSWER_PANEL_WIDTH_PERCENT, MAX_SPIN_SECONDS,
+    MIN_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_PANEL_WIDTH_PERCENT, MIN_SPIN_SECONDS,
+    clamp_spin_seconds, snap_answer_panel_width_percent,
 };
 pub use difficulty::{
     DifficultyProgress, DifficultyStage, DifficultyTransition, HourLabels, MinuteLabels, TickMarks,

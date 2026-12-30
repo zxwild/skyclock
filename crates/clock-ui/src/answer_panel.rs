@@ -10,8 +10,8 @@ use clock_core::{
 use clock_engine::game_loop::AnswerPanelRoot;
 use clock_engine::game_loop::{AnswerPanelContentSlot, GameLoopState};
 use clock_engine::resources::{
-    ActiveDifficulty, AudioCueMessage, ClockTheme, GameClockState, GameConfigResource,
-    LocalizationResource, SubmitAnswerRequest,
+    ActiveDifficulty, AudioCueMessage, ClockTheme, GameConfigResource, LocalizationResource,
+    SubmitAnswerRequest,
 };
 use clock_engine::viewport::{LayoutState, sync_viewports_and_clock_scale};
 
@@ -386,6 +386,7 @@ impl Plugin for AnswerPanelUiPlugin {
                     render_rollers_and_controls,
                     render_submit_controls,
                     render_feedback,
+                    correction::sync,
                 )
                     .chain(),
             );
@@ -568,7 +569,7 @@ fn spawn_answer_panel_ui(
             ));
         });
 
-        // 4. Contextual feedback banner (Celebration or Clear Right-Answer Demonstration).
+        // 4. Celebration banner. Incorrect answers have a separate modal.
         root.spawn((
             Name::new("FeedbackBannerRoot"),
             FeedbackBannerRoot,
@@ -1228,68 +1229,36 @@ fn render_submit_controls(
 
 fn render_feedback(
     loop_state: Res<GameLoopState>,
-    clock: Res<GameClockState>,
-    difficulty: Res<ActiveDifficulty>,
-    config: Res<GameConfigResource>,
     i18n: Res<LocalizationResource>,
-    mut banner_q: Query<
-        (&mut Node, &mut BackgroundColor, &mut BorderColor),
-        With<FeedbackBannerRoot>,
-    >,
-    mut banner_text_q: Query<&mut Text, With<FeedbackBannerText>>,
+    mut banner: Query<&mut Node, With<FeedbackBannerRoot>>,
+    mut label: Query<&mut Text, With<FeedbackBannerText>>,
 ) {
-    let Ok((mut node, mut bg, mut border)) = banner_q.single_mut() else {
+    let Ok(mut node) = banner.single_mut() else {
         return;
     };
-    let Ok(mut text) = banner_text_q.single_mut() else {
-        return;
+    let celebrating = loop_state.phase == GameLoopPhase::Celebrating;
+    let display = if celebrating {
+        Display::Flex
+    } else {
+        Display::None
     };
-
-    match loop_state.phase {
-        GameLoopPhase::Celebrating => {
-            if node.display != Display::Flex {
-                node.display = Display::Flex;
-            }
-            bg.0 = palette::SUCCESS_BG;
-            *border = BorderColor::all(palette::SUCCESS_BORDER);
-            let mut msg = i18n.0.tr("feedback-correct");
-            if let Some(DifficultyTransition::Promoted { to, .. }) = loop_state.last_transition {
-                let stage_num = (to + 1).to_string();
-                let up = i18n.0.tr_param("feedback-level-up", "stage", &stage_num);
-                msg = format!("{msg}  {up}");
-            }
-            if text.0 != msg {
-                text.0 = msg;
-            }
+    if node.display != display {
+        node.display = display;
+    }
+    if celebrating && let Ok(mut text) = label.single_mut() {
+        let mut msg = i18n.0.tr("feedback-correct");
+        if let Some(DifficultyTransition::Promoted { to, .. }) = loop_state.last_transition {
+            let stage_num = (to + 1).to_string();
+            let up = i18n.0.tr_param("feedback-level-up", "stage", &stage_num);
+            msg = format!("{msg}  {up}");
         }
-        GameLoopPhase::ShowingCorrection => {
-            if node.display != Display::Flex {
-                node.display = Display::Flex;
-            }
-            bg.0 = palette::CORRECTION_BG;
-            *border = BorderColor::all(palette::CORRECTION_BORDER);
-            let expected = loop_state
-                .last_evaluation
-                .map(|e| e.expected)
-                .unwrap_or(clock.target);
-            let fmt_time = i18n.0.format_time_display(
-                expected,
-                difficulty.stage.time_format,
-                difficulty.stage.show_second_hand,
-                &config.0.day_periods,
-            );
-            let msg = i18n.0.tr_param("feedback-wrong", "time", &fmt_time);
-            if text.0 != msg {
-                text.0 = msg;
-            }
-        }
-        _ => {
-            if node.display != Display::None {
-                node.display = Display::None;
-            }
+        if text.0 != msg {
+            text.0 = msg;
         }
     }
 }
+
+mod correction;
 
 #[cfg(test)]
 mod tests;

@@ -28,7 +28,8 @@ roller-minutes-short = min
 roller-seconds-short = sec
 
 feedback-correct = Well done!
-feedback-wrong = Almost! The right time is { $time }.
+correction-title = Correct time
+button-next = Next
 feedback-level-up = Level up! Stage { $stage }!
 feedback-level-down = Let's practice Stage { $stage } together.
 
@@ -61,6 +62,8 @@ settings-steppers-title = Show + and − selectors
 settings-steppers-desc = Show − and + buttons on rollers (hiding them reveals more numbers).
 settings-clock-scale-title = Clock Size (Answer Mode)
 settings-clock-scale-desc = Scale after panel slides in (50%–120%; spinning stays 100%)
+settings-spin-title = Clock spin duration
+settings-spin-desc = Choose 4–10 seconds. The hands slow down gently before stopping.
 settings-panel-width-title = Answer Panel Width
 settings-panel-width-desc = Share of the screen used by the panel (20%–50%, 5% steps)
 scene-select-title = Choose a World

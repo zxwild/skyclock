@@ -28,7 +28,8 @@ roller-minutes-short = 分
 roller-seconds-short = 秒
 
 feedback-correct = すごい！せいかい！
-feedback-wrong = おしい！せいかいは { $time } だよ。
+correction-title = 正しい時刻
+button-next = つぎへ
 feedback-level-up = レベルアップ！ステージ { $stage }！
 feedback-level-down = ステージ { $stage } をいっしょにれんしゅうしよう。
 
@@ -61,6 +62,8 @@ settings-steppers-title = 「+」「−」ボタンを表示
 settings-steppers-desc = ドラムに「−」「+」ボタンを表示します（非表示にすると数字が多く見えます）。
 settings-clock-scale-title = 回答時の時計サイズ
 settings-clock-scale-desc = パネル表示後の拡大率（50%〜120%、回転中は100%）
+settings-spin-title = 時計の針が回る時間
+settings-spin-desc = 4～10秒で選べます。針は止まる前にゆっくりになります。
 settings-panel-width-title = 回答パネルの幅
 settings-panel-width-desc = 画面幅に対する割合（20%〜50%、5%刻み）
 scene-select-title = せかいをえらぶ

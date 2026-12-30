@@ -77,7 +77,6 @@ fn fast_config() -> GameConfig {
     cfg.game_loop.panel_slide_in_seconds = 0.1;
     cfg.game_loop.panel_slide_out_seconds = 0.1;
     cfg.game_loop.celebration_seconds = 0.2;
-    cfg.game_loop.correction_display_seconds = 0.2;
     cfg
 }
 
@@ -516,7 +515,7 @@ fn settings_tabs_group_cards_and_restore_the_page_on_back() {
     click(app.world_mut(), "SettingsInterfaceTab");
     app.update();
     let interface = cards(app.world_mut());
-    assert_eq!(interface.len(), 5);
+    assert_eq!(interface.len(), 6);
     assert_eq!(
         Some(interface[0]),
         find(app.world_mut(), "scene-select-title")
@@ -1157,4 +1156,31 @@ fn graphics_tab_toggles_top_right_fps_counter_and_persists() {
         Display::None
     );
     assert_eq!(app.world().get::<Text>(text_entity).unwrap().0, "-- FPS");
+}
+
+#[test]
+fn spin_duration_clamps_and_survives_reload() {
+    use clock_engine::resources::GameConfigResource;
+    let tmp = TempDir::new().unwrap();
+    let mut app = build_ui_test_app(&tmp);
+    app.update();
+    for (requested, expected) in [(2, 4), (12, 10), (7, 7)] {
+        app.world_mut()
+            .write_message(UiProfileAction::SetSpinDuration(requested));
+        app.update();
+        assert_eq!(
+            app.world()
+                .resource::<GameConfigResource>()
+                .0
+                .game_loop
+                .spin_duration_seconds,
+            f32::from(expected)
+        );
+        let saved = ProfileManager::load_or_init(
+            JsonFileStorage::new(StoragePaths::from_root(tmp.path())),
+            "en",
+        )
+        .unwrap();
+        assert_eq!(saved.spin_duration_seconds(), Some(expected));
+    }
 }

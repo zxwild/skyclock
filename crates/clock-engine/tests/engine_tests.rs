@@ -46,7 +46,6 @@ fn fast_test_config() -> GameConfig {
     cfg.game_loop.panel_slide_in_seconds = 0.2;
     cfg.game_loop.panel_slide_out_seconds = 0.2;
     cfg.game_loop.celebration_seconds = 0.2;
-    cfg.game_loop.correction_display_seconds = 0.2;
     cfg
 }
 
@@ -416,6 +415,7 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
         GameLoopPhase::AwaitingAnswer
     );
     let target2 = app.world().resource::<GameClockState>().target;
+    assert_ne!(target.task_phase(), target2.task_phase());
     let t12_2 = target2.to_12h(&cfg.day_periods);
     let wrong_hour = if t12_2.hour == 12 { 1 } else { t12_2.hour + 1 };
     let stage = app.world().resource::<ActiveDifficulty>().stage.clone();
@@ -444,6 +444,30 @@ fn full_9_step_game_loop_spin_panel_slide_and_answer_evaluation() {
             .resource::<RecordedCues>()
             .0
             .contains(&AudioCue::SadMelody)
+    );
+    // The previous auto-dismiss timer was 4.5 seconds.
+    step_frames(&mut app, 110);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::ShowingCorrection
+    );
+    assert_eq!(app.world().resource::<GameClockState>().target, target2);
+    assert_eq!(app.world().resource::<LayoutState>().panel_reveal, 1.);
+    app.world_mut()
+        .write_message(clock_engine::game_loop::ContinueAfterCorrection);
+    app.update();
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::PanelSlidingOut
+    );
+    step_frames(&mut app, 40);
+    assert_eq!(
+        app.world().resource::<GameLoopState>().phase,
+        GameLoopPhase::AwaitingAnswer
+    );
+    assert_ne!(
+        app.world().resource::<GameClockState>().target.task_phase(),
+        target2.task_phase()
     );
 }
 

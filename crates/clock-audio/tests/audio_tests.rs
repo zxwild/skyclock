@@ -312,7 +312,7 @@ fn second_hand_keeps_the_stop_cue_but_never_ticks_while_awaiting_an_answer() {
 
     // Follow a real spin, then wait through several one-second intervals.
     let mut tick_phases = Vec::new();
-    for _ in 0..40 {
+    for _ in 0..80 {
         app.update();
         for command in rx.try_iter() {
             if let AudioCommand::PlayCue {
@@ -323,10 +323,14 @@ fn second_hand_keeps_the_stop_cue_but_never_ticks_while_awaiting_an_answer() {
                 tick_phases.push(app.world().resource::<GameLoopState>().phase);
             }
         }
+        let state = app.world().resource::<GameLoopState>();
+        if state.phase == GameLoopPhase::AwaitingAnswer && state.phase_elapsed >= 3.0 {
+            break;
+        }
     }
     let state = app.world().resource::<GameLoopState>();
     assert_eq!(state.phase, GameLoopPhase::AwaitingAnswer);
-    assert!(state.phase_elapsed >= 2.0);
+    assert!(state.phase_elapsed >= 3.0);
     assert_eq!(tick_phases, [GameLoopPhase::PostStopPause]);
 }
 

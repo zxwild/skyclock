@@ -28,7 +28,8 @@ roller-minutes-short = мин
 roller-seconds-short = сек
 
 feedback-correct = Молодец!
-feedback-wrong = Почти получилось! Правильное время: { $time }.
+correction-title = Правильное время
+button-next = Дальше
 feedback-level-up = Новый уровень! Этап { $stage }!
 feedback-level-down = Потренируемся на этапе { $stage }.
 
@@ -61,6 +62,8 @@ settings-steppers-title = Показывать селекторы «+» и «−
 settings-steppers-desc = Кнопки «−» и «+» на барабанах (если скрыть — видно больше цифр).
 settings-clock-scale-title = Размер часов при ответе
 settings-clock-scale-desc = Масштаб после сдвига панели (50%–120%; при раскрутке — 100%)
+settings-spin-title = Время раскрутки часов
+settings-spin-desc = От 4 до 10 секунд. Стрелки плавно замедляются перед остановкой.
 settings-panel-width-title = Ширина панели ответа
 settings-panel-width-desc = Доля экрана под панель (20%–50%, шаг 5%)
 scene-select-title = Выбери мир

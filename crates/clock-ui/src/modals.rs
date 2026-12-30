@@ -5,8 +5,9 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use clock_core::{
     ANSWER_PANEL_WIDTH_STEP_PERCENT, AudioCue, DEFAULT_AVATARS, MAX_ANSWER_CLOCK_SCALE_PERCENT,
-    MAX_ANSWER_PANEL_WIDTH_PERCENT, MIN_ANSWER_CLOCK_SCALE_PERCENT, MIN_ANSWER_PANEL_WIDTH_PERCENT,
-    ProfileUpdate, RenderResolution, SceneId, snap_answer_panel_width_percent,
+    MAX_ANSWER_PANEL_WIDTH_PERCENT, MAX_SPIN_SECONDS, MIN_ANSWER_CLOCK_SCALE_PERCENT,
+    MIN_ANSWER_PANEL_WIDTH_PERCENT, MIN_SPIN_SECONDS, ProfileUpdate, RenderResolution, SceneId,
+    clamp_spin_seconds, snap_answer_panel_width_percent,
 };
 use clock_engine::resources::{
     ActiveDifficulty, AudioCueMessage, GameConfigResource, LocalizationResource,
@@ -129,6 +130,7 @@ pub enum UiProfileAction {
     SelectScene(SceneId),
     SetAnswerClockScale(u16),
     SetAnswerPanelWidth(u16),
+    SetSpinDuration(u16),
     SetResolution(RenderResolution),
     SetHintsEnabled(bool),
     SetRollerSteppersEnabled(bool),
@@ -172,9 +174,10 @@ struct SceneChoiceBtn(SceneId);
 struct SettingsMenuBtn(ActiveModal);
 
 #[derive(Component)]
-enum PercentTargetBtn {
+enum ValueTargetBtn {
     ClockScale(u16),
     PanelWidth(u16),
+    SpinDuration(u16),
 }
 
 #[derive(Component)]
@@ -561,6 +564,17 @@ fn process_ui_profile_actions(
                     warn!("Failed to save FPS counter setting: {err}");
                 }
                 audio.write(AudioCueMessage(AudioCue::ButtonClick));
+                screen.dirty = true;
+            }
+            UiProfileAction::SetSpinDuration(seconds) => {
+                let seconds = clamp_spin_seconds(*seconds);
+                config.0.game_loop.spin_duration_seconds = f32::from(seconds);
+                if let Some(ref mut pm) = profiles
+                    && let Err(err) = pm.0.set_spin_duration_seconds(seconds)
+                {
+                    warn!("Failed to save spin duration: {err}");
+                }
+                audio.write(AudioCueMessage(AudioCue::RollerStep));
                 screen.dirty = true;
             }
             UiProfileAction::SetAnswerPanelWidth(percent) => {
@@ -1019,7 +1033,8 @@ fn spawn_toggle_card(
         });
 }
 
-struct PercentCard {
+struct ValueCard {
+    unit: String,
     title: String,
     description: String,
     value: u16,
@@ -1027,11 +1042,12 @@ struct PercentCard {
     max: u16,
     step: u16,
     choices: &'static [u16],
-    target: fn(u16) -> PercentTargetBtn,
+    target: fn(u16) -> ValueTargetBtn,
 }
 
-fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
-    let PercentCard {
+fn spawn_value_card(scroll: &mut ChildSpawnerCommands, card: ValueCard) {
+    let ValueCard {
+        unit,
         title,
         description,
         value,
@@ -1061,7 +1077,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
             BorderColor::all(palette::CARD_BORDER),
         ))
         .with_children(|box_node| {
-            // Header row: label + subtitle on left, − [100%] + controls on right.
+            // Header row: label + subtitle on left, − [value] + controls on right.
             box_node
                 .spawn(Node {
                     width: Val::Percent(100.0),
@@ -1118,7 +1134,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                         ..default()
                     })
                     .with_children(|ctrl| {
-                        // Minus 5% button
+                        // Decrement
                         ctrl.spawn((
                             target(dec_target),
                             Node {
@@ -1133,7 +1149,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                             BackgroundColor(palette::STEP_BTN_BG),
                             BorderColor::all(palette::CARD_BORDER),
                         ))
-                        .observe(on_click_percentage)
+                        .observe(on_click_value)
                         .with_children(|b| {
                             b.spawn((
                                 Text::new("−"),
@@ -1143,7 +1159,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                             ));
                         });
 
-                        // Live percentage readout pill
+                        // Current value
                         ctrl.spawn((
                             Node {
                                 min_width: Val::Px(78.0),
@@ -1160,13 +1176,13 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                         ))
                         .with_children(|pill| {
                             pill.spawn((
-                                Text::new(format!("{value}%")),
+                                Text::new(format!("{value}{unit}")),
                                 ui_font_bold(20.0),
                                 TextColor(palette::INK_DARK),
                             ));
                         });
 
-                        // Plus 5% button
+                        // Increment
                         ctrl.spawn((
                             target(inc_target),
                             Node {
@@ -1181,7 +1197,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                             BackgroundColor(palette::STEP_BTN_BG),
                             BorderColor::all(palette::CARD_BORDER),
                         ))
-                        .observe(on_click_percentage)
+                        .observe(on_click_value)
                         .with_children(|b| {
                             b.spawn((
                                 Text::new("+"),
@@ -1217,7 +1233,7 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                     ));
                 });
 
-            // Quick one-tap preset percentages.
+            // Quick one-tap presets.
             box_node
                 .spawn(Node {
                     width: Val::Percent(100.0),
@@ -1255,10 +1271,10 @@ fn spawn_percent_card(scroll: &mut ChildSpawnerCommands, card: PercentCard) {
                                     palette::CARD_BORDER
                                 }),
                             ))
-                            .observe(on_click_percentage)
+                            .observe(on_click_value)
                             .with_children(|b| {
                                 b.spawn((
-                                    Text::new(format!("{preset}%")),
+                                    Text::new(format!("{preset}{unit}")),
                                     ui_font(15.0),
                                     TextColor(if selected {
                                         Color::WHITE
@@ -1683,9 +1699,10 @@ fn spawn_interface_settings(
         },
     );
     let layout = &config.0.layout;
-    spawn_percent_card(
+    spawn_value_card(
         scroll,
-        PercentCard {
+        ValueCard {
+            unit: "%".into(),
             title: i18n.0.tr("settings-clock-scale-title"),
             description: i18n.0.tr("settings-clock-scale-desc"),
             value: layout.answer_clock_scale_percent,
@@ -1693,12 +1710,13 @@ fn spawn_interface_settings(
             max: MAX_ANSWER_CLOCK_SCALE_PERCENT,
             step: 5,
             choices: &[50, 65, 75, 85, 100, 120],
-            target: PercentTargetBtn::ClockScale,
+            target: ValueTargetBtn::ClockScale,
         },
     );
-    spawn_percent_card(
+    spawn_value_card(
         scroll,
-        PercentCard {
+        ValueCard {
+            unit: "%".into(),
             title: i18n.0.tr("settings-panel-width-title"),
             description: i18n.0.tr("settings-panel-width-desc"),
             value: snap_answer_panel_width_percent(layout.answer_panel_width_percent),
@@ -1706,7 +1724,21 @@ fn spawn_interface_settings(
             max: MAX_ANSWER_PANEL_WIDTH_PERCENT,
             step: ANSWER_PANEL_WIDTH_STEP_PERCENT,
             choices: &[20, 25, 30, 35, 40, 45, 50],
-            target: PercentTargetBtn::PanelWidth,
+            target: ValueTargetBtn::PanelWidth,
+        },
+    );
+    spawn_value_card(
+        scroll,
+        ValueCard {
+            title: i18n.0.tr("settings-spin-title"),
+            description: i18n.0.tr("settings-spin-desc"),
+            unit: format!(" {}", i18n.0.tr("roller-seconds-short")),
+            value: config.0.game_loop.spin_seconds(),
+            min: MIN_SPIN_SECONDS,
+            max: MAX_SPIN_SECONDS,
+            step: 1,
+            choices: &[4, 5, 6, 7, 8, 9, 10],
+            target: ValueTargetBtn::SpinDuration,
         },
     );
 }
@@ -2719,15 +2751,16 @@ fn on_click_modal_back(
     }
 }
 
-fn on_click_percentage(
+fn on_click_value(
     trigger: On<PointerClick>,
-    q: Query<&PercentTargetBtn>,
+    q: Query<&ValueTargetBtn>,
     mut actions: MessageWriter<UiProfileAction>,
 ) {
     if let Ok(btn) = q.get(trigger.entity) {
         actions.write(match *btn {
-            PercentTargetBtn::ClockScale(value) => UiProfileAction::SetAnswerClockScale(value),
-            PercentTargetBtn::PanelWidth(value) => UiProfileAction::SetAnswerPanelWidth(value),
+            ValueTargetBtn::ClockScale(value) => UiProfileAction::SetAnswerClockScale(value),
+            ValueTargetBtn::SpinDuration(seconds) => UiProfileAction::SetSpinDuration(seconds),
+            ValueTargetBtn::PanelWidth(value) => UiProfileAction::SetAnswerPanelWidth(value),
         });
     }
 }

@@ -38,13 +38,13 @@ answer_clock_scale_percent = 100
 [game_loop]
 curtain_close_seconds = 0.65
 curtain_open_seconds = 0.7
-spin_duration_seconds = 2.8
+# Whole seconds in Settings, from 4 to 10.
+spin_duration_seconds = 6.0
 spin_extra_full_days = 1
 post_stop_pause_seconds = 2.0
 panel_slide_in_seconds = 0.55
 panel_slide_out_seconds = 0.45
 celebration_seconds = 2.6
-correction_display_seconds = 4.5
 
 [audio]
 master_volume = 0.85

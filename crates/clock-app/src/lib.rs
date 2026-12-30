@@ -101,6 +101,10 @@ pub fn apply_saved_preferences(
     );
     localization.set_locale_or_default(language);
 
+    let seconds = profile_mgr
+        .and_then(ProfileManager::spin_duration_seconds)
+        .unwrap_or_else(|| config.game_loop.spin_seconds());
+    config.game_loop.spin_duration_seconds = f32::from(seconds);
     if let Some(mgr) = profile_mgr {
         config.layout.answer_clock_scale_percent = mgr.answer_clock_scale_percent();
         config.layout.answer_panel_width_percent = mgr.answer_panel_width_percent();
@@ -165,6 +169,21 @@ pub fn build_app(bootstrap: PlatformBootstrap) -> App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spin_preference_overrides_installation_timing_only_after_selection() {
+        let mut cfg = load_embedded_config();
+        let mut localization = load_embedded_localization();
+        let storage: BoxedProfileStorage = Box::<clock_core::InMemoryStorage>::default();
+        let mut manager = ProfileManager::load_or_init(storage, "en").unwrap();
+        assert_eq!(cfg.game_loop.spin_duration_seconds, 6.);
+        cfg.game_loop.spin_duration_seconds = 8.;
+        apply_saved_preferences(&mut cfg, &mut localization, Some(&manager));
+        assert_eq!(cfg.game_loop.spin_duration_seconds, 8.);
+        manager.set_spin_duration_seconds(5).unwrap();
+        apply_saved_preferences(&mut cfg, &mut localization, Some(&manager));
+        assert_eq!(cfg.game_loop.spin_duration_seconds, 5.);
+    }
 
     #[test]
     fn embedded_config_and_locales_load_cleanly() {

@@ -28,7 +28,8 @@ roller-minutes-short = 分
 roller-seconds-short = 秒
 
 feedback-correct = 真棒！
-feedback-wrong = 差一点！正确时间是 { $time }。
+correction-title = 正确时间
+button-next = 下一题
 feedback-level-up = 升级啦！进入第 { $stage } 阶段！
 feedback-level-down = 我们再练习一下第 { $stage } 阶段吧。
 
@@ -61,6 +62,8 @@ settings-steppers-title = 显示“+”和“−”按钮
 settings-steppers-desc = 在滚轮上显示“−”和“+”按钮（隐藏后可显示更多数字）。
 settings-clock-scale-title = 答题时的时钟大小
 settings-clock-scale-desc = 面板滑出后的缩放比例（50%–120%；旋转时保持 100%）
+settings-spin-title = 指针旋转时长
+settings-spin-desc = 可选 4 至 10 秒。指针会逐渐减速，直至停止。
 settings-panel-width-title = 答题面板宽度
 settings-panel-width-desc = 面板占窗口宽度的比例（20% 至 50%，每次调整 5%）
 scene-select-title = 选择场景
