@@ -50,6 +50,37 @@ fn sky_color(uv:vec2f)->vec3f {
     return col;
 }
 
+// Sample the soft channel off the tile axes. Keep timber grain and fine
+// speckles out of the distant slopes, including the height of the haze.
+fn relief(p:vec2f)->f32{
+    return noise(vec2f(0.8*p.x-0.6*p.y,0.6*p.x+0.8*p.y)).r;
+}
+fn hills(p:vec2f,ink:vec3f)->vec3f{
+    let fold=relief(p*0.0021);
+    // Break up the sunlit ridges with small facets, keeping distant haze.
+    let ridge=relief(p*0.009+fold*0.055);
+    let facet=smoothstep(0.43,0.56,ridge+0.42*(fold-0.5));
+    let passage=relief(p*vec2f(0.00058,0.00086)-vec2f(0.004*sky.moon.w,0.));
+    let mist=smoothstep(-145.,68.,p.y+fold*27.);
+    let col=ink*sunlit()*(0.74+0.38*fold+0.15*facet)*(0.69+passage*0.53);
+    return mix(col,sky.horizon.rgb,mist*(0.34+light.y*0.47));
+}
+
+// One tapered stem per staggered cell. Sample the cell center so the
+// lean, height and brightness stay fixed while the tip moves in the wind.
+fn stem(p:vec2f,bend:f32)->f32{
+    let grid=vec2f(p.x*0.38,p.y*0.19+p.x*0.047);
+    let cell=grid+vec2f(floor(grid.y)*0.618,0.);
+    let seed=noise((floor(cell)+0.5)/256.).g;
+    let local=fract(cell);
+    let h=local.y+0.27*(fract(seed*43.)-0.5);
+    let lean=fract(seed*17.)-0.5;
+    let x=local.x-0.5-(0.47*lean+0.33*bend)*(h-0.27);
+    let tip=1.-smoothstep(0.61,0.98,h);
+    let body=1.-smoothstep(0.04,0.31,abs(x)+0.13*h);
+    return (seed-0.5)*body*tip*smoothstep(0.,0.17,h);
+}
+
 // The road broadens towards the viewer. Grain on the ears changes from
 // diffuse ochre to pale glints as the gust travels down the field.
 fn crop(uv:vec2f)->vec4f{
@@ -59,18 +90,22 @@ fn crop(uv:vec2f)->vec4f{
     let t=sky.moon.w;
     let depth=surface.w-p.y;
     let u=clamp(depth/(364.+surface.w),0.,1.);
-    let roll=noise(p*vec2f(0.0011,0.005)).r;
-    let stubble=noise(p*vec2f(0.009,0.025)+roll*0.03);
-    let breeze=noise(p*vec2f(0.0018,0.008)-vec2f(t*0.041,0.)).r;
+    // Broad changes in grass cover follow the land. Only individual
+    // blades are elongated, with a little variation from one clump to the next.
+    let roll=relief(p*vec2f(0.00155,0.0021));
+    let clump=p+vec2f(13.,-9.)*(roll-0.5);
+    let stubble=noise(vec2f(clump.x+0.42*clump.y,clump.y-0.42*clump.x)*0.011);
+    let breeze=relief(clump*vec2f(0.0022,0.0031)-vec2f(t*0.041,0.));
     let front=wind.y-0.37-x*0.0017-u*0.32;
     let gust=(1.-smoothstep(0.,0.79,abs(front)))*smoothstep(0.,0.28,wind.y)*(1.-smoothstep(2.2,2.6,wind.y));
     let bend=(breeze-0.5+0.73*gust)*(1.-wind.z);
-    let straw=noise(p*vec2f(0.009,0.0039)+vec2f(bend*0.029,0.));
+    let blades=p+vec2f(1.9*bend,0.)+vec2f(2.8,-1.6)*(roll-0.5);
+    let straw=noise(blades*vec2f(0.0048,0.0024)).g;
     let gold=mix(vec3f(0.42,0.178,0.024),vec3f(1.,0.718,0.21),clamp(roll+0.31*bend,0.,1.));
-    let tufts=noise(p*vec2f(0.0041,0.0015)+vec2f(bend*0.008,0.)).g;
-    let rough=0.46*(straw.g-0.5)+0.59*(stubble.r-0.5)+(0.15+u*0.53)*(tufts-0.5);
+    let tips=stem(p+vec2f(3.,-4.)*(roll-0.5),bend);
+    let rough=(0.21+0.35*u)*(straw-0.5)+0.46*(stubble.r-0.5)+(0.39+0.86*u)*tips;
     let wave=smoothstep(0.12,0.66,bend+rough*0.4);
-    let grass=vec3f(0.19,0.31,0.041)*(0.58+rough+0.84*roll);
+    let grass=vec3f(0.19,0.31,0.041)*(0.68+rough+0.64*roll);
     let meadow=smoothstep(-32.,11.,p.x-surface.z+s*304.+depth*0.36+roll*49.);
     var col=mix(gold*(0.92+rough)+vec3f(0.32,0.286,0.21)*wave,grass,meadow);
     let lane=(139.+134.*u-49.*sin(u*4.8))*s;
@@ -83,7 +118,7 @@ fn crop(uv:vec2f)->vec4f{
     let road=smoothstep(-8.,5.,depth)*(1.-smoothstep(0.76,0.98,margin));
     let dirt=vec3f(0.63,0.409,0.196)*(0.9+0.8*(stubble.r-0.5)+0.31*stubble.g);
     col=mix(col,mix(grass,dirt,0.25+0.75*wheel),road);
-    let shadow=noise(p*vec2f(0.00053,0.002)-vec2f(t*0.003,0.)).r;
+    let shadow=relief(p*vec2f(0.00074,0.0011)-vec2f(t*0.003,0.));
     col*=0.64+0.36*smoothstep(0.26,0.54,shadow);
     col*=1.-0.31*u*u;
     // Foreshorten the shadows on the ground plane. Their direction reverses at noon.
@@ -104,7 +139,8 @@ fn fragment(in:VertexOutput)->@location(0) vec4f{
     let uv=in.uv;
     let kind=surface.x;
     if kind<0.5 {return vec4f(sky_color(uv),1.);}
-    if kind>1.5 && kind<2.5 {return crop(uv);}
+    if kind<1.5 {return vec4f(hills(uv,in.ink.rgb),in.ink.a);}
+    if kind<2.5 {return crop(uv);}
     if kind>4.5 && kind<5.5 {
         let foliage=textureSample(leaves,brush_sampler,uv).rg;
         let lit=0.25+foliage.r+light.x*(uv.x-0.75)*0.95;
@@ -112,13 +148,7 @@ fn fragment(in:VertexOutput)->@location(0) vec4f{
     }
     let grain=noise(uv*vec2f(0.019,-0.004));
     var col=in.ink.rgb*sunlit();
-    if kind<1.5 {
-        let fold=noise(uv*vec2f(0.0018,0.003)+grain.r*0.024).r;
-        col*=0.56+0.64*fold+0.21*grain.r+0.06*grain.g;
-        let mist=smoothstep(-145.,68.,uv.y+grain.r*27.);
-        let passage=noise(uv*vec2f(0.00041,0.0014)-vec2f(0.004*sky.moon.w,0.)).r;
-        col=mix(col*(0.63+passage*0.65),sky.horizon.rgb,mist*(0.34+light.y*0.47));
-    }else if kind<4.5 {
+    if kind<4.5 {
         col*=0.63+0.57*grain.r+0.17*grain.g;
         if kind>3.5 {
             let v=uv-vec2f(-14.*light.x,wind.w-12.);

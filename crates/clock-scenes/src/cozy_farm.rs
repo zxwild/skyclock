@@ -613,6 +613,34 @@ mod tests {
     }
 
     #[test]
+    fn terrain_texture_scales_avoid_axis_streaks() {
+        // Long, thin samples suit timber, but turn the repeating tile into
+        // stripes on slopes and fields. Allow more stretch for upright blades.
+        let source = include_str!("cozy_farm/farm.wgsl");
+        for name in ["fn hills(", "fn crop("] {
+            let body = source
+                .split_once(name)
+                .unwrap()
+                .1
+                .split_once('}')
+                .unwrap()
+                .0;
+            let compact: String = body.split_whitespace().collect();
+            let mut scales = compact.split("*vec2f(").skip(1).peekable();
+            assert!(scales.peek().is_some(), "missing texture scales in {name}");
+            for scale in scales {
+                let (x, y) = scale.split_once(')').unwrap().0.split_once(',').unwrap();
+                let x = x.parse::<f32>().unwrap().abs();
+                let y = y.parse::<f32>().unwrap().abs();
+                assert!(
+                    x > 0. && y > 0. && x <= 2.2 * y && y <= 1.6 * x,
+                    "stretched terrain texture in {name}: {x} x {y}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn lights_clear_the_clock_as_the_panel_opens() {
         crate::orbit::check_clearance(|half, r| Framing::new(half, r).orbit);
     }
