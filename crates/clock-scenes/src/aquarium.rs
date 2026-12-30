@@ -192,7 +192,7 @@ const SURFACE: f32 = 170.;
 
 impl Stage {
     fn new(meshes: &mut Assets<Mesh>, m: &mut Paints) -> Self {
-        let flow = m.images.add(water::flow_map());
+        let flow = m.images.add(crate::ocean::flow_map());
         let mut parts = Vec::new();
         let mut add =
             |motion, offset, mesh, paint| parts.push((Part { motion, offset }, mesh, paint));

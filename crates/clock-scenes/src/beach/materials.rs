@@ -11,9 +11,9 @@ pub struct BeachCliffUniform {
     pub tint: LinearRgba,
     pub haze: LinearRgba,
     pub warm_rim: LinearRgba,
-    /// `x` = is_cliff (`1.0`/`0.0`), `y` = daylight, `z` = sun_dir, `w` = twilight.
+    /// `x` = depth layer, `y` = daylight, `z` = sun_dir, `w` = twilight.
     pub params: Vec4,
-    /// `x` = celebration, `y` = haze_strength, `z` = wet_line_y, `w` = reserved.
+    /// `x` = celebration, `y` = haze_strength, `z` = reserved, `w` = animation time.
     pub extra: Vec4,
 }
 
@@ -45,16 +45,21 @@ pub struct BeachWaterUniform {
     pub seabed_color: LinearRgba,
     pub glint_color: LinearRgba,
     pub foam_color: LinearRgba,
-    /// `x` = elapsed_secs, `y` = daylight, `z` = active_celestial_u, `w` = twilight.
+    /// `x` = elapsed_secs, `y` = daylight, `z` = light_x, `w` = boat waterline.
     pub params: Vec4,
-    /// `x` = aspect_ratio, `y` = village_glow, `z` = celebration, `w` = sun_elev.
+    /// `x` = viewport half-width, `y` = village_glow, `z` = celebration, `w` = correction wave.
     pub extra: Vec4,
+    /// Lighthouse and boat in world coordinates, boat scale and squared dial mask radius.
+    pub coast: Vec4,
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug, Default)]
 pub struct BeachWaterMaterial {
     #[uniform(0)]
     pub data: BeachWaterUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    pub flow: Handle<Image>,
 }
 
 impl Material2d for BeachWaterMaterial {
@@ -76,9 +81,9 @@ pub struct BeachSandUniform {
     pub wet_sand: LinearRgba,
     pub sky_reflect: LinearRgba,
     pub shadow_tint: LinearRgba,
-    /// `x` = elapsed_secs, `y` = daylight, `z` = active_celestial_u, `w` = aspect_ratio.
+    /// `x` = elapsed_secs, `y` = daylight, `z` = light_x, `w` = viewport half-width.
     pub params: Vec4,
-    /// `x` = twilight, `y` = celebration, `z` = reserved, `w` = reserved.
+    /// `x` = twilight, `y` = celebration, `z` = squared dial mask radius, `w` = reserved.
     pub extra: Vec4,
 }
 

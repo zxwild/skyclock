@@ -141,6 +141,10 @@ The scene caches its meshes on the first visit. The [relief shader](../crates/cl
 
 `AlpineState` caches geometry and materials on the first visit. [alpine.wgsl](../crates/clock-scenes/src/mountains/alpine.wgsl) shades snow, water, forest, falls and fog within their respective meshes. In Golden Desert, Alpine Mountains, Mayan Jungle, Sunny Beach, Aquarium View, Railway Viaduct, Spaceport, Japanese Garden, North Pole, Medieval Castle, Fairy Forest and Cozy Farm, all three cameras disable MSAA. The clock camera applies FXAA before the UI is drawn. [The sampling plugin](../crates/clock-scenes/src/sampling.rs) restores the original camera settings on exit.
 
+### Sunny Beach
+
+[Sunny Beach](../crates/clock-scenes/src/beach.rs) fits the limestone headlands, palms, sailboat and dolphin jumps to the current viewport and clock radius. The lighthouse and the village windows use the same positions for their daytime and nighttime geometry. The sea shader samples the [same periodic wave pattern](../crates/clock-scenes/src/ocean.rs) as Aquarium View. A narrow strip drawn with the same material hides the submerged part of each dolphin. A correct answer triggers a pair of jumps with sea spray. A missed answer sends a single swell towards the sand.
+
 ### Aquarium View
 
 [Aquarium View](../crates/clock-scenes/src/aquarium.rs) frames a shallow reef on both sides of the dial. The Sun and crescent follow the coastal orbit behind the islands. A single periodic texture supplies the light patterns on the water, sand, corals and swimmers. The scene caches this texture, its indexed geometry and material handles on the first visit. Each fish and its tail share a moving pivot at the tail stock. A correct answer releases two streams of bubbles. A missed answer sends a soft wave down through the water.

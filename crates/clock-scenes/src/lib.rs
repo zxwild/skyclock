@@ -21,6 +21,7 @@ pub mod maya_shaders;
 pub mod mountains;
 pub mod north_pole;
 pub mod north_pole_shaders;
+mod ocean;
 mod orbit;
 pub mod particles;
 pub mod railway;

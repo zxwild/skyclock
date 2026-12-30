@@ -1,128 +1,86 @@
-// Crisp Mediterranean Azure Coast sea WGSL shader:
-// vivid deep-sapphire-to-turquoise color gradient, fine intersecting wavelets,
-// sharp solar/lunar specular path + aspect-corrected circular sparkles,
-// nighttime village reflection, and a clean crisp shoreline surf edge (zero blurriness).
-
+// Bay seen from a low viewpoint. Front crests broaden as they reach the sand.
 struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-};
-
+    @location(0) world: vec4f,
+    @location(2) uv: vec2f,
+}
 struct BeachWaterUniform {
-    sky_zenith: vec4<f32>,
-    sky_horizon: vec4<f32>,
-    deep_water: vec4<f32>,
-    shallow_water: vec4<f32>,
-    seabed_color: vec4<f32>,
-    glint_color: vec4<f32>,
-    foam_color: vec4<f32>,
-    // x = elapsed_secs, y = daylight [0..1], z = active_celestial_u [0..1], w = twilight [0..1]
-    params: vec4<f32>,
-    // x = aspect_ratio (width / height), y = village_glow [0..1], z = celebration [0..1], w = sun_elev [0..1]
-    extra: vec4<f32>,
-};
-
-@group(2) @binding(0)
-var<uniform> water: BeachWaterUniform;
-
-fn hash21(p: vec2<f32>) -> f32 {
-    var q = fract(p * vec2<f32>(127.1, 311.7));
-    q = q + dot(q, q.yx + 19.19);
-    return fract(q.x * q.y);
+    zenith: vec4f, sky: vec4f, deep: vec4f, shallow: vec4f,
+    bed: vec4f, light: vec4f, foam: vec4f, params: vec4f, extra: vec4f, coast: vec4f,
 }
+@group(2) @binding(0) var<uniform> sea: BeachWaterUniform;
+@group(2) @binding(1) var flow: texture_2d<f32>;
+@group(2) @binding(2) var repeat_linear: sampler;
 
-// Smooth curved cove shoreline height in top-down UV space (v = 0 horizon, v = 1 bottom).
-fn shoreline_v(u: f32) -> f32 {
-    let c = u - 0.5;
-    return 0.77 - 0.11 * c * c * 4.0
-        + 0.012 * sin(u * 11.5 + 0.6)
-        + 0.005 * cos(u * 23.0 - 0.4);
+fn wave(p:vec2f) -> vec3f {
+    return textureSampleLevel(flow, repeat_linear, p, 0.).rgb;
 }
+fn falloff(x:f32) -> f32 {return 1./(1.+x*x);}
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let uv = in.uv; // Top-down: v = 0 at horizon, v = 1 at bottom of water strip.
-    let t = water.params.x;
-    let day = water.params.y;
-    let cel_u = water.params.z;
-    let twilight = water.params.w;
-    let aspect = max(water.extra.x, 1.0);
-    let village_glow = water.extra.y;
-    let celeb = water.extra.z;
-
-    // Gentle tide swash along the curved shoreline.
-    let swash_phase = t * 0.92 + sin(uv.x * 7.2) * 0.55;
-    let swash = sin(swash_phase) * 0.014 + sin(swash_phase * 2.0 - 0.7) * 0.004;
-    let shore_v = shoreline_v(uv.x) + swash;
-
-    // Crisp shoreline cutoff (clean ~2px anti-aliased water edge, zero foggy halo).
-    let dist_from_shore = shore_v - uv.y;
-    let edge_alpha = smoothstep(-0.002, 0.004, dist_from_shore);
-    if (edge_alpha <= 0.001) {
-        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+fn fragment(in:VertexOutput) -> @location(0) vec4f {
+    let p=in.world.xy;
+    if dot(p,p)<sea.coast.w {discard;}
+    let t=sea.params.x;
+    let x=p.x;
+    let day=sea.params.y;
+    let u=x/sea.extra.x;
+    let d=(38.-p.y)/360.;
+    let base=p.y+241.-52.*u*u+7.*sin(7.*u+0.52)+5.*sin(14.*u);
+    if base < -38. {discard;}
+    let tide=1.25*t+0.91*sin(0.014*x);
+    let shore=base+7.*sin(tide)+2.*sin(2.*tide+0.6);
+    let reflection=x-sea.params.z;
+    let path=falloff(reflection/(24.+106.*d));
+    if shore < -4. {
+        // A thin film of retreating water mirrors the sky just behind the foam.
+        let wet=smoothstep(-38.,-14.,base+3.*sin(0.05*x));
+        return vec4f(sea.sky.rgb*0.38+sea.light.rgb*path*0.48,0.49*wet);
     }
 
-    // Normalized depth: 0 at shoreline -> 1 at deep horizon.
-    let depth = clamp(dist_from_shore / max(shore_v, 0.15), 0.0, 1.0);
-    let persp = 1.0 + (1.0 - uv.y) * 2.4;
-    let px = uv.x * aspect;
-
-    // Crisp, fine intersecting Mediterranean wave trains (matching desert / maya / mountains).
-    let w1 = sin(uv.y * 136.0 * persp - t * 1.9 + 1.8 * sin(px * 6.8 + t * 0.55));
-    let w2 = sin(uv.y * 86.0 * persp + t * 1.35 + 1.4 * sin(px * 11.5 - t * 0.85));
-    let w3 = cos((px * 15.0 + uv.y * 62.0) - t * 2.1);
-    let waves = w1 + w2;
-    let ripple = 0.45 * w1 + 0.35 * w2 + 0.20 * w3;
-
-    // Rich, crisp azure gradient: vivid Côte d'Azur turquoise near shore -> deep sapphire offshore.
-    let shallow_mix = 1.0 - smoothstep(0.02, 0.58, depth);
-    var color = mix(water.deep_water.rgb, water.shallow_water.rgb, shallow_mix);
-    // Crisp wavelet crest/trough light modulation so surface reads sharply.
-    color = color * (0.91 + 0.13 * ripple);
-
-    // Subtle crisp sky reflection without washing out the water saturation.
-    let sky_refl = mix(water.sky_horizon.rgb, water.sky_zenith.rgb, 0.45 + 0.35 * uv.y);
-    let fresnel = clamp(0.11 + 0.18 * (1.0 - smoothstep(0.0, 0.72, uv.y)) + 0.04 * ripple, 0.08, 0.32);
-    color = mix(color, sky_refl, fresnel);
-
-    // Warm golden shimmering reflection of the left-flank Riviera hillside village at dusk/night.
-    let village_u = (uv.x - 0.19) / 0.11;
-    let village_band = exp(-village_u * village_u) * (1.0 - smoothstep(0.06, 0.64, uv.y));
-    let village_shimmer = smoothstep(0.05, 0.95, 0.5 + 0.5 * sin(uv.y * 120.0 + t * 2.8 + w1 * 2.4));
-    color = color + vec3<f32>(1.0, 0.58, 0.16) * village_band * village_shimmer * village_glow * 0.42;
-
-    // Sharp specular wave-crest glints along the sun / moon reflection column.
-    let path_width = 0.042 + 0.105 * uv.y;
-    let rel_u = (uv.x + ripple * 0.007 - cel_u) / path_width;
-    let path_env = exp(-rel_u * rel_u);
-    let wave_glint = smoothstep(1.42, 1.94, waves);
-
-    // Aspect-ratio-corrected crisp circular pinpoints on bright crests.
-    let sparkle_grid = vec2<f32>(px * 26.0, uv.y * 26.0);
-    let sp_cell = floor(sparkle_grid);
-    let sp_local = fract(sparkle_grid) - 0.5;
-    let sp_seed = hash21(sp_cell);
-    let sp_jitter = vec2<f32>(sp_seed - 0.5, hash21(sp_cell + 17.3) - 0.5) * 0.42;
-    let sp_circle = 1.0 - smoothstep(0.03, 0.14, length(sp_local - sp_jitter));
-    let sp_twinkle = smoothstep(0.66, 0.99, sin(t * (2.8 + sp_seed * 3.6) + sp_seed * 6.283));
-    let sparkle_dot = sp_circle * sp_twinkle * step(0.55, sp_seed);
-
-    let glint_strength = 0.56 + 0.44 * day + 0.25 * twilight + 0.35 * celeb;
-    color = color + water.glint_color.rgb
-        * (path_env * (0.14 + 0.78 * wave_glint) + wave_glint * 0.10 + sparkle_dot * (0.12 + 0.88 * path_env))
-        * glint_strength;
-
-    // Clean, razor-crisp thin surf foam lip hugging the shoreline (zero wide blurry cloud).
-    let lip_wave = 0.003 * sin(px * 24.0 + t * 1.4) + 0.002 * cos(px * 41.0 - t * 1.9);
-    let foam_lip = (1.0 - smoothstep(0.003, 0.015 + lip_wave, dist_from_shore))
-        * smoothstep(-0.001, 0.003, dist_from_shore);
-    color = mix(color, water.foam_color.rgb, clamp(foam_lip * 0.88, 0.0, 0.90));
-
-    // Tight horizon edge integration at v -> 0.
-    let horizon_fade = 1.0 - smoothstep(0.0, 0.028, uv.y);
-    color = mix(color, water.sky_horizon.rgb, horizon_fade * 0.34);
-
-    return vec4<f32>(color, edge_alpha);
+    let q=vec2f(x/(269.+341.*d),7.4*d/(0.63+d));
+    let long=wave(q*0.65-vec2f(0.009,0.046)*t);
+    let mid=wave(q*vec2f(1.6,1.9)+long.gb*0.089+vec2f(0.017,-0.083)*t);
+    let fine=wave(q*vec2f(3.8,3.4)-mid.bg*0.056-vec2f(0.048,0.15)*t);
+    let slope=0.41*long.g+0.35*mid.g+0.24*fine.g;
+    let crest=smoothstep(0.57,0.78,slope);
+    let sparkle=smoothstep(0.67,0.85,0.6*mid.g+0.4*fine.g);
+    let depth=shore+24.*(long.b-0.5)+8.*(mid.b-0.5);
+    var rgb=mix(sea.bed.rgb,sea.shallow.rgb,smoothstep(0.,94.,depth));
+    rgb=mix(rgb,sea.deep.rgb,smoothstep(84.,233.,depth));
+    rgb*=0.68+0.44*slope+0.18*long.b;
+    let sky=mix(sea.sky.rgb,sea.zenith.rgb,0.25+0.55*d);
+    rgb=mix(rgb,sky,(0.09+0.24*crest)*(1.-0.78*d));
+    // Broken reflections below each headland, and beneath the hull.
+    let offset=(slope-0.5)*(20.+86.*d);
+    let cape=smoothstep(0.58,0.96,abs(u+offset/sea.extra.x))*(1.-smoothstep(0.16,0.48,d));
+    rgb*=1.-cape*(0.69-0.5*mid.b);
+    let lamp=falloff((x-sea.coast.x+offset)/(4.+18.*d));
+    let windows=falloff((x-sea.coast.x+113.+offset)/60.);
+    rgb+=vec3f(1.,0.49,0.12)*sea.extra.y*(lamp+0.32*windows)*(0.09+sparkle+crest)*(1.-smoothstep(0.21,0.67,d));
+    let hull=(vec2f(x+offset-sea.coast.y,p.y-sea.params.w))/max(sea.coast.z,0.01);
+    if hull.y<0. {
+        let sail=1.-smoothstep(0.,6.,abs(hull.x)-32.-hull.y*0.33);
+        rgb=mix(rgb,sea.foam.rgb,0.49*sail*(0.15+crest));
+    }
+    let glint=falloff((reflection+offset)/(17.+89.*d));
+    rgb+=sea.light.rgb*(glint*(0.12+1.12*sparkle+0.26*crest)+0.058*sparkle)
+        *(0.55+0.43*day+0.32*sea.extra.z)*(1.-smoothstep(0.68,0.82,d));
+    rgb=mix(rgb,sea.sky.rgb,0.37*(1.-smoothstep(0.,0.058,d)));
+    // A correction sends one quiet swell to the beach.
+    let miss=sea.extra.w;
+    let ring=abs(depth-216.*miss);
+    rgb=mix(rgb,sea.foam.rgb,0.31*(1.-smoothstep(0.,14.,ring))*smoothstep(0.,0.24,miss));
+    if shore<111. {
+        let lace=wave(vec2f(0.008*x,shore*0.024)+mid.bg*0.079+vec2f(0.,0.035*t));
+        let distance=shore+3.*(fine.g-0.5)+5.*(mid.g-0.5);
+        let rim=1.-smoothstep(0.8,4.8,distance);
+        let bubbles=(1.-smoothstep(1.,21.,distance))*(0.22+0.65*lace.r+0.42*mid.g);
+        let breaker=distance-51.+9.*sin(tide+0.45)+19.*(long.b-0.5);
+        let curl=(1.-smoothstep(0.,11.,abs(breaker+lace.g*8.)))*smoothstep(0.26,0.64,mid.b)*(0.37+0.75*lace.g+0.5*lace.r);
+        rgb+=vec3f(0.024,0.049,0.036)*day*lace.r;
+        rgb*=1.-0.22*(1.-smoothstep(0.,9.,abs(breaker+5.)));
+        rgb=mix(rgb,sea.foam.rgb,clamp(max(rim,bubbles)+curl,0.,1.));
+        return vec4f(rgb,smoothstep(-2.,0.,distance));
+    }
+    return vec4f(rgb,1.);
 }

@@ -4,15 +4,16 @@
 //! moored sailboat, gliding seagulls, leaping dolphins, and a Riviera glazed-ceramic clock.
 mod landscape;
 pub mod materials;
+mod shore;
+mod village;
 mod wildlife;
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
-use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
-use clock_engine::game_loop::GameLoopState;
+use clock_core::{SceneId, SceneMetadata};
 use clock_engine::resources::{
     AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
     GameClockState, SpawnSceneMessage,
@@ -41,7 +42,7 @@ const SKY_CENTER_Y: f32 = SKY_TOP - SKY_H * 0.5;
 /// Diurnal WGSL sky palette tailored for the Mediterranean Azure Coast world.
 pub const BEACH_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     zenith_morning: [0.16, 0.44, 0.72],
-    zenith_day: [0.055, 0.44, 0.78],
+    zenith_day: [0.075, 0.47, 0.83],
     zenith_evening: [0.15, 0.24, 0.46],
     zenith_night: [0.012, 0.042, 0.115],
     horizon_morning: [1.0, 0.76, 0.54],
@@ -52,20 +53,20 @@ pub const BEACH_SKY_PALETTE: DiurnalSkyPalette = DiurnalSkyPalette {
     sun_glow_day: [1.0, 0.96, 0.80],
     sun_glow_evening: [1.0, 0.52, 0.28],
     star_intensity: 0.84,
-    heat_shimmer: 0.08,
-    cloud_density: 0.52,
+    heat_shimmer: 0.0,
+    cloud_density: 0.0,
 };
 
 /// Mediterranean glazed-azure ceramic, warm brushed brass & sunlit limestone clock theme.
 pub fn beach_clock_theme() -> ClockTheme {
     ClockTheme {
-        bezel_color: Color::srgb(0.055, 0.36, 0.58),
+        bezel_color: Color::srgb(0.035, 0.30, 0.47),
         bezel_metallic: 0.20,
-        face_color: Color::srgb(0.99, 0.97, 0.91),
-        inner_ring_color: Color::srgb(0.84, 0.66, 0.28),
+        face_color: Color::srgb(0.99, 0.98, 0.93),
+        inner_ring_color: Color::srgb(0.81, 0.62, 0.29),
         major_tick_color: Color::srgb(0.08, 0.22, 0.38),
         minor_tick_color: Color::srgb(0.42, 0.54, 0.62),
-        hour_numeral_color: Color::srgb(0.07, 0.20, 0.36),
+        hour_numeral_color: Color::srgb(0.035, 0.16, 0.27),
         minute_numeral_color: Color::srgb(0.98, 0.97, 0.90),
         hour_hand_color: Color::srgb(0.82, 0.58, 0.18),
         minute_hand_color: Color::srgb(0.06, 0.36, 0.64),
@@ -96,7 +97,8 @@ impl ClockScenePlugin for BeachScenePlugin {
 
     fn build_scene(&self, app: &mut App) {
         crate::sampling::install(app);
-        app.init_resource::<Assets<DesertMoonMaterial>>()
+        app.init_resource::<Assets<Image>>()
+            .init_resource::<Assets<DesertMoonMaterial>>()
             .init_resource::<Assets<BeachCliffMaterial>>()
             .init_resource::<Assets<BeachWaterMaterial>>()
             .init_resource::<Assets<BeachSandMaterial>>()
@@ -127,13 +129,14 @@ fn in_beach(scene: Res<ActiveScene>) -> bool {
 #[derive(Resource, Default)]
 struct BeachState {
     stage: Option<Stage>,
-    spray_timer: f32,
-    glint_timer: f32,
+    correction: f32,
+    leap_time: f32,
     celebration_aura: f32,
 }
 
 #[derive(SystemParam)]
 struct BeachPaints<'w> {
+    images: ResMut<'w, Assets<Image>>,
     color: ResMut<'w, Assets<ColorMaterial>>,
     sky: ResMut<'w, Assets<DiurnalSkyMaterial>>,
     moon: ResMut<'w, Assets<DesertMoonMaterial>>,
@@ -148,6 +151,7 @@ enum BeachLayer {
     Sky,
     Sun,
     Moon,
+    Clouds,
     FarHeadland,
     Water,
     Sand,
@@ -157,10 +161,10 @@ enum BeachLayer {
     LighthouseBeam,
     LeftTrees,
     RightCliff,
+    EasternGrove,
     RightPalmTrunks,
     RightPalmCrown { idx: usize },
-    LeftPalmTrunk,
-    LeftPalmCrown,
+    Waterline,
     Sailboat,
     SailboatFoam,
     SailboatLantern,
@@ -180,7 +184,7 @@ enum SurfacePaint {
     Cliff(usize), // 0 = far cliff, 1 = midground cliffs, 2 = foreground boulders
     Water,
     Sand,
-    Foliage(usize), // 0 = hillside cypress/pines, 1 = palms & foreground grass
+    Foliage(usize), // 0 = trees and grasses, 1 = feathered palm fronds
     Color(Handle<ColorMaterial>),
 }
 
@@ -194,6 +198,7 @@ struct Stage {
     foliage: [Handle<BeachFoliageMaterial>; 2],
     sun: Handle<ColorMaterial>,
     village: Handle<ColorMaterial>,
+    clouds: Handle<ColorMaterial>,
     windows: Handle<ColorMaterial>,
     beam: Handle<ColorMaterial>,
     palm_trunks: Handle<ColorMaterial>,
@@ -210,7 +215,11 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
     let sky = paints.sky.add(DiurnalSkyMaterial::default());
     let moon = paints.moon.add(DesertMoonMaterial::default());
     let cliffs = std::array::from_fn(|_| paints.cliff.add(BeachCliffMaterial::default()));
-    let water = paints.water.add(BeachWaterMaterial::default());
+    let water = paints.water.add(BeachWaterMaterial {
+        flow: paints.images.add(crate::ocean::flow_map()),
+        ..default()
+    });
+    let (houses, lit_windows) = village::houses();
     let sand = paints.sand.add(BeachSandMaterial::default());
     let foliage = std::array::from_fn(|_| paints.foliage.add(BeachFoliageMaterial::default()));
 
@@ -222,6 +231,7 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
         })
     };
     let sun = blend(Color::WHITE);
+    let clouds = blend(Color::WHITE);
     let village = blend(Color::WHITE);
     let windows = blend(Color::srgba(1.0, 0.85, 0.45, 0.0));
     let beam = blend(Color::srgba(1.0, 0.94, 0.72, 0.0));
@@ -263,6 +273,12 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
             -21.5,
         ),
         (
+            BeachLayer::Clouds,
+            meshes.add(landscape::clouds()),
+            SurfacePaint::Color(clouds.clone()),
+            -21.2,
+        ),
+        (
             BeachLayer::FarHeadland,
             meshes.add(landscape::far_headland()),
             SurfacePaint::Cliff(0),
@@ -291,25 +307,25 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
         ),
         (
             BeachLayer::LeftVillage,
-            meshes.add(landscape::riviera_village()),
+            meshes.add(houses),
             SurfacePaint::Color(village.clone()),
             -10.2,
         ),
         (
             BeachLayer::LeftVillageWindows,
-            meshes.add(landscape::riviera_village_windows()),
+            meshes.add(lit_windows),
             SurfacePaint::Color(windows.clone()),
             -9.8,
         ),
         (
             BeachLayer::LighthouseBeam,
-            meshes.add(landscape::lighthouse_beam()),
+            meshes.add(village::beam()),
             SurfacePaint::Color(beam.clone()),
             -9.5,
         ),
         (
             BeachLayer::LeftTrees,
-            meshes.add(landscape::hillside_trees()),
+            meshes.add(village::trees()),
             SurfacePaint::Foliage(0),
             -9.2,
         ),
@@ -338,25 +354,23 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
             -8.8,
         ),
         (
+            BeachLayer::EasternGrove,
+            meshes.add(landscape::eastern_grove()),
+            SurfacePaint::Foliage(0),
+            -8.6,
+        ),
+        (
             BeachLayer::RightPalmTrunks,
-            meshes.add(landscape::palm_trunks(&landscape::RIGHT_PALMS)),
+            meshes.add(shore::trunks()),
             SurfacePaint::Color(palm_trunks.clone()),
             -8.2,
         ),
+        // Reuse the water pass to mask the submerged part of each dolphin.
         (
-            BeachLayer::LeftPalmTrunk,
-            meshes.add(landscape::palm_trunks(&[landscape::LEFT_PALM])),
-            SurfacePaint::Color(palm_trunks.clone()),
-            -8.0,
-        ),
-        (
-            BeachLayer::LeftPalmCrown,
-            meshes.add(landscape::palm_crown(
-                landscape::LEFT_PALM.frond_scale,
-                landscape::LEFT_PALM.seed,
-            )),
-            SurfacePaint::Foliage(1),
-            -7.7,
+            BeachLayer::Waterline,
+            meshes.add(landscape::top_down_quad(260., 68.)),
+            SurfacePaint::Water,
+            -11.1,
         ),
         (
             BeachLayer::ForegroundBoulders { is_left: true },
@@ -372,34 +386,34 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
         ),
         (
             BeachLayer::ForegroundProps { is_left: true },
-            meshes.add(landscape::foreground_coastal_props(true)),
+            meshes.add(shore::props(true)),
             SurfacePaint::Color(props.clone()),
             -6.4,
         ),
         (
             BeachLayer::ForegroundProps { is_left: false },
-            meshes.add(landscape::foreground_coastal_props(false)),
+            meshes.add(shore::props(false)),
             SurfacePaint::Color(props.clone()),
             -6.4,
         ),
         (
             BeachLayer::ForegroundGrass { is_left: true },
-            meshes.add(landscape::sea_grass_tufts(true)),
-            SurfacePaint::Foliage(1),
+            meshes.add(shore::grass(true)),
+            SurfacePaint::Foliage(0),
             -6.0,
         ),
         (
             BeachLayer::ForegroundGrass { is_left: false },
-            meshes.add(landscape::sea_grass_tufts(false)),
-            SurfacePaint::Foliage(1),
+            meshes.add(shore::grass(false)),
+            SurfacePaint::Foliage(0),
             -6.0,
         ),
     ];
 
-    for (idx, palm) in landscape::RIGHT_PALMS.iter().enumerate() {
+    for idx in 0..shore::CROWNS.len() {
         layers.push((
             BeachLayer::RightPalmCrown { idx },
-            meshes.add(landscape::palm_crown(palm.frond_scale, palm.seed)),
+            meshes.add(shore::crown(11 + idx as i32 * 18)),
             SurfacePaint::Foliage(1),
             -7.8 + idx as f32 * 0.05,
         ));
@@ -410,7 +424,7 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
             BeachLayer::DolphinSplash { idx },
             splash_mesh.clone(),
             SurfacePaint::Color(splash.clone()),
-            -11.5,
+            -11.0,
         ));
         layers.push((
             BeachLayer::Dolphin { idx },
@@ -452,6 +466,7 @@ fn build_stage(meshes: &mut Assets<Mesh>, paints: &mut BeachPaints) -> Stage {
         foliage,
         sun,
         village,
+        clouds,
         windows,
         beam,
         palm_trunks,
@@ -488,8 +503,8 @@ fn spawn_beach(
         night_face_backlight: LinearRgba::rgb(0.20, 0.19, 0.16),
     };
 
-    state.spray_timer = 0.0;
-    state.glint_timer = 0.0;
+    state.leap_time = 0.;
+    state.correction = 0.;
     state.celebration_aura = 0.0;
 
     let stage = state
@@ -537,13 +552,55 @@ fn spawn_beach(
     }
 }
 
-fn scene_half_width(layout: &LayoutState) -> f32 {
-    let vp = layout.frame.scene_viewport;
-    let aspect = (vp.width / vp.height.max(1.0)).clamp(0.75, 2.6);
-    (aspect * WORLD_HEIGHT * 0.5).clamp(360.0, 960.0)
+struct Bay {
+    half: f32,
+    radius: f32,
+    cape: f32,
+    foreground: f32,
+    palms: f32,
+    lane: f32,
+    jump_scale: f32,
 }
 
-#[allow(clippy::too_many_arguments)]
+const WATERLINE: f32 = -137.;
+impl Bay {
+    fn new(layout: &LayoutState) -> Self {
+        let vp = layout.frame.scene_viewport;
+        Self::project(
+            WORLD_HEIGHT * 0.5 * vp.width / vp.height.max(1.),
+            layout.clock_world_scale * clock_engine::viewport::BASE_CLOCK_DIAMETER * 0.5,
+        )
+    }
+    fn project(half: f32, radius: f32) -> Self {
+        let gap = (half - radius).max(0.);
+        let palms = ((gap + 50.) / 353.).clamp(0.48, 1.08);
+        // The dolphin lane lies below the widest part of the dial. Include
+        // the height of the leap in the clearance and leave room for spray.
+        let below = |y: f32| (radius * radius - y * y).max(0.).sqrt();
+        let mut scale = ((half - below(100.)) / 227.).clamp(0.1, 1.16);
+        let room = half - below(WATERLINE + 79. * scale);
+        scale = scale.min(room / 246.);
+        Self {
+            half,
+            radius,
+            cape: ((gap + 0.19 * radius) / 367.).clamp(0.43, 1.24),
+            foreground: ((half - 0.52 * radius) / 433.).clamp(0.47, 1.17),
+            palms,
+            lane: -half + 0.51 * room,
+            jump_scale: scale,
+        }
+    }
+    fn boat(&self) -> (f32, f32) {
+        let gap = self.half - self.radius;
+        let scale = (gap / 258.).clamp(0.14, 1.38);
+        let inside = (self.radius * self.radius - (126. - 100. * scale).max(0.).powi(2))
+            .max(0.)
+            .sqrt();
+        let room = self.half - inside;
+        (inside + 0.38 * room, scale.min(room / 141.))
+    }
+}
+
 fn animate_beach(
     time: Res<Time>,
     clock: Res<GameClockState>,
@@ -556,6 +613,9 @@ fn animate_beach(
     let elapsed = time.elapsed_secs();
     state.celebration_aura = (state.celebration_aura - dt * 0.75).max(0.0);
     let celeb = state.celebration_aura;
+    state.correction = (state.correction - 0.64 * dt).max(0.);
+    state.leap_time = (state.leap_time + time.delta_secs()).rem_euclid(12.);
+    let jump = state.leap_time;
 
     let Some(stage) = &state.stage else {
         return;
@@ -569,12 +629,13 @@ fn animate_beach(
     let night = (1.0 - day).clamp(0.0, 1.0);
     let twilight = (morning + evening).clamp(0.0, 1.0);
 
-    let half_w = scene_half_width(&layout);
-    let orbit = SkyOrbit::coastal(
-        half_w,
-        layout.clock_world_scale * clock_engine::viewport::BASE_CLOCK_DIAMETER * 0.5,
-        104.,
-    );
+    let frame = Bay::new(&layout);
+    let half_w = frame.half;
+    let orbit = SkyOrbit::coastal(half_w, frame.radius, 104.);
+    let cover = (frame.radius * 0.9).powi(2);
+    let (boat_x, boat_scale) = frame.boat();
+    let boat_y = -126. + (elapsed * 1.45).sin() * 2.1;
+    let lamp_x = -half_w + village::LANTERN.x * frame.cape;
     let sun_alpha = SkyOrbit::opacity(d.sun);
     let moon_alpha = SkyOrbit::opacity(d.moon);
     let sun_pos = orbit.position(d.sun);
@@ -582,9 +643,7 @@ fn animate_beach(
     let sun_visible = sun_alpha > 0.01;
     let moon_visible = moon_alpha > 0.01;
 
-    let sun_u = (sun_pos.x / SKY_W + 0.5).clamp(0.05, 0.95);
-    let moon_u = (moon_pos.x / SKY_W + 0.5).clamp(0.05, 0.95);
-    let active_cel_u = if sun_visible { sun_u } else { moon_u };
+    let light_x = if sun_visible { sun_pos.x } else { moon_pos.x };
     let sun_dir = d.moon.azimuth_x.lerp(d.sun.azimuth_x, day);
 
     // 1. Diurnal Mediterranean Sky shader.
@@ -630,21 +689,14 @@ fn animate_beach(
     let village_glow = smoothstep_cpu(0.32, 0.76, night + evening * 0.45);
 
     // 3. Limestone cliff & foreground boulder WGSL materials.
-    for (idx, (is_cliff, haze_strength, wet_line_y)) in [
-        (1.0_f32, 0.56_f32, -260.0_f32), // far cape
-        (1.0, 0.26, -240.0),             // left/right calanque cliffs
-        (0.0, 0.08, -288.0),             // foreground shoreline boulders
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (idx, haze_strength) in [0.31, 0.046, 0.009].into_iter().enumerate() {
         if let Some(mut mat) = paints.cliff.get_mut(&stage.cliffs[idx]) {
             mat.data = BeachCliffUniform {
                 tint: rock_tint,
                 haze: sky_horizon,
                 warm_rim,
-                params: Vec4::new(is_cliff, day, sun_dir, twilight),
-                extra: Vec4::new(celeb, haze_strength, wet_line_y, 0.0),
+                params: Vec4::new(idx as f32, day, sun_dir, twilight),
+                extra: Vec4::new(celeb, haze_strength, 0., elapsed),
             };
         }
     }
@@ -652,19 +704,19 @@ fn animate_beach(
     // 4. Crystal-clear Mediterranean azure water WGSL material.
     let deep_water = linear(
         [0.06, 0.30, 0.56],
-        [0.025, 0.34, 0.66],
+        [0.013, 0.28, 0.51],
         [0.08, 0.20, 0.44],
         [0.014, 0.055, 0.145],
     );
     let shallow_water = linear(
         [0.12, 0.56, 0.68],
-        [0.04, 0.64, 0.78],
+        [0.018, 0.71, 0.74],
         [0.18, 0.38, 0.52],
         [0.028, 0.14, 0.26],
     );
     let seabed_color = linear(
         [0.64, 0.78, 0.68],
-        [0.66, 0.86, 0.78],
+        [0.68, 0.87, 0.77],
         [0.54, 0.54, 0.52],
         [0.08, 0.18, 0.26],
     );
@@ -689,13 +741,9 @@ fn animate_beach(
             seabed_color,
             glint_color,
             foam_color,
-            params: Vec4::new(elapsed, day, active_cel_u, twilight),
-            extra: Vec4::new(
-                landscape::WATER_W / landscape::WATER_H,
-                village_glow,
-                celeb,
-                d.sun.elevation.max(0.0),
-            ),
+            params: vec4(elapsed, day, light_x, boat_y),
+            extra: vec4(half_w, village_glow, celeb, state.correction),
+            coast: vec4(lamp_x, boat_x, boat_scale, cover),
         };
     }
 
@@ -724,8 +772,8 @@ fn animate_beach(
             wet_sand,
             sky_reflect: sky_horizon,
             shadow_tint,
-            params: Vec4::new(elapsed, day, active_cel_u, landscape::WATER_W / 240.0),
-            extra: Vec4::new(twilight, celeb, 0.0, 0.0),
+            params: Vec4::new(elapsed, day, light_x, half_w),
+            extra: Vec4::new(twilight, celeb, cover, 0.0),
         };
     }
 
@@ -736,12 +784,12 @@ fn animate_beach(
         [0.88, 0.64, 0.54],
         [0.20, 0.30, 0.46],
     );
-    for handle in &stage.foliage {
+    for (idx, handle) in stage.foliage.iter().enumerate() {
         if let Some(mut mat) = paints.foliage.get_mut(handle) {
             mat.data = BeachFoliageUniform {
                 tint: foliage_tint,
                 sunlit_rim: warm_rim,
-                params: Vec4::new(elapsed, day, twilight, celeb),
+                params: Vec4::new(elapsed, day, idx as f32, celeb),
             };
         }
     }
@@ -750,6 +798,9 @@ fn animate_beach(
     let prop_tint = Color::LinearRgba(rock_tint);
     if let Some(mut mat) = paints.color.get_mut(&stage.sun) {
         mat.color = Color::srgba(1.0, 0.98, 0.92, sun_alpha);
+    }
+    if let Some(mut mat) = paints.color.get_mut(&stage.clouds) {
+        mat.color = Color::LinearRgba(rock_tint.with_alpha(0.19 + 0.47 * day));
     }
     if let Some(mut mat) = paints.color.get_mut(&stage.village) {
         mat.color = prop_tint;
@@ -790,195 +841,120 @@ fn animate_beach(
         mat.color = prop_tint;
     }
 
-    // Responsive flank anchors so cliffs, village, palms, and sailboat stay beautifully framed
-    // in both 100% spin mode and 50%–60% answer mode.
-    let left_x = -(half_w * 0.78).clamp(320.0, 520.0);
-    let right_x = (half_w * 0.78).clamp(325.0, 525.0);
-    let cliff_y = -62.0;
-    let boat_x = (half_w * 0.44).clamp(198.0, 305.0);
-    let boat_y = -112.0 + (elapsed * 1.45).sin() * 2.8;
-    let boat_roll = (elapsed * 1.15 + 0.6).cos() * 0.045;
-    let fg_left_x = -(half_w * 0.74).clamp(295.0, 505.0);
-    let fg_right_x = (half_w * 0.74).clamp(295.0, 505.0);
-    let fg_y = -296.0;
-
-    // Periodic dolphin leap cycle in open turquoise water (left-center bay, away from rocks/boat).
-    let dolphin_base_x = -(half_w * 0.35).clamp(148.0, 248.0);
-    let dolphin_water_y = -150.0;
-    let mut max_splash_alpha = 0.0_f32;
-
+    let boat_roll = (elapsed * 1.15 + 0.6).cos() * 0.04;
+    let mut splash_alpha = 0_f32;
+    let lane = vec2(frame.lane, WATERLINE);
+    let jump_scale = frame.jump_scale;
+    let land = vec2(-half_w, 16. - 55. * frame.cape);
+    let palms = vec2(half_w + 43. * (1. - frame.palms).max(0.), -255.);
+    let trunk_scale = vec2(-frame.palms, 0.64 + 0.36 * frame.palms);
     for (layer, mut tr, mut vis) in &mut layers {
-        match *layer {
-            BeachLayer::Sky => {
-                tr.translation.x = 0.0;
-                tr.translation.y = SKY_CENTER_Y;
-            }
-            BeachLayer::Sun => {
-                tr.translation.x = sun_pos.x;
-                tr.translation.y = sun_pos.y;
-                tr.scale = Vec3::splat((orbit.disc_radius(sun_pos) / MOON_RADIUS).clamp(0.35, 1.));
-                *vis = if sun_visible {
-                    Visibility::Visible
+        use BeachLayer::*;
+        let mut angle = 0.;
+        let mut visible = true;
+        let (p, scale) = match *layer {
+            Sky => (vec2(0., SKY_CENTER_Y), Vec2::ONE),
+            Sun | Moon => {
+                let (pos, lit) = if matches!(layer, Sun) {
+                    (sun_pos, sun_visible)
                 } else {
-                    Visibility::Hidden
+                    (moon_pos, moon_visible)
                 };
+                visible = lit;
+                (pos, Vec2::splat(orbit.disc_radius(pos) / MOON_RADIUS))
             }
-            BeachLayer::Moon => {
-                tr.translation.x = moon_pos.x;
-                tr.translation.y = moon_pos.y;
-                tr.scale = Vec3::splat((orbit.disc_radius(moon_pos) / MOON_RADIUS).clamp(0.35, 1.));
-                *vis = if moon_visible {
-                    Visibility::Visible
+            Clouds => (vec2((elapsed * 0.027).sin() * 78., 0.), Vec2::ONE),
+            FarHeadland | Sand => (Vec2::ZERO, Vec2::ONE),
+            Water => (vec2(0., landscape::WATER_CENTER_Y), Vec2::ONE),
+            LeftCliff | LeftVillage | LeftVillageWindows | LeftTrees => {
+                (land, Vec2::splat(frame.cape))
+            }
+            LighthouseBeam => {
+                visible = village_glow > 0.02;
+                angle = -0.14 + (elapsed * 0.55).sin() * 0.19;
+                (
+                    land + frame.cape * village::LANTERN,
+                    Vec2::splat(frame.cape),
+                )
+            }
+            RightCliff | EasternGrove => (vec2(half_w, -6.), vec2(-1., 1.) * frame.cape),
+            RightPalmTrunks => (palms, trunk_scale),
+            RightPalmCrown { idx } => {
+                angle = 0.031 * (1.14 * elapsed + idx as f32).sin();
+                let s = vec2(-1., 1.) * frame.palms;
+                (palms + shore::CROWNS[idx] * trunk_scale, s)
+            }
+            Sailboat | SailboatFoam | SailboatLantern => {
+                angle = boat_roll;
+                (vec2(boat_x, boat_y), Vec2::splat(boat_scale))
+            }
+            Waterline => {
+                visible = jump < 2.2;
+                (lane - Vec2::Y * 34. * jump_scale, Vec2::splat(jump_scale))
+            }
+            Dolphin { idx } | DolphinSplash { idx } => {
+                let local = jump - idx as f32 * 0.68;
+                let u = (local / 1.45).clamp(0., 1.);
+                let factor = if idx == 0 { 1. } else { 0.74 };
+                let base = lane + Vec2::X * (10. - idx as f32 * 25.) * jump_scale;
+                if matches!(layer, Dolphin { .. }) {
+                    visible = (0.0..1.45).contains(&local);
+                    let y = 4. * u * (1. - u);
+                    let arc = vec2(145. * (u - 0.5), factor * (84. * y - 34.));
+                    angle = (factor * 336. * (1. - 2. * u)).atan2(145.);
+                    (base + arc * jump_scale, Vec2::splat(jump_scale * factor))
                 } else {
-                    Visibility::Hidden
-                };
-            }
-            BeachLayer::FarHeadland => {
-                tr.translation.x = 0.0;
-                tr.translation.y = 0.0;
-            }
-            BeachLayer::Water => {
-                tr.translation.x = 0.0;
-                tr.translation.y = landscape::WATER_CENTER_Y;
-            }
-            BeachLayer::Sand => {
-                tr.translation.x = 0.0;
-                tr.translation.y = 0.0;
-            }
-            BeachLayer::LeftCliff
-            | BeachLayer::LeftVillage
-            | BeachLayer::LeftVillageWindows
-            | BeachLayer::LeftTrees => {
-                tr.translation.x = left_x;
-                tr.translation.y = cliff_y;
-            }
-            BeachLayer::LighthouseBeam => {
-                tr.translation.x = left_x + 58.0;
-                tr.translation.y = cliff_y + 170.0;
-                let sweep = -0.14 + (elapsed * 0.55).sin() * 0.20;
-                tr.rotation = Quat::from_rotation_z(sweep);
-                *vis = if village_glow > 0.02 {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-            BeachLayer::RightCliff | BeachLayer::RightPalmTrunks => {
-                tr.translation.x = right_x;
-                tr.translation.y = cliff_y;
-            }
-            BeachLayer::RightPalmCrown { idx } => {
-                let p = landscape::RIGHT_PALMS[idx];
-                tr.translation.x = right_x + p.crown.x;
-                tr.translation.y = cliff_y + p.crown.y;
-                let sway = (elapsed * (1.25 + idx as f32 * 0.22) + idx as f32 * 1.4).sin() * 0.042;
-                tr.rotation = Quat::from_rotation_z(sway);
-            }
-            BeachLayer::LeftPalmTrunk => {
-                tr.translation.x = left_x;
-                tr.translation.y = cliff_y;
-            }
-            BeachLayer::LeftPalmCrown => {
-                let p = landscape::LEFT_PALM;
-                tr.translation.x = left_x + p.crown.x;
-                tr.translation.y = cliff_y + p.crown.y;
-                tr.rotation = Quat::from_rotation_z((elapsed * 1.35 + 2.1).sin() * 0.048);
-            }
-            BeachLayer::Sailboat | BeachLayer::SailboatLantern => {
-                tr.translation.x = boat_x;
-                tr.translation.y = boat_y;
-                tr.rotation = Quat::from_rotation_z(boat_roll);
-            }
-            BeachLayer::SailboatFoam => {
-                tr.translation.x = boat_x;
-                tr.translation.y = boat_y;
-                let pulse = 0.94 + 0.08 * (elapsed * 1.9).sin();
-                tr.scale = Vec3::new(pulse, 1.0, 1.0);
-            }
-            BeachLayer::Dolphin { idx } => {
-                let period = 11.0;
-                let local_t = (elapsed + idx as f32 * 0.55).rem_euclid(period);
-                let leap_dur = 1.65;
-                if local_t < leap_dur {
-                    let u = local_t / leap_dur;
-                    let arc_x = (u - 0.5) * 92.0 + idx as f32 * 24.0;
-                    let arc_y = (u * PI).sin() * 44.0 - 8.0;
-                    let pitch = ((0.5 - u) * PI * 0.65).clamp(-0.95, 0.95);
-                    tr.translation.x = dolphin_base_x + arc_x;
-                    tr.translation.y = dolphin_water_y + arc_y;
-                    tr.rotation = Quat::from_rotation_z(pitch);
-                    tr.scale = Vec3::splat(if idx == 0 { 0.86 } else { 0.70 });
-                    *vis = Visibility::Visible;
-                } else {
-                    *vis = Visibility::Hidden;
+                    let (age, x) = if local < 0.8 {
+                        (local, -52.)
+                    } else {
+                        (local - 1.15, 52.)
+                    };
+                    visible = (0.0..0.68).contains(&age);
+                    if visible {
+                        splash_alpha = splash_alpha.max((1. - age / 0.68) * 0.95);
+                    }
+                    let phase = (age / 0.68).clamp(0., 1.);
+                    (
+                        base + Vec2::X * x * jump_scale,
+                        vec2(0.37 + phase, 1. - phase * 0.75) * jump_scale * factor,
+                    )
                 }
             }
-            BeachLayer::DolphinSplash { idx } => {
-                let period = 11.0;
-                let local_t = (elapsed + idx as f32 * 0.55).rem_euclid(period);
-                let leap_dur = 1.65;
-                let (active, ring_u, side) = if local_t < 0.55 {
-                    (true, local_t / 0.55, -1.0_f32)
-                } else if local_t >= leap_dur - 0.15 && local_t < leap_dur + 0.55 {
-                    (true, (local_t - (leap_dur - 0.15)) / 0.70, 1.0_f32)
-                } else {
-                    (false, 0.0, 0.0)
-                };
-                if active {
-                    tr.translation.x = dolphin_base_x + side * 44.0 + idx as f32 * 24.0;
-                    tr.translation.y = dolphin_water_y - 4.0;
-                    tr.scale = Vec3::new(0.55 + ring_u * 0.95, 0.65 + ring_u * 0.45, 1.0);
-                    max_splash_alpha = max_splash_alpha.max((1.0 - ring_u) * 0.75);
-                    *vis = Visibility::Visible;
-                } else {
-                    *vis = Visibility::Hidden;
+            Seagull { idx } | SeagullWing { idx, .. } => {
+                let (pos, size, facing) = gull_kinematics(idx, elapsed, half_w);
+                if let SeagullWing { side, .. } = *layer {
+                    angle = side
+                        * facing
+                        * (elapsed * (4.2 + idx as f32 * 0.45) + idx as f32 * 1.7).sin()
+                        * 0.42;
                 }
+                visible = day > 0.12 || twilight > 0.12;
+                (pos, vec2(facing, 1.) * size)
             }
-            BeachLayer::Seagull { idx } => {
-                let (pos, scale, facing) = gull_kinematics(idx, elapsed, half_w);
-                tr.translation.x = pos.x;
-                tr.translation.y = pos.y;
-                tr.scale = Vec3::new(scale * facing, scale, 1.0);
-                *vis = if day > 0.12 || twilight > 0.12 {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
+            ForegroundBoulders { is_left }
+            | ForegroundProps { is_left }
+            | ForegroundGrass { is_left } => {
+                let side = if is_left { -1. } else { 1. };
+                (
+                    vec2(half_w * side, -360.),
+                    vec2(-side, 1.) * frame.foreground,
+                )
             }
-            BeachLayer::SeagullWing { idx, side } => {
-                let (pos, scale, facing) = gull_kinematics(idx, elapsed, half_w);
-                let flap = (elapsed * (4.2 + idx as f32 * 0.45) + idx as f32 * 1.7).sin() * 0.42;
-                tr.translation.x = pos.x;
-                tr.translation.y = pos.y;
-                tr.rotation = Quat::from_rotation_z(side * flap);
-                tr.scale = Vec3::new(scale * facing, scale, 1.0);
-                *vis = if day > 0.12 || twilight > 0.12 {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-            BeachLayer::ForegroundBoulders { is_left }
-            | BeachLayer::ForegroundProps { is_left } => {
-                tr.translation.x = if is_left { fg_left_x } else { fg_right_x };
-                tr.translation.y = fg_y;
-            }
-            BeachLayer::ForegroundGrass { is_left } => {
-                tr.translation.x = if is_left { fg_left_x } else { fg_right_x };
-                tr.translation.y = fg_y;
-                let sway = (elapsed * 1.9 + if is_left { 0.0 } else { 1.3 }).sin() * 0.04;
-                tr.rotation = Quat::from_rotation_z(sway);
-            }
-        }
+        };
+        vis.set_if_neq(if visible {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        });
+        let z = tr.translation.z;
+        tr.set_if_neq(Transform {
+            translation: p.extend(z),
+            rotation: Quat::from_rotation_z(angle),
+            scale: scale.extend(1.),
+        });
     }
-
     if let Some(mut mat) = paints.color.get_mut(&stage.splash) {
-        mat.color = Color::LinearRgba(LinearRgba::new(
-            foam_color.red,
-            foam_color.green,
-            foam_color.blue,
-            max_splash_alpha,
-        ));
+        mat.color = Color::LinearRgba(foam_color.with_alpha(splash_alpha));
     }
 }
 
@@ -1000,160 +976,65 @@ fn smoothstep_cpu(lo: f32, hi: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_beach_particles_and_feedback(
-    time: Res<Time>,
-    clock: Res<GameClockState>,
-    loop_state: Res<GameLoopState>,
     layout: Res<LayoutState>,
     mut state: ResMut<BeachState>,
     mut eval_reader: MessageReader<AnswerEvaluatedMessage>,
     mut bursts: MessageWriter<ParticleBurstMessage>,
 ) {
-    let dt = time.delta_secs();
-    let day = clock.diurnal.daylight_factor;
-    let half_w = scene_half_width(&layout);
-
-    // Subtle sunlit sea-spray mist drifting off the surf along the curved cove.
-    state.spray_timer += dt;
-    if state.spray_timer >= 0.45 {
-        state.spray_timer = 0.0;
-        let x = (time.elapsed_secs() * 197.0).sin() * (half_w * 0.72);
-        bursts.write(ParticleBurstMessage {
-            origin: vec2(x, -214.0),
-            spread: vec2(32.0, 8.0),
-            count: 2,
-            shape: ParticleShape::Circle,
-            colors: vec![if day > 0.35 {
-                Color::srgba(0.92, 0.99, 1.0, 0.52)
-            } else {
-                Color::srgba(0.68, 0.84, 1.0, 0.42)
-            }],
-            speed_min: 10.0,
-            speed_max: 24.0,
-            angle_min_rad: 0.45,
-            angle_max_rad: 2.65,
-            gravity: vec2(0.0, -4.0),
-            lifetime_min: 1.2,
-            lifetime_max: 2.1,
-            start_scale: 0.36,
-            end_scale: 0.62,
-            z_depth: -5.5,
-        });
-    }
-
-    // Warm coastal fireflies near the palms at dusk/night.
-    state.glint_timer += dt;
-    if day < 0.38 && state.glint_timer >= 0.55 {
-        state.glint_timer = 0.0;
-        let side = if (time.elapsed_secs() as i32) % 2 == 0 {
-            1.0
-        } else {
-            -1.0
-        };
-        bursts.write(ParticleBurstMessage {
-            origin: vec2(side * (half_w * 0.68).clamp(260.0, 440.0), -110.0),
-            spread: vec2(46.0, 36.0),
-            count: 2,
-            shape: ParticleShape::Diamond,
-            colors: vec![
-                Color::srgba(1.0, 0.90, 0.50, 0.74),
-                Color::srgba(1.0, 0.96, 0.74, 0.62),
-            ],
-            speed_min: 8.0,
-            speed_max: 20.0,
-            angle_min_rad: 0.2,
-            angle_max_rad: PI - 0.2,
-            gravity: vec2(2.0, 4.0),
-            lifetime_min: 1.8,
-            lifetime_max: 3.0,
-            start_scale: 0.34,
-            end_scale: 0.52,
-            z_depth: -5.0,
-        });
-    }
-
     for ev in eval_reader.read() {
         if ev.evaluation.is_correct {
-            state.celebration_aura = 1.0;
-            for (ox, oy, col) in [
-                (-half_w * 0.48, 40.0, Color::srgba(1.0, 0.92, 0.52, 0.95)),
-                (half_w * 0.48, 40.0, Color::srgba(0.32, 0.94, 0.96, 0.95)),
-                (0.0, -190.0, Color::srgba(1.0, 0.72, 0.48, 0.92)),
-            ] {
-                bursts.write(ParticleBurstMessage {
-                    origin: vec2(ox, oy),
-                    spread: vec2(38.0, 26.0),
-                    count: 16,
-                    shape: ParticleShape::Star,
-                    colors: vec![col, Color::srgba(1.0, 0.98, 0.84, 0.94)],
-                    speed_min: 65.0,
-                    speed_max: 165.0,
-                    angle_min_rad: 0.0,
-                    angle_max_rad: TAU,
-                    gravity: vec2(0.0, -68.0),
-                    lifetime_min: 1.0,
-                    lifetime_max: 1.8,
-                    start_scale: 1.15,
-                    end_scale: 0.28,
-                    z_depth: 4.5,
-                });
-            }
-        } else {
-            // Soft misty sea breeze settling gently across the bay on correction.
+            state.celebration_aura = 1.;
+            state.leap_time = 0.;
+            let bay = Bay::new(&layout);
             bursts.write(ParticleBurstMessage {
-                origin: vec2(0.0, 90.0),
-                spread: vec2(220.0, 50.0),
-                count: 18,
+                origin: vec2(bay.lane - 42. * bay.jump_scale, WATERLINE),
+                spread: vec2(16., 3.) * bay.jump_scale,
+                count: 30,
                 shape: ParticleShape::Circle,
                 colors: vec![
-                    Color::srgba(0.68, 0.86, 0.96, 0.45),
-                    Color::srgba(0.92, 0.96, 1.0, 0.38),
+                    Color::srgba(0.94, 1., 1., 0.86),
+                    Color::srgba(0.55, 0.91, 0.97, 0.7),
                 ],
-                speed_min: 22.0,
-                speed_max: 54.0,
-                angle_min_rad: -PI * 0.7,
-                angle_max_rad: -PI * 0.2,
-                gravity: vec2(12.0, -18.0),
-                lifetime_min: 1.4,
-                lifetime_max: 2.4,
-                start_scale: 0.95,
-                end_scale: 1.45,
-                z_depth: 4.0,
+                speed_min: 47. * bay.jump_scale,
+                speed_max: 130. * bay.jump_scale,
+                angle_min_rad: 0.17 * PI,
+                angle_max_rad: 0.79 * PI,
+                gravity: vec2(0., -211.) * bay.jump_scale,
+                lifetime_min: 0.44,
+                lifetime_max: 0.94,
+                start_scale: 0.56 * bay.jump_scale,
+                end_scale: 0.09,
+                z_depth: -9.,
             });
+        } else {
+            state.correction = 1.;
         }
-    }
-
-    if loop_state.phase == GameLoopPhase::Celebrating
-        && state.celebration_aura > 0.2
-        && (time.elapsed_secs() * 10.0).fract() < dt * 10.0
-    {
-        bursts.write(ParticleBurstMessage {
-            origin: vec2((time.elapsed_secs() * 97.0).sin() * (half_w * 0.55), -170.0),
-            spread: vec2(24.0, 14.0),
-            count: 2,
-            shape: ParticleShape::Diamond,
-            colors: vec![
-                Color::srgba(1.0, 0.95, 0.68, 0.88),
-                Color::srgba(0.42, 0.96, 1.0, 0.85),
-            ],
-            speed_min: 18.0,
-            speed_max: 44.0,
-            angle_min_rad: 0.8,
-            angle_max_rad: 2.3,
-            gravity: vec2(0.0, -16.0),
-            lifetime_min: 0.8,
-            lifetime_max: 1.4,
-            start_scale: 0.72,
-            end_scale: 0.22,
-            z_depth: 4.0,
-        });
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coastal_orbit_sailboat_and_dolphin_lane_clear_the_dial() {
+        crate::orbit::check_clearance(|half, radius| {
+            let bay = Bay::project(half, radius);
+            // Include hull overhang, masthead and roll at the top of a swell.
+            let (x, s) = bay.boat();
+            assert!(s > 0. && x + 44. * s < half);
+            let nearest = vec2(x - 44. * s, (123. - 99. * s).max(0.));
+            assert!(nearest.length() > radius, "boat at {half} / {radius}");
+
+            // Both arcs and the tails fit between the left edge and the clock.
+            let scale = bay.jump_scale;
+            assert!(scale > 0. && bay.lane - 119. * scale > -half);
+            let nearest = vec2(bay.lane + 119. * scale, WATERLINE + 79. * scale);
+            assert!(nearest.length() > radius, "dolphins at {half} / {radius}");
+            SkyOrbit::coastal(half, radius, 104.)
+        });
+    }
 
     #[test]
     fn beach_shaders_follow_metal_and_webgpu_wgsl_rules() {
@@ -1167,6 +1048,12 @@ mod tests {
             ),
         ];
         for (name, src) in shaders {
+            use naga::valid::{Capabilities, ValidationFlags, Validator};
+            let module = naga::front::wgsl::parse_str(src)
+                .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(src)));
+            Validator::new(ValidationFlags::all(), Capabilities::empty())
+                .validate(&module)
+                .unwrap();
             assert!(
                 !src.contains("#import"),
                 "{name} must not use #import directives"
@@ -1213,21 +1100,24 @@ mod tests {
             }
         }
 
+        let (houses, lit_windows) = village::houses();
         let meshes = [
             landscape::sun(),
+            landscape::clouds(),
+            landscape::eastern_grove(),
             landscape::far_headland(),
             landscape::left_calanque_cliff(),
             landscape::right_headland_cliff(),
-            landscape::riviera_village(),
-            landscape::riviera_village_windows(),
-            landscape::lighthouse_beam(),
-            landscape::hillside_trees(),
-            landscape::palm_trunks(&landscape::RIGHT_PALMS),
-            landscape::palm_crown(1.0, 11),
+            houses,
+            lit_windows,
+            village::beam(),
+            village::trees(),
+            shore::trunks(),
+            shore::crown(11),
             landscape::foreground_sand_ribbon(),
             landscape::foreground_boulders(true),
-            landscape::foreground_coastal_props(true),
-            landscape::sea_grass_tufts(true),
+            shore::props(true),
+            shore::grass(true),
             wildlife::sailboat(),
             wildlife::sailboat_foam(),
             wildlife::sailboat_lantern(),

@@ -633,14 +633,14 @@ fn spawn_procedural_clock(
     let riviera_brass = meshes.add(riviera_brs);
     let riviera_pearl = meshes.add(riviera_prl);
     let riviera_ceramic_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.055, 0.34, 0.56),
+        base_color: Color::srgb(0.034, 0.32, 0.49),
         metallic: 0.14,
         perceptual_roughness: 0.24,
         reflectance: 0.52,
         ..default()
     });
     let riviera_pearl_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.54, 0.90, 0.88),
+        base_color: Color::srgb(0.71, 0.94, 0.92),
         metallic: 0.16,
         perceptual_roughness: 0.20,
         reflectance: 0.58,

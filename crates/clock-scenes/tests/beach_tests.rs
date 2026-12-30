@@ -280,6 +280,37 @@ fn beach_scene_spawns_riviera_clock_shaders_moon_and_celebration_particles() {
         .count();
     assert!(
         particles >= 20,
-        "expected celebratory star bursts on correct answer, got {particles}"
+        "expected celebratory sea spray on correct answer, got {particles}"
     );
+
+    // The next, incorrect answer sends one wave towards shore.
+    for _ in 0..60 {
+        app.update();
+        if app.world().resource::<GameLoopState>().phase == GameLoopPhase::AwaitingAnswer {
+            break;
+        }
+    }
+    let next = app
+        .world()
+        .resource::<GameClockState>()
+        .target
+        .to_12h(&cfg.day_periods);
+    let wave = |app: &App| {
+        let water = app.world().resource::<Assets<BeachWaterMaterial>>();
+        let (_, mat) = water.iter().next().unwrap();
+        mat.data.extra.w
+    };
+    assert_eq!(wave(&app), 0.);
+    app.world_mut()
+        .write_message(SubmitAnswerRequest(PlayerAnswer::TwelveHour {
+            hour: next.hour % 12 + 1,
+            minute: next.minute,
+            second: None,
+            period: next.period,
+        }));
+    app.update();
+    app.update();
+    let start = wave(&app);
+    app.update();
+    assert!(wave(&app) > 0. && wave(&app) < start);
 }
