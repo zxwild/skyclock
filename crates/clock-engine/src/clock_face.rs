@@ -555,9 +555,9 @@ fn spawn_procedural_clock(
     let orbital_cyan = meshes.add(cyan);
     let orbital_grid = meshes.add(grid);
     let steel_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.48, 0.58, 0.69),
-        metallic: 0.48,
-        perceptual_roughness: 0.38,
+        base_color: Color::srgb(0.64, 0.72, 0.80),
+        metallic: 0.59,
+        perceptual_roughness: 0.32,
         ..default()
     });
     let mut ink = |base_color| {
@@ -3199,6 +3199,11 @@ fn build_all_hand_style_meshes(
         5.,
     );
 
+    for handle in [&spaceport.hour, &spaceport.minute] {
+        let mut blade = meshes.get_mut(handle).unwrap();
+        orbital_finish(&mut blade, |x, _| if x < 0. { 0.45 } else { 1.48 });
+    }
+
     // 7. Aquarium Porthole: bold anchor-tail ocean-navy hour blade + sleek nautical minute blade.
     let nautical = make_pair(
         meshes,
@@ -3578,13 +3583,32 @@ fn build_desert_inlays() -> (Mesh, Mesh) {
     (gold, blue)
 }
 
+// Bake the sheen into the existing trim and blade vertices. The specular
+// response to moving sunlight still comes from the metal material.
+fn orbital_finish(mesh: &mut Mesh, sheen: impl Fn(f32, f32) -> f32) {
+    let bevy::mesh::VertexAttributeValues::Float32x3(points) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap()
+    else {
+        unreachable!()
+    };
+    let colors: Vec<_> = points
+        .iter()
+        .map(|&[x, y, _]| {
+            let g = sheen(x, y);
+            [g, g, g, 1.]
+        })
+        .collect();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+}
+
 /// A soft reflection confined to the top of the glass, behind the learning overlays.
 fn orbital_reflection() -> Mesh {
     let mut glass = build_annular_wedge_mesh(1., 237., -1.65, 2.53, 80);
     let colors: Vec<[f32; 4]> = (0..=80)
         .flat_map(|i| {
             let u = i as f32 / 80.;
-            let a = 0.15 * (std::f32::consts::PI * u).sin().max(0.).powi(2);
+            let a = 0.17 * (std::f32::consts::PI * u).sin().max(0.).powi(2)
+                + 0.12 * (1. - (u - 0.73).abs() * 9.).max(0.);
             [[0.10, 0.30, 0.52, 0.], [0.10, 0.30, 0.52, a]]
         })
         .collect();
@@ -3648,6 +3672,19 @@ fn orbital_trim() -> (Mesh, Mesh, Mesh) {
             );
         }
     }
+    for (radius, z) in [(239., 12.1), (244., 11.6), (273., 10.8), (286., 9.3)] {
+        inset(
+            &mut steel,
+            build_annular_wedge_mesh(radius, radius + 1.15, 0., TAU, 160),
+            z,
+        );
+    }
+    orbital_finish(&mut steel, |x, y| {
+        let normal = vec2(x, y).normalize_or_zero();
+        let key = normal.dot(vec2(0.81, 0.586)).abs();
+        let fill = normal.dot(vec2(-0.66, 0.75)).abs();
+        0.38 + 0.62 * key.powi(4) + 2.1 * key.powi(42) + 0.85 * fill.powi(18)
+    });
     (steel, cyan, grid.translated_by(Vec3::Z * 0.72))
 }
 

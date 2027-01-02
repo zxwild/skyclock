@@ -14,6 +14,10 @@ pub(super) struct PortMaterial {
     #[texture(2)]
     #[sampler(3)]
     pub tile: Handle<Image>,
+    /// Ground: tower and control bases for cast shadows. Sky and range:
+    /// layer size, vertical center and squared radius hidden by the dial.
+    #[uniform(4)]
+    pub geometry: Vec4,
 }
 
 impl Material2d for PortMaterial {

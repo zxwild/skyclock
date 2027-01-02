@@ -1,6 +1,8 @@
 mod airfield;
+mod apron;
 mod launch;
 mod material;
+mod range;
 use crate::art::{self, Art, band, hash, line};
 use crate::desert_shaders::DesertMoonMaterial;
 use crate::orbit::{MOON_RADIUS, SkyOrbit};
@@ -12,6 +14,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use clock_core::{GameLoopPhase, SceneId, SceneMetadata};
+use clock_engine::clock_face::ClockRigRoot;
 use clock_engine::game_loop::GameLoopState;
 use clock_engine::resources::{
     AnswerEvaluatedMessage, ClockDialStyle, ClockHandStyle, ClockTheme, ClockVisualExtras,
@@ -185,6 +188,7 @@ enum Layer {
     Moon,
     Stars,
     Satellite,
+    Range,
     Ground,
     Pad,
     Service,
@@ -195,6 +199,14 @@ enum Layer {
     Steam(usize),
 }
 
+// Indices are the surface selector in port.wgsl.
+const SKY: usize = 0;
+const APRON: usize = 1;
+const VAPOR: usize = 2;
+const LAUNCH: usize = 3;
+const BUILDINGS: usize = 4;
+const HILLS: usize = 5;
+
 enum Surface {
     Port(usize),
     Moon,
@@ -203,7 +215,7 @@ enum Surface {
 
 struct Stage {
     layers: Vec<(Layer, Handle<Mesh>, Surface)>,
-    port: [Handle<PortMaterial>; 5],
+    port: [Handle<PortMaterial>; 6],
     moon: Handle<DesertMoonMaterial>,
     sun: Handle<ColorMaterial>,
     night: Handle<ColorMaterial>,
@@ -226,22 +238,40 @@ impl Stage {
             })
         };
         let (sun, night, beacons, flame) = (brush(), brush(), brush(), brush());
-        let tile = mat.images.add(crate::weather::tile());
-        let port = std::array::from_fn(|_| {
+        let weather = crate::weather::tile();
+        // Cache the cloud sample above each texel in the spare sky channel.
+        // The ground still needs the original independent fine-detail channel.
+        let mut clouds = weather.clone();
+        let stride = clouds.width() as usize * 2;
+        let pixels = clouds.data.as_mut().unwrap();
+        for index in (0..pixels.len()).step_by(2) {
+            pixels[index + 1] = pixels[(index + pixels.len() - 7 * stride) % pixels.len()];
+        }
+        let clouds = mat.images.add(clouds);
+        let tile = mat.images.add(weather);
+        let hills = mat.images.add(range::landscape());
+        let port = std::array::from_fn(|index| {
             mat.port.add(PortMaterial {
-                tile: tile.clone(),
+                tile: if index == SKY {
+                    clouds.clone()
+                } else if index == HILLS {
+                    hills.clone()
+                } else {
+                    tile.clone()
+                },
                 sky: DiurnalSkyMaterial::default().data,
                 surface: Vec4::ZERO,
+                geometry: Vec4::ZERO,
             })
         });
-        let (ground, strip) = airfield::ground();
+        let (ground, strip) = apron::ground();
         let (building, glass, antenna) = airfield::control();
         let (tower, lights, lamps) = launch::pad();
         let lit = || Surface::Paint(night.clone());
         let blink = || Surface::Paint(beacons.clone());
-        let metal = || Surface::Port(3);
+        let metal = || Surface::Port(LAUNCH);
         let mut layers = vec![
-            (Sky, meshes.add(canvas(SKY_W, SKY_H)), Surface::Port(0)),
+            (Sky, meshes.add(canvas(SKY_W, SKY_H)), Surface::Port(SKY)),
             (Stars, meshes.add(airfield::stars()), lit()),
             (Satellite, meshes.add(airfield::satellite()), lit()),
             (Sun, meshes.add(art::sun()), Surface::Paint(sun.clone())),
@@ -250,9 +280,14 @@ impl Stage {
                 meshes.add(Rectangle::from_size(Vec2::splat(4. * MOON_RADIUS))),
                 Surface::Moon,
             ),
-            (Ground, meshes.add(ground), Surface::Port(1)),
+            (
+                Range,
+                meshes.add(canvas(SKY_W, range::SIZE)),
+                Surface::Port(HILLS),
+            ),
+            (Ground, meshes.add(ground), Surface::Port(APRON)),
             (Ground, meshes.add(strip), lit()),
-            (Control, meshes.add(building), Surface::Port(4)),
+            (Control, meshes.add(building), Surface::Port(BUILDINGS)),
             (Control, meshes.add(glass), lit()),
             (Control, meshes.add(antenna), blink()),
             (Pad, meshes.add(tower), metal()),
@@ -271,9 +306,13 @@ impl Stage {
         layers.push((Vehicle, meshes.add(launch::vehicle()), metal()));
         let steam = meshes.add(canvas(2., 2.));
         for i in 0..8 {
-            layers.push((Steam(i), steam.clone(), Surface::Port(2)));
+            layers.push((Steam(i), steam.clone(), Surface::Port(VAPOR)));
         }
-        layers.push((Service, meshes.add(launch::service()), Surface::Port(4)));
+        layers.push((
+            Service,
+            meshes.add(launch::service()),
+            Surface::Port(BUILDINGS),
+        ));
         Self {
             layers,
             port,
@@ -386,6 +425,7 @@ fn animate(
     layout: Res<LayoutState>,
     mut state: ResMut<SpaceportState>,
     mut mat: Paints,
+    rig: Query<&Visibility, (With<ClockRigRoot>, Without<Layer>)>,
     mut layers: Query<(&Layer, &mut Transform, &mut Visibility, Has<NightLights>)>,
 ) {
     let dt = time.delta_secs();
@@ -445,14 +485,28 @@ fn animate(
         orbit.horizon - SKY_CENTER_Y,
     );
 
+    // The opaque dial covers 249/288 of the rim radius. Leave ample margin
+    // for the gimbal's tilt and bounce, and keep standalone scenery intact.
+    let covered = if rig.iter().any(|v| *v != Visibility::Hidden) {
+        (radius * 0.72).powi(2)
+    } else {
+        0.
+    };
     for (i, h) in stage.port.iter().enumerate() {
         if let Some(mut m) = mat.port.get_mut(h) {
             m.sky = sky;
-            m.surface = if i == 4 {
-                vec4(3., d.sun.azimuth_x, 0., 0.)
-            } else {
-                vec4(i as f32, d.sun.azimuth_x, glow, abort * blink)
+            m.geometry = match i {
+                SKY => vec4(SKY_W, SKY_H, SKY_CENTER_Y, covered),
+                HILLS => vec4(SKY_W, range::SIZE, range::CENTER, covered),
+                APRON => vec4(frame.pad.x, frame.pad.y, frame.control.x, frame.control.y),
+                _ => Vec4::ZERO,
             };
+            let (light, effect) = match i {
+                APRON => (glow, frame.scale),
+                VAPOR | LAUNCH => (glow, abort * blink),
+                _ => (0., 0.),
+            };
+            m.surface = vec4(i as f32, d.sun.azimuth_x, light, effect);
         }
     }
     if moon_alpha > 0.
@@ -486,6 +540,10 @@ fn animate(
                 p
             }
 
+            Range => {
+                scale = Vec2::ONE;
+                vec2(0., range::CENTER)
+            }
             Ground | Stars => {
                 scale = Vec2::ONE;
                 Vec2::ZERO
